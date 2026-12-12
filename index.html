@@ -528,7 +528,11 @@ html[data-theme="ink"] .page.p-custom .entry-text{text-shadow:0 1px 14px rgba(0,
 .rd-text span{position:absolute; white-space:pre; transform-origin:0 0; color:transparent; cursor:text; -webkit-user-select:text; user-select:text}
 .rd-text ::selection{background:rgba(169,113,74,.3)}
 html[data-theme="night"] .rd-text ::selection{background:rgba(131,152,112,.35)}
-.hl{position:absolute; z-index:1; background:rgba(169,113,74,.22); border-radius:2px; pointer-events:none}
+.hl{position:absolute; z-index:1; background:rgba(214,164,74,.42); border-radius:2px; pointer-events:auto; cursor:pointer; box-shadow:0 0 0 1px rgba(198,152,84,.28)}
+.hl:active{background:rgba(198,152,84,.45)}
+.rd-hint{margin:0 16px 8px; padding:10px 13px; border-radius:12px; background:var(--accent-soft); color:var(--accent-ink);
+  font-size:12px; line-height:1.8}
+.rd-hint b{float:left; font-weight:500; text-decoration:underline; text-underline-offset:3px}
 html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .rd-bottom{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 14px calc(10px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--bg2)}
 .rd-nav{width:36px; height:36px; border-radius:50%; display:grid; place-items:center; color:var(--ink2); border:1px solid var(--line); flex:none}
@@ -1296,6 +1300,7 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"></path><path d="M2 6h14a2 2 0 0 1 2 2v14"></path></svg>
     </button>
   </div>
+  <div class="rd-hint" id="rdHint" hidden>اضغط مطوّل على أي كلمة عشان تظلّلها، والتظليل بيتحفظ في اقتباساتي. <b>تمام</b></div>
   <div class="rd-stage" id="rdStage">
     <div class="rd-page" id="rdPage">
       <canvas id="rdCanvas"></canvas>
@@ -3002,6 +3007,7 @@ async function renderPage(n) {
     ctx.fillRect(0, 0, pw, ph);
     await page.render({ canvasContext: ctx, viewport: vp }).promise;
     await buildTextLayer(page, vp, pw, ph);
+    showHlHint();
     renderHighlights();
     $('#rdCount').textContent = ar(rdPageNum) + ' / ' + ar(total);
     $('#rdZoomLbl').textContent = ar(Math.round(rdScale * 100)) + '٪';
@@ -3082,6 +3088,24 @@ async function buildTextLayer(page, vp, pw, ph) {
   });
 }
 
+/* --- تلميح التظليل، مرة واحدة --- */
+function showHlHint() {
+  const h = $('#rdHint');
+  if (!h) return;
+  let seen = false;
+  try { seen = localStorage.getItem('rafiq.hlHint') === '1'; } catch (e) {}
+  if (seen) { h.hidden = true; return; }
+  h.hidden = false;
+  const b = h.querySelector('b');
+  if (b && !b.__wired) {
+    b.__wired = true;
+    b.addEventListener('click', () => {
+      h.hidden = true;
+      try { localStorage.setItem('rafiq.hlHint', '1'); } catch (e) {}
+    });
+  }
+}
+
 /* --- التظليل --- */
 function renderHighlights() {
   if (!openBook) return;
@@ -3098,6 +3122,14 @@ function renderHighlights() {
       d.style.top = (r.y * H) + 'px';
       d.style.width = (r.w * W) + 'px';
       d.style.height = (r.h * H) + 'px';
+      d.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        confirmSheet('شيل التظليل؟', (h.text || '').slice(0, 90), 'شيل', () => {
+          S.highlights = hlList().filter(x => x.id !== h.id);
+          save(); renderHighlights();
+          if (typeof renderQuotes === 'function') renderQuotes();
+        });
+      });
       pg.appendChild(d);
     });
   });
