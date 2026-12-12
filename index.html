@@ -550,6 +550,7 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .hl-src{font-size:11px; color:var(--ink3); margin-top:7px}
 .hl-book{font-size:11.5px; color:var(--accent-ink); margin-bottom:4px}
 
+
 /* ---------- توست ---------- */
 .toast{
   position:fixed; left:50%; bottom:calc(88px + env(safe-area-inset-bottom)); transform:translate(-50%, 10px);
@@ -2198,10 +2199,25 @@ function syncPenUI() {
 /* ================= الصوت ================= */
 let rec = null, chunks = [], recStart = 0, recT = null;
 
+/* رسالة واضحة لكل خطأ تسجيل، باسم الخطأ نفسه لما يكون مش معروف */
+function recErrMsg(err) {
+  const n = (err && err.name) || '';
+  if (n === 'NotAllowedError') return 'الإذن مرفوض من النظام: الميكروفون مقفول للتطبيق. افتحه من إعدادات الموبايل وجرّب تاني.';
+  if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'مفيش ميكروفون متاح على الجهاز.';
+  if (n === 'NotSupportedError') return 'الجهاز مش بيدعم التسجيل.';
+  if (n === 'SecurityError') return 'المشكلة في صلاحية الموقع: المتصفح مانع الوصول للميكروفون.';
+  const m = (err && err.message) ? ' — ' + String(err.message).slice(0, 70) : '';
+  return 'التسجيل وقف: ' + (n || 'خطأ من غير اسم') + m;
+}
+
 function toggleRec() {
   if (!ed.entry) return;
   if (rec) { try { rec.stop(); } catch (e) {} return; }
-  if (!navigator.mediaDevices || !window.MediaRecorder) { toast('التسجيل مش مدعوم في المتصفح ده'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    toast('المتصفح مش بيوفّر navigator.mediaDevices، فمفيش وصول للميكروفون من التطبيق.' + (window.isSecureContext === false ? ' الصفحة مش على HTTPS.' : ''));
+    return;
+  }
+  if (!window.MediaRecorder) { toast('المتصفح مش بيدعم MediaRecorder، فمش ممكن أسجّل صوت.'); return; }
   navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
     let mime = '';
     if (MediaRecorder.isTypeSupported('audio/webm')) mime = 'audio/webm';
@@ -2241,10 +2257,7 @@ function toggleRec() {
       const s = Math.floor((Date.now() - recStart) / 1000);
       $('#recHint').textContent = 'بتسجّل… ' + ar(Math.floor(s / 60)) + ':' + ar(pad(s % 60)) + ' · اضغط تاني عشان توقف';
     }, 500);
-  }).catch((err) => {
-    const denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
-    toast(denied ? 'التسجيل محتاج إذن الميكروفون. افتحه من إعدادات التطبيق وجرّب تاني.' : 'مش قادر أفتح الميكروفون دلوقتي');
-  });
+  }).catch((err) => { toast(recErrMsg(err)); });
 }
 
 function renderAudio(en) {
@@ -3423,12 +3436,16 @@ function openItemSheet(areaId, itemId) {
 
       const recUI = $('#detRec', sh);
       const startUI = async (kind) => {
-        if (!recSupported()) { toast('التسجيل مش متاح هنا، ارفع ملف بدله'); return; }
+        if (!recSupported()) {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) toast('المتصفح مش بيوفّر navigator.mediaDevices، فمفيش وصول للميكروفون.' + (window.isSecureContext === false ? ' الصفحة مش على HTTPS.' : ''));
+          else toast('المتصفح مش بيدعم MediaRecorder، فمش ممكن أسجّل.');
+          return;
+        }
         if (recCtl) return;
         try {
           await startRec(kind);
         } catch (e) {
-          toast('محتاج إذن الميكروفون عشان أسجّل');
+          toast(recErrMsg(e));
           return;
         }
         secs = 0;
