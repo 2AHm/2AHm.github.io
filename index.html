@@ -86,6 +86,40 @@
 .rm-days .chip.on,.rm-rep .chip.on{background:var(--ink); color:var(--bg); border-color:var(--ink)}
 .rm-int{display:flex; align-items:center; gap:8px; margin:6px 0 2px; font-size:12.5px; color:var(--ink2)}
 .rm-int input{width:88px; padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-family:inherit}
+.rm-when{margin:10px 0 2px; border:1px solid var(--line); border-radius:16px; background:var(--card); padding:10px 10px 8px}
+.rm-quick{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px}
+.rm-quick .chip{font-size:12px; padding:6px 11px}
+.rm-quick .chip.on{background:var(--accent-soft); color:var(--accent-ink); border-color:var(--accent-soft)}
+.rm-strip{display:flex; gap:8px; overflow-x:auto; padding:2px 0 10px; scrollbar-width:none}
+.rm-strip::-webkit-scrollbar{display:none}
+.rm-day{flex:none; width:58px; padding:8px 0 7px; border-radius:13px; border:1px solid var(--line); background:var(--bg);
+  display:flex; flex-direction:column; align-items:center; gap:2px; color:var(--ink2); font-family:inherit}
+.rm-day .rm-dw{font-size:10px; color:var(--ink3)}
+.rm-day .rm-dn{font-size:15px; color:var(--ink)}
+.rm-day.on{background:var(--ink); border-color:var(--ink)}
+.rm-day.on .rm-dw{color:rgba(255,255,255,.72)}
+.rm-day.on .rm-dn{color:var(--bg)}
+.rm-hm{display:flex; gap:10px}
+.rm-hm-row{flex:1; display:flex; align-items:center; justify-content:space-between; gap:6px;
+  border:1px solid var(--line); border-radius:13px; padding:6px 8px; background:var(--bg)}
+.rm-hm-l{font-size:11px; color:var(--ink3)}
+.rm-hm-row b{font-size:19px; color:var(--ink); font-variant-numeric:tabular-nums; min-width:34px; text-align:center}
+.rm-step{width:28px; height:28px; border-radius:8px; border:1px solid var(--line); background:var(--card);
+  color:var(--ink2); font-size:15px; line-height:1; display:grid; place-items:center}
+.rm-whenbtn{width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px;
+  border:1px solid var(--line); border-radius:13px; background:var(--bg); padding:11px 13px; margin-bottom:10px;
+  font-family:inherit; color:var(--ink)}
+.rm-whenbtn span{font-size:11px; color:var(--ink3)}
+.rm-whenbtn b{font-size:14px; color:var(--accent-ink); font-weight:600}
+.rm-pick{margin-top:8px; text-align:center; font-size:12.5px; color:var(--accent-ink)}
+.rm-actions{display:flex; gap:8px; align-items:stretch; margin-top:6px}
+.rm-actions .btn{flex:1}
+.rm-actions .t-quiet{flex:none; padding:0 14px; border:1px solid var(--line); border-radius:12px; font-size:12px; color:var(--ink2)}
+.rm-item{display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line)}
+.rm-t{font-size:13.5px; color:var(--ink)}
+.rm-when2{font-size:11px; color:var(--ink3); margin-top:2px}
+.rm-x{flex:none; margin-inline-start:auto; font-size:11.5px; color:var(--ink3); border:1px solid var(--line);
+  border-radius:9px; padding:6px 10px; background:var(--card)}
 </style>
 <style>
 /* ============ رفيق — كل التنسيق مضمّن هنا ============ */
@@ -5583,20 +5617,21 @@ function rmBridge() {
 }
 function rmAvailable() { return !!rmBridge(); }
 
-function rmSend(action, payload) {
+function rmSend(action, payload, opts) {
   return new Promise((resolve, reject) => {
     const br = rmBridge();
     if (!br) { reject({ code: 'unavailable' }); return; }
     const requestId = 'rm-' + Date.now().toString(36) + '-' + (++rmSeq);
     let done = false;
-    const timer = setTimeout(() => {
+    const noTimeout = !!(opts && opts.noTimeout);
+    const timer = noTimeout ? null : setTimeout(() => {
       if (done) return; done = true;
       delete rmPending[requestId];
       reject({ code: 'timeout' });
     }, RM_TIMEOUT);
     rmPending[requestId] = (msg) => {
       if (done) return; done = true;
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
       delete rmPending[requestId];
       if (msg && msg.ok) resolve(msg.result || {});
       else reject({ code: (msg && (msg.error || msg.message)) || 'failed', msg: msg });
@@ -5604,7 +5639,7 @@ function rmSend(action, payload) {
     try {
       br.postMessage(JSON.stringify({ requestId: requestId, action: action, payload: payload || {} }));
     } catch (e) {
-      clearTimeout(timer); delete rmPending[requestId];
+      if (timer) clearTimeout(timer); delete rmPending[requestId];
       reject({ code: 'bridge_error' });
     }
   });
@@ -5676,7 +5711,7 @@ function rmRender(sh) {
     const row = el('div', 'rm-item');
     row.appendChild(el('div', 'rm-t', it.title || 'تنبيه'));
     const d = new Date(it.at);
-    row.appendChild(el('div', 'rm-when', rmWhen(d) + (it.exact === false ? ' · تقريبي' : '') + (it.state === 'expired' ? ' · فات' : '')));
+    row.appendChild(el('div', 'rm-when2', rmWhen(d) + (it.exact === false ? ' · تقريبي' : '') + (it.state === 'expired' ? ' · فات' : '')));
     const x = el('button', 'rm-x', 'حذف');
     x.addEventListener('click', () => {
       rmSend('cancel', { id: it.id }).then(() => rmLoad(sh)).catch(e => { rmState.note = rmExplain(e.code); rmRender(sh); });
@@ -5690,25 +5725,110 @@ function rmRender(sh) {
   }
   const form = el('div', 'rm-form');
   form.innerHTML = '<input id="rmTitle" type="text" placeholder="تنبيه على إيه؟">' +
-    '<input id="rmAt" type="datetime-local">' +
+    '<div class="rm-when" id="rmWhen">' +
+      '<div class="rm-quick" id="rmQuick">' +
+        '<button class="chip" type="button" data-q="hour">بعد ساعة</button>' +
+        '<button class="chip" type="button" data-q="tonight">الليلة ٩</button>' +
+        '<button class="chip" type="button" data-q="morning">بكرة الصبح</button>' +
+      '</div>' +
+      '<button class="rm-whenbtn" id="rmWhenBtn" type="button" hidden><span>الوقت</span><b id="rmWhenB">—</b></button>' +
+      '<div class="rm-strip" id="rmStrip"></div>' +
+      '<div class="rm-hm">' +
+        '<div class="rm-hm-row"><span class="rm-hm-l">الساعة</span>' +
+          '<button class="rm-step" type="button" data-k="h" data-d="-1">−</button><b id="rmH">21</b>' +
+          '<button class="rm-step" type="button" data-k="h" data-d="1">+</button></div>' +
+        '<div class="rm-hm-row"><span class="rm-hm-l">الدقيقة</span>' +
+          '<button class="rm-step" type="button" data-k="m" data-d="-5">−</button><b id="rmM">00</b>' +
+          '<button class="rm-step" type="button" data-k="m" data-d="5">+</button></div>' +
+      '</div>' +
+      '<div class="rm-pick" id="rmPick"></div>' +
+    '</div>' +
     '<div class="rm-rep" id="rmRep">' +
-      '<button class="chip on" data-r="">مرة واحدة</button>' +
-      '<button class="chip" data-r="daily">كل يوم</button>' +
-      '<button class="chip" data-r="weekly">أيام معينة</button>' +
-      '<button class="chip" data-r="monthly">كل شهر</button>' +
-      '<button class="chip" data-r="interval">كل مدة</button>' +
+      '<button class="chip on" type="button" data-r="">مرة واحدة</button>' +
+      '<button class="chip" type="button" data-r="daily">كل يوم</button>' +
+      '<button class="chip" type="button" data-r="weekly">أيام معينة</button>' +
+      '<button class="chip" type="button" data-r="monthly">كل شهر</button>' +
+      '<button class="chip" type="button" data-r="interval">كل مدة</button>' +
     '</div>' +
     '<div class="rm-days" id="rmDays" hidden>' +
-      '<button class="chip" data-d="1">الاتنين</button><button class="chip" data-d="2">التلات</button>' +
-      '<button class="chip" data-d="3">الأربع</button><button class="chip" data-d="4">الخميس</button>' +
-      '<button class="chip" data-d="5">الجمعة</button><button class="chip" data-d="6">السبت</button>' +
-      '<button class="chip" data-d="7">الحد</button>' +
+      '<button class="chip" type="button" data-d="1">الاتنين</button><button class="chip" type="button" data-d="2">التلات</button>' +
+      '<button class="chip" type="button" data-d="3">الأربع</button><button class="chip" type="button" data-d="4">الخميس</button>' +
+      '<button class="chip" type="button" data-d="5">الجمعة</button><button class="chip" type="button" data-d="6">السبت</button>' +
+      '<button class="chip" type="button" data-d="7">الحد</button>' +
     '</div>' +
     '<div class="rm-int" id="rmInt" hidden>' +
       '<span>كل</span><input id="rmIntN" type="number" min="15" max="1440" value="60" inputmode="numeric"><span>دقيقة</span>' +
     '</div>';
+
+  const when = { off: 0, h: 21, m: 0 };
   const rep = { r: '', days: [], minutes: 60 };
-  const repRow = $('#rmRep', form), daysRow = $('#rmDays', form), intRow = $('#rmInt', form);
+  const strip = $('#rmStrip', form), pick = $('#rmPick', form), wbtn = $('#rmWhenBtn', form);
+  const daysRow = $('#rmDays', form), intRow = $('#rmInt', form), repRow = $('#rmRep', form);
+
+  function dayBase(off) {
+    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + off); return d;
+  }
+  function whenDate() {
+    const d = dayBase(when.off); d.setHours(when.h, when.m, 0, 0); return d;
+  }
+  function setWhenFrom(ms) {
+    const d = new Date(ms);
+    const d0 = new Date(ms); d0.setHours(0, 0, 0, 0);
+    when.off = Math.max(0, Math.round((d0.getTime() - dayBase(0).getTime()) / 86400000));
+    when.h = d.getHours(); when.m = d.getMinutes();
+    paintWhen();
+  }
+  function paintWhen() {
+    const d = whenDate();
+    const dname = when.off === 0 ? 'النهاردة' : when.off === 1 ? 'بكرة' : WDAYS[d.getDay()];
+    const summary = dname + ' · ' + ar(d.getDate()) + ' ' + MONTHS[d.getMonth()] + ' · ' + ar(pad(when.h)) + ':' + ar(pad(when.m));
+    if (strip) {
+      strip.innerHTML = '';
+      for (let i = 0; i < 14; i++) {
+        const dd = dayBase(i);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'rm-day' + (when.off === i ? ' on' : '');
+        const lbl = i === 0 ? 'النهاردة' : (i === 1 ? 'بكرة' : WDAYS[dd.getDay()]);
+        b.innerHTML = '<span class="rm-dw">' + esc(lbl) + '</span><span class="rm-dn">' + ar(dd.getDate()) + '</span>';
+        b.addEventListener('click', function () { when.off = i; paintWhen(); });
+        strip.appendChild(b);
+      }
+    }
+    const hEl = $('#rmH', form), mEl = $('#rmM', form);
+    if (hEl) hEl.textContent = pad(when.h);
+    if (mEl) mEl.textContent = pad(when.m);
+    if (pick) { pick.textContent = summary; pick.hidden = !!rmBridge(); }
+    if (wbtn) wbtn.querySelector('b').textContent = summary;
+    rmState.note = '';
+  }
+
+  form.querySelectorAll('.rm-step').forEach(function (b) {
+    b.addEventListener('click', function () {
+      const k = b.dataset.k, d = parseInt(b.dataset.d, 10);
+      if (k === 'h') when.h = (when.h + d + 24) % 24;
+      else when.m = (when.m + d + 60) % 60;
+      paintWhen();
+    });
+  });
+
+  form.querySelectorAll('#rmQuick .chip').forEach(function (c) {
+    c.addEventListener('click', function () {
+      const q = c.dataset.q;
+      form.querySelectorAll('#rmQuick .chip').forEach(function (x) { x.classList.remove('on'); });
+      c.classList.add('on');
+      if (q === 'hour') {
+        const t = new Date(Date.now() + 3600000);
+        t.setMinutes(Math.round(t.getMinutes() / 5) * 5, 0, 0);
+        setWhenFrom(t.getTime());
+        return;
+      }
+      if (q === 'tonight') { when.off = new Date().getHours() >= 21 ? 1 : 0; when.h = 21; when.m = 0; }
+      if (q === 'morning') { when.off = 1; when.h = 8; when.m = 0; }
+      paintWhen();
+    });
+  });
+
   repRow.querySelectorAll('.chip').forEach(function (c) {
     c.addEventListener('click', function () {
       repRow.querySelectorAll('.chip').forEach(function (x) { x.classList.remove('on'); });
@@ -5727,13 +5847,31 @@ function rmRender(sh) {
       if (k >= 0) rep.days.splice(k, 1); else rep.days.push(d);
     });
   });
-  const add = el('button', 'btn wide', 'جدول تنبيه');
+
+  if (rmBridge()) {
+    if (strip) strip.hidden = true;
+    const hm = form.querySelector('.rm-hm'); if (hm) hm.hidden = true;
+    if (wbtn) {
+      wbtn.hidden = false;
+      wbtn.addEventListener('click', function () {
+        rmSend('pickDateTime', { at: whenDate().getTime() }, { noTimeout: true }).then(function (r) {
+          if (r && !r.cancelled && r.at) setWhenFrom(r.at);
+        }).catch(function () {
+          if (strip) strip.hidden = false;
+          const hm2 = form.querySelector('.rm-hm'); if (hm2) hm2.hidden = false;
+        });
+      });
+    }
+  }
+
+  const acts = el('div', 'rm-actions');
+  const add = el('button', 'btn', 'جدول تنبيه');
   add.addEventListener('click', function () {
     const title = ($('#rmTitle', sh).value || '').trim();
-    const atv = $('#rmAt', sh).value;
-    if (!title || !atv) { rmState.note = 'اكتب اسم التنبيه ووقته.'; rmRender(sh); return; }
-    const at = new Date(atv).getTime();
+    if (!title) { rmState.note = 'اكتب اسم التنبيه.'; rmRender(sh); return; }
+    const at = whenDate().getTime();
     if (!isFinite(at)) { rmState.note = 'الوقت مش مفهوم.'; rmRender(sh); return; }
+    if (at <= Date.now() + 10000) { rmState.note = 'الوقت ده فات أو قريب أوي — اختار وقت جاي.'; rmRender(sh); return; }
     const payload = { id: 'r-' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), at: at, title: title, repeat: rep.r };
     if (rep.r === 'weekly') {
       if (!rep.days.length) { rmState.note = 'اختار يوم واحد على الأقل.'; rmRender(sh); return; }
@@ -5749,26 +5887,32 @@ function rmRender(sh) {
     }
     rmSend('schedule', payload).then(function (r) {
       const bits = [];
+      if (r && r.at && Math.abs(r.at - at) > 60000) bits.push('التطبيق ظبط أول مرة على ' + rmWhen(new Date(r.at)));
       if (r && r.nextAt) bits.push('المرة الجاية ' + rmWhen(new Date(r.nextAt)));
+      else if (r && r.at) bits.push('أول مرة ' + rmWhen(new Date(r.at)));
       if ((r && r.exact === false) || (r && (r.warnings || []).indexOf('inexact_timing') > -1)) bits.push('التوقيت تقريبي شوية');
       rmState.note = bits.join(' · ');
       return rmLoad(sh);
     }).catch(function (e) {
       rmState.note = e.code === 'invalid_interval' ? 'المدة لازم تكون بين ١٥ دقيقة و٢٤ ساعة.' :
         e.code === 'invalid_days' ? 'اختار الأيام صح.' :
-        e.code === 'too_many' ? 'وصلت لحد التنبيهات المسموح.' : rmExplain(e.code);
+        e.code === 'too_many' ? 'وصلت لحد التنبيهات المسموح.' :
+        e.code === 'past' ? 'الوقت ده فات.' :
+        e.code === 'too_soon' ? 'الوقت قريب أوي.' : rmExplain(e.code);
       rmRender(sh);
     });
   });
-  form.appendChild(add);
-  const test = el('button', 't-quiet', 'جرّب تنبيه دلوقتي');
+  const test = el('button', 't-quiet', 'جرّب تنبيه');
   test.addEventListener('click', function () {
     rmSend('testNotification', { title: 'رفيق بيجرّب' }).then(function () {
-      rmState.note = 'بعتهولك — المفروض تشوفه في الإشعارات.';
-    }).catch(function (e) { rmState.note = rmExplain(e.code); });
+      rmState.note = 'بعتهولك — المفروض تشوفه في الإشعارات.'; rmRender(sh);
+    }).catch(function (e) { rmState.note = rmExplain(e.code); rmRender(sh); });
   });
+  acts.appendChild(test);
+  acts.appendChild(add);
+  form.appendChild(acts);
   host.appendChild(form);
-  host.appendChild(test);
+  paintWhen();
 }
 
 function rmWhen(d) {
@@ -7093,16 +7237,29 @@ whenDomReady(function splashBoot() {
   setTimeout(hide, 2000);
 });
 
+var __aboutVer = '';
+var __aboutInfo = null;
 function aboutVersionText() {
+  if (__aboutVer) return 'النسخة ' + __aboutVer;
   try {
-    var b = window.RafiqBridge || window.rafiqNative || window.Android;
-    if (b && typeof b.getVersion === 'function') {
-      var x = b.getVersion();
-      if (x) return 'النسخة ' + x;
+    var h = window.RafiqHost;
+    if (h && typeof h.appInfo === 'function') {
+      var info = h.appInfo();
+      if (info && typeof info.then === 'function') info.then(function (r) { setAboutVer(r); }).catch(function () {});
+      else { __aboutInfo = info; setAboutVer(info); }
     }
-    if (window.__rafiqAppVersion) return 'النسخة ' + window.__rafiqAppVersion;
   } catch (e) {}
   return 'نسخة الويب';
+}
+function setAboutVer(info) {
+  try {
+    if (!info) return;
+    var vv = info.versionName || info.version || info.name || '';
+    if (!vv) return;
+    __aboutVer = String(vv);
+    var el2 = document.querySelector('.about-ver');
+    if (el2) el2.textContent = 'النسخة ' + __aboutVer + ' · كل حاجة محفوظة على جهازك لوحده';
+  } catch (e) {}
 }
 
 /* ================= حول التطبيق ================= */
@@ -7121,6 +7278,7 @@ whenDomReady(function aboutBind() {
       function (sh) {
         var c = document.getElementById('aboutClose');
         if (c) c.addEventListener('click', closeSheet);
+        if (__aboutInfo) setAboutVer(__aboutInfo);
       }
     );
   });
