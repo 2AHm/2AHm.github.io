@@ -3002,10 +3002,18 @@ async function renderPage(n) {
     pg.style.width = pw + 'px';
     pg.style.height = ph + 'px';
     const ctx = canvas.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#FBFAF5';
-    ctx.fillRect(0, 0, pw, ph);
-    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // نرسم الصفحة على كانفس مش متحطوط في الصفحة، بعدين ننقلها:
+    // كروم بيرسم النص بحروف متباعدة لو الكانفس ظاهر في DOM (مشكلة متكررة مع ملفات فيها خطوط بدون عرض).
+    const off = document.createElement('canvas');
+    off.width = canvas.width; off.height = canvas.height;
+    const octx = off.getContext('2d');
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    octx.fillStyle = '#FBFAF5';
+    octx.fillRect(0, 0, pw, ph);
+    await page.render({ canvasContext: octx, viewport: vp }).promise;
+    ctx.drawImage(off, 0, 0);
     await buildTextLayer(page, vp, pw, ph);
     showHlHint();
     renderHighlights();
