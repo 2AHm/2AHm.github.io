@@ -1,6 +1,6 @@
 /* رفيق — service worker
    القاعدة: الصفحة نفسها دايمًا من الشبكة لو موجودة، والكاش بس لو مفيش نت. */
-const CACHE = 'rafiq-e60a891c';
+const CACHE = 'rafiq-939d45e8';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {
