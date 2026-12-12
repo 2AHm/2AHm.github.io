@@ -582,6 +582,14 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .rd-page[data-ptheme="night"] #rdCanvas,.rd-page[data-ptheme="night"] #rdInk{filter:invert(1) hue-rotate(180deg) brightness(.88) contrast(.92)}
 .rd-page[data-ptheme="night"] .hl{background:rgba(150,170,120,.3); box-shadow:0 0 0 1px rgba(150,170,120,.3)}
 
+.eb-inline{display:inline-block; vertical-align:middle; max-width:100%; height:auto; border-radius:8px; margin:4px 3px; box-shadow:0 2px 10px -8px rgba(0,0,0,.5); cursor:pointer}
+.hl-wrap{display:flex; flex-direction:column; gap:2px; border-bottom:1px solid var(--line); padding-bottom:6px}
+.hl-acts{display:flex; gap:6px; padding:0 2px 10px}
+.hl-acts .chip{font-size:11px; padding:5px 10px}
+.hl-acts .hl-del{color:#B4472E}
+.sheet-ta{width:100%; box-sizing:border-box; min-height:96px; padding:11px 12px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-family:inherit; font-size:14px; line-height:1.8; resize:vertical}
+.eb-page, .eb-page .eb-tools, .eb-page img, .eb-page video{max-width:100%; box-sizing:border-box}
+
 /* ---------- توست ---------- */
 .toast{
   position:fixed; left:50%; bottom:calc(88px + env(safe-area-inset-bottom)); transform:translate(-50%, 10px);
@@ -1270,6 +1278,9 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7H6a2 2 0 0 0-2 2v3h4v5H5a3 3 0 0 1-3-3v-5a4 4 0 0 1 4-4h3zM20 7h-3a2 2 0 0 0-2 2v3h4v5h-3a3 3 0 0 1-3-3v-5a4 4 0 0 1 4-4h3z"></path></svg>
       </button>
       <span class="tb-sep"></span>
+      <button class="tb" id="edInlineImg" aria-label="صورة جوّه الكلام">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="8.5" cy="10" r="1.4"></circle><path d="M4 17l5-4.5 4 3 3-2.5 4 3.5"></path></svg>
+      </button>
       <button class="tb rec" id="recBtn" aria-label="تسجيل صوتي">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
       </button>
@@ -1945,6 +1956,7 @@ function openEditor(id) {
   const bl = entryBlocks(en);
   const txt = $('#edText');
   txt.innerHTML = (bl && bl[0] && bl[0].v) || '';
+  hydrateInline(txt);
   renderFlow();
   $('#edDate').textContent = fmtDate(en.created) + ' · ' + WDAYS[new Date(en.created).getDay()];
   $('#edFont').value = en.font || S.settings.entryFont;
@@ -1975,7 +1987,7 @@ function flushSave() {
   if (!ed.entry) return;
   const txt = $('#edText');
   const bl = entryBlocks(ed.entry) || (ed.entry.blocks = [{ t: 'text', v: '' }]);
-  const html = txt.innerHTML;
+  const html = txt.innerHTML.replace(/\ssrc="blob:[^"]*"/g, '');
   if (!bl[0]) bl[0] = { t: 'text', v: '' };
   bl[0].v = html;
   const plain = entryPlain(ed.entry);
@@ -2013,6 +2025,7 @@ function blockNode(b, idx) {
     d.spellcheck = false;
     d.setAttribute('data-ph', 'كمّل كلامك هنا…');
     d.innerHTML = b.v || '';
+    hydrateInline(d);
     d.addEventListener('focus', () => { if (!d.__touched) { d.__touched = true; undoPush('كتابة'); } });
     d.addEventListener('input', () => { b.v = d.innerHTML; scheduleSave(); });
     return d;
@@ -2680,6 +2693,101 @@ document.addEventListener('click', (e) => {
   clearTimeout(card.__t);
   card.__t = setTimeout(() => card.classList.remove('tools-on'), 6000);
 });
+
+/* ================= صورة جوّه الكلام ================= */
+function hydrateInline(root) {
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll('img.eb-inline[data-key]').forEach(function (im) {
+    if (im.getAttribute('data-src') === '1') return;
+    im.setAttribute('data-src', '1');
+    var old = im.getAttribute('src');
+    if (old && old.indexOf('blob:') === 0) im.removeAttribute('src');
+    getBlob(im.getAttribute('data-key')).then(function (b) {
+      if (b) im.src = URL.createObjectURL(b);
+    }).catch(function () {});
+  });
+}
+
+function inlineImgSheet(im) {
+  openSheet(
+    '<h2>مكان الصورة وحجمها</h2><div class="sh-sub">الصورة جوّه الكلام. اختار حجمها، وهي هتفضل في مكانها بين الكلمات.</div>' +
+    '<div class="sheet-actions" style="flex-wrap:wrap; gap:8px">' +
+      '<button class="btn ghost" id="inS">صغيرة</button>' +
+      '<button class="btn ghost" id="inM">وسط</button>' +
+      '<button class="btn ghost" id="inL">كبيرة</button>' +
+    '</div>' +
+    '<div class="sheet-actions"><button class="btn ghost" id="inDel">حذف الصورة</button><button class="btn" id="inOk">تمام</button></div>',
+    function (sh) {
+      function setW(w) {
+        im.setAttribute('data-w', String(w));
+        im.style.width = w + '%';
+        var host = im.closest('.eb-text') || im.closest('#edText');
+        if (host) host.dispatchEvent(new Event('input', { bubbles: true }));
+        toast('حجم الصورة اتغيّر');
+      }
+      $('#inS', sh).addEventListener('click', function () { setW(30); });
+      $('#inM', sh).addEventListener('click', function () { setW(55); });
+      $('#inL', sh).addEventListener('click', function () { setW(100); });
+      $('#inOk', sh).addEventListener('click', closeSheet);
+      $('#inDel', sh).addEventListener('click', function () {
+        var host = im.closest('.eb-text') || im.closest('#edText');
+        im.remove();
+        if (host) host.dispatchEvent(new Event('input', { bubbles: true }));
+        closeSheet();
+        toast('الصورة اتحذفت');
+      });
+    }
+  );
+}
+
+function insertInlineImage() {
+  var host = document.activeElement;
+  if (!host || !host.classList || !(host.classList.contains('eb-text') || host.id === 'edText')) {
+    host = document.querySelector('#edText');
+  }
+  if (!host) return;
+  var savedRange = null;
+  try {
+    var sel0 = window.getSelection();
+    if (sel0 && sel0.rangeCount && host.contains(sel0.anchorNode)) savedRange = sel0.getRangeAt(0).cloneRange();
+  } catch (e) {}
+  var inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*';
+  inp.style.display = 'none';
+  document.body.appendChild(inp);
+  inp.addEventListener('change', function () {
+    var f = inp.files && inp.files[0];
+    inp.remove();
+    if (!f) return;
+    var key = 'emedia:' + uid();
+    putBlob(key, new Blob([f], { type: f.type || 'image/jpeg' })).then(function () {
+      var img = document.createElement('img');
+      img.className = 'eb-inline';
+      img.setAttribute('data-key', key);
+      img.setAttribute('data-w', '45');
+      img.style.width = '45%';
+      img.alt = '';
+      host.focus();
+      var sel = window.getSelection();
+      var placed = false;
+      if (savedRange && host.contains(savedRange.startContainer)) {
+        sel.removeAllRanges(); sel.addRange(savedRange);
+        var r = sel.getRangeAt(0);
+        r.deleteContents();
+        r.insertNode(img);
+        placed = true;
+      }
+      if (!placed) host.appendChild(img);
+      img.src = URL.createObjectURL(new Blob([f], { type: f.type || 'image/jpeg' }));
+      host.dispatchEvent(new Event('input', { bubbles: true }));
+      try { sel.collapseToEnd(); } catch (e) {}
+      toast('الصورة نزلت جوّه الكلام. دوس عليها تغيّر حجمها.');
+    }).catch(function () {
+      toast('مش عارف أحفظ الصورة — المساحة اتملّت');
+    });
+  });
+  inp.click();
+}
 /* ================= المشاركة ================= */
 function entryText(en) {
   const body = (en.plain || plainOf(en.html) || '').trim();
@@ -3799,9 +3907,10 @@ async function openQuoteView(h) {
 /* \u0627\u0642\u062a\u0628\u0627\u0633\u0627\u062a\u064a: \u0646\u0635 \u0648\u0635\u0648\u0631\u0629 */
 function hlCard(h) {
   var isImg = (h.kind === 'image') && h.img;
+  var wrap = el('div', 'hl-wrap');
   var item = el('button', 'hl-item',
-    '<div class="hl-book">' + esc(h.bookName) + ' · صفحة ' + ar(h.page) + '</div>' +
-    (isImg ? '<div class="hl-thumb-wrap"></div>' : '<div class="hl-text">' + esc(h.text) + '</div>'));
+    '<div class="hl-book">' + esc(h.bookName || 'كتاب') + ' · صفحة ' + ar(h.page) + (h.kind === 'draw' ? ' · تظليل على الصفحة' : '') + '</div>' +
+    (isImg ? '<div class="hl-thumb-wrap"></div>' : '<div class="hl-text">' + esc(h.text || '') + '</div>'));
   if (isImg) {
     (function (hh, it) {
       getBlob('quote:' + hh.img).then(function (b) {
@@ -3809,8 +3918,8 @@ function hlCard(h) {
         var u = URL.createObjectURL(b);
         var im = document.createElement('img');
         im.className = 'hl-thumb'; im.src = u; im.alt = 'اقتباس صورة';
-        var wrap = it.querySelector('.hl-thumb-wrap');
-        if (wrap) wrap.appendChild(im);
+        var w = it.querySelector('.hl-thumb-wrap');
+        if (w) w.appendChild(im);
       });
     })(h, item);
     item.addEventListener('click', function () { openQuoteView(h); });
@@ -3821,7 +3930,52 @@ function hlCard(h) {
       openReader(h.bookId, h.page);
     });
   }
-  return item;
+  var acts = el('div', 'hl-acts');
+  var bEdit = el('button', 'chip', 'تعديل');
+  bEdit.addEventListener('click', function (ev) { ev.stopPropagation(); hlEditSheet(h, false); });
+  var bAdd = el('button', 'chip', 'أضف عليه');
+  bAdd.addEventListener('click', function (ev) { ev.stopPropagation(); hlEditSheet(h, true); });
+  var bDel = el('button', 'chip hl-del', 'حذف');
+  bDel.addEventListener('click', function (ev) { ev.stopPropagation(); hlDelete(h); });
+  acts.appendChild(bEdit); acts.appendChild(bAdd); acts.appendChild(bDel);
+  wrap.appendChild(item); wrap.appendChild(acts);
+  return wrap;
+}
+
+/* تعديل اقتباس أو الزيادة عليه */
+function hlEditSheet(h, append) {
+  openSheet(
+    '<h2>' + (append ? 'أضف على الاقتباس' : 'عدّل الاقتباس') + '</h2>' +
+    '<div class="sh-sub">' + esc(h.bookName || 'كتاب') + ' · صفحة ' + ar(h.page) + '</div>' +
+    '<textarea class="sheet-ta" id="hlTa" rows="5">' + esc(h.text || '') + '</textarea>' +
+    '<div class="sheet-actions"><button class="btn ghost" id="hlCancel">رجوع</button><button class="btn" id="hlSave">حفظ</button></div>',
+    function (sh) {
+      var ta = $('#hlTa', sh);
+      if (append) { ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {} }
+      $('#hlCancel', sh).addEventListener('click', closeSheet);
+      $('#hlSave', sh).addEventListener('click', function () {
+        var v = (ta.value || '').trim();
+        if (!v) { toast('الاقتباس فاضي'); return; }
+        var row = hlList().filter(function (x) { return x.id === h.id; })[0];
+        if (row) { row.text = v; row.editedAt = Date.now(); }
+        save(); closeSheet(); renderQuotes();
+        toast(append ? 'اتضاف على الاقتباس' : 'الاقتباس اتعدّل');
+      });
+    }
+  );
+}
+
+/* حذف اقتباس بتأكيد واحد */
+function hlDelete(h) {
+  confirmSheet('حذف الاقتباس؟', (h.text || '').slice(0, 90) || ('تظليل من صفحة ' + ar(h.page)), 'حذف', function () {
+    var list = hlList();
+    var i = list.map(function (x) { return x.id; }).indexOf(h.id);
+    if (i >= 0) list.splice(i, 1);
+    save();
+    renderQuotes();
+    try { if (typeof renderHighlights === 'function') renderHighlights(); } catch (e) {}
+    toast('الاقتباس اتحذف');
+  });
 }
 
 function quoteCard(q) {
@@ -5412,15 +5566,17 @@ function annBind() {
 
   function end() {
     if (!cur) return;
-    if (cur.p.length < 6) {
+    const done = cur;
+    cur = null;
+    if (done.p.length < 6) {
       const list = annStrokes(AN.page);
-      const i = list.indexOf(cur);
+      const i = list.indexOf(done);
       if (i >= 0) list.splice(i, 1);
     }
-    cur = null;
     annRedraw();
     annSave();
     annCount();
+    if (done.k === 'mark' && done.p.length >= 6) annAskQuote(done);
   }
   c.addEventListener('pointerup', end);
   c.addEventListener('pointercancel', end);
@@ -5538,6 +5694,70 @@ function rdSetTheme(t) {
   annApplyTheme();
   const b = document.querySelector('#rdPtheme');
   if (b) b.classList.add('on');
+}
+
+/* ================= التظليل يسجّل الاقتباس ================= */
+function annStrokeBox(stroke) {
+  const p = stroke.p || [];
+  let x1 = 1, y1 = 1, x2 = 0, y2 = 0;
+  for (let i = 0; i + 1 < p.length; i += 2) {
+    x1 = Math.min(x1, p[i]); x2 = Math.max(x2, p[i]);
+    y1 = Math.min(y1, p[i + 1]); y2 = Math.max(y2, p[i + 1]);
+  }
+  const padX = 0.008, padY = 0.004;
+  return {
+    x: Math.max(0, x1 - padX), y: Math.max(0, y1 - padY),
+    w: Math.min(1, (x2 - x1) + padX * 2), h: Math.min(1, (y2 - y1) + padY * 2)
+  };
+}
+
+function annTextUnder(box) {
+  const pg = document.querySelector('#rdPage');
+  if (!pg) return '';
+  const r = pg.getBoundingClientRect();
+  const bx1 = r.left + box.x * r.width, bx2 = bx1 + box.w * r.width;
+  const by1 = r.top + box.y * r.height, by2 = by1 + box.h * r.height;
+  const out = [];
+  document.querySelectorAll('#rdText span').forEach(function (sp) {
+    const q = sp.getBoundingClientRect();
+    if (!q.width || !q.height) return;
+    const cx = (q.left + q.right) / 2, cy = (q.top + q.bottom) / 2;
+    if (cx >= bx1 - 6 && cx <= bx2 + 6 && cy >= by1 - 4 && cy <= by2 + 4) out.push(sp.textContent);
+  });
+  return out.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+function annAskQuote(stroke) {
+  if (!AN.bookId) return;
+  const box = annStrokeBox(stroke);
+  const found = annTextUnder(box);
+  const hasText = !!document.querySelectorAll('#rdText span').length;
+  const sub = hasText
+    ? 'النص اللي تحت التظليل اتسجّل تحت. عدّله أو زوّد عليه قبل الحفظ.'
+    : 'الصفحة دي صور مش نص، فمفيش كلام بيتقري لوحده. اكتب اللي عايز تحفظه مع التظليل.';
+  openSheet(
+    '<h2>احفظ التظليل في اقتباساتي</h2><div class="sh-sub">' + esc(sub) + '</div>' +
+    '<textarea class="sheet-ta" id="qTa" rows="4" placeholder="اكتب الاقتباس أو الملاحظة…">' + esc(found) + '</textarea>' +
+    '<div class="sheet-actions"><button class="btn ghost" id="qNo">من غير ما أحفظ</button><button class="btn" id="qYes">احفظ</button></div>',
+    function (sh) {
+      const ta = $('#qTa', sh);
+      try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {}
+      $('#qNo', sh).addEventListener('click', closeSheet);
+      $('#qYes', sh).addEventListener('click', function () {
+        const v = (ta.value || '').trim();
+        const name = (openBook && openBook.name) || 'كتاب';
+        hlList().unshift({
+          id: uid(), bookId: AN.bookId, bookName: name, page: AN.page,
+          text: v || (hasText ? 'تظليل على صفحة ' + ar(AN.page) : 'تظليل على صفحة من غير نص'),
+          rects: [box], kind: hasText ? 'mark' : 'draw', at: Date.now()
+        });
+        save();
+        closeSheet();
+        try { if (typeof renderHighlights === 'function') renderHighlights(); } catch (e) {}
+        toast('التظليل اتحفظ في اقتباساتي');
+      });
+    }
+  );
 }
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
@@ -6002,6 +6222,12 @@ function bind() {
   $('#openQuotes').addEventListener('click', () => showScreen('quotes'));
   $('#closeQuotes').addEventListener('click', () => showScreen('read'));
   $('#rdBack').addEventListener('click', closeReader);
+  const inImg = $('#edInlineImg');
+  if (inImg) inImg.addEventListener('click', insertInlineImage);
+  document.addEventListener('click', function (ev) {
+    const im = ev.target && ev.target.closest ? ev.target.closest('img.eb-inline') : null;
+    if (im) { ev.preventDefault(); inlineImgSheet(im); }
+  });
   $('#rdNext').addEventListener('click', () => { pageSound(); renderPage(rdPageNum + 1); });
   $('#rdPrev').addEventListener('click', () => { pageSound(); renderPage(rdPageNum - 1); });
   $('#rdZoomIn').addEventListener('click', () => { rdScale = Math.min(2.4, +(rdScale + 0.15).toFixed(2)); renderPage(rdPageNum); });
