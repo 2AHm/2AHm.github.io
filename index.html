@@ -70,6 +70,17 @@
 .ec-ren{position:absolute; inset-inline-end:8px; bottom:8px; width:30px; height:30px; border-radius:9px;
   display:grid; place-items:center; color:var(--ink3); border:1px solid var(--line); background:var(--card)}
 .ec-ren svg{width:15px; height:15px; stroke-width:1.6}
+.proj-row{display:flex; gap:8px; overflow-x:auto; padding:4px 0 10px; scrollbar-width:none}
+.proj-row::-webkit-scrollbar{display:none}
+.proj-chip{flex:none; padding:7px 13px; border-radius:999px; border:1px solid var(--line); background:var(--card);
+  color:var(--ink2); font-size:12.5px; font-family:inherit; white-space:nowrap}
+.proj-chip.on{background:var(--ink); color:var(--bg); border-color:var(--ink)}
+.proj-chip.add{color:var(--accent-ink); border-style:dashed}
+.pr-batch{font-size:11px; color:var(--ink3); margin:14px 2px 6px}
+.pr-move{display:flex; gap:6px; margin-inline-start:auto}
+.pr-move button{width:28px; height:28px; border-radius:8px; border:1px solid var(--line); background:var(--card);
+  color:var(--ink2); display:grid; place-items:center; font-size:13px}
+.pr-name{font-size:10.5px; color:var(--accent-ink); margin-bottom:3px}
 </style>
 <style>
 /* ============ رفيق — كل التنسيق مضمّن هنا ============ */
@@ -1137,6 +1148,8 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
       <button class="chip on" data-f="all">الكل</button>
       <button class="chip" data-f="done">اللي خلصته بس</button>
     </div>
+
+    <div class="range-row proj-row" id="projRow"></div>
 
     <div class="tasks" id="taskList"></div>
     <div id="doneWrap"></div>
@@ -2761,7 +2774,8 @@ function sizeTally() {
   return out;
 }
 /* كارت مهمة: بيتلمس، وبيخلص بحركة */
-function taskCardEl(t, isDone) {
+function taskCardEl(t, isDone, opts) {
+  opts = opts || {};
   const c = el('div', 'tk-card' + (isDone ? ' done' : ''));
   c.innerHTML = '<div class="tk-text" dir="auto">' + esc(t.text) + '</div>';
   const meta = el('div', 'tk-meta');
@@ -2788,6 +2802,15 @@ function taskCardEl(t, isDone) {
     meta.appendChild(back);
   } else {
     meta.appendChild(sz);
+    if (opts.move) {
+      const mv = el('div', 'pr-move');
+      const up = el('button', '', '↑'); up.type = 'button'; up.setAttribute('aria-label', 'اطلع');
+      up.addEventListener('click', function (e) { e.stopPropagation(); moveTask(t, -1); });
+      const dn = el('button', '', '↓'); dn.type = 'button'; dn.setAttribute('aria-label', 'انزل');
+      dn.addEventListener('click', function (e) { e.stopPropagation(); moveTask(t, 1); });
+      mv.appendChild(dn); mv.appendChild(up);
+      meta.appendChild(mv);
+    }
     const tm = el('button', 'tk-timer', TM_ICON);
     tm.type = 'button';
     tm.setAttribute('aria-label', 'جلسة تركيز');
@@ -2809,10 +2832,141 @@ function taskCardEl(t, isDone) {
 }
 
 let taskFilter = 'all';
+/* ================= المشاريع ================= */
+function projects() { if (!Array.isArray(S.projects)) S.projects = []; return S.projects; }
+let projSel = 'all';
+
+function renderProjects() {
+  const row = $('#projRow');
+  if (!row) return;
+  row.innerHTML = '';
+  function mk(label, key, cls) {
+    const b = el('button', 'proj-chip' + (projSel === key ? ' on' : '') + (cls ? ' ' + cls : ''), esc(label));
+    b.type = 'button';
+    b.addEventListener('click', function () { projSel = key; renderTasks(); });
+    return b;
+  }
+  row.appendChild(mk('الكل', 'all'));
+  if (S.tasks.some(function (t) { return !t.project; })) row.appendChild(mk('بدون مشروع', 'none'));
+  projects().forEach(function (p) { row.appendChild(mk(p.name, p.id)); });
+  const add = el('button', 'proj-chip add', '‎+ مشروع');
+  add.type = 'button';
+  add.addEventListener('click', function () { newProjectSheet(); });
+  row.appendChild(add);
+}
+
+function projTasks(pid) {
+  return S.tasks.filter(function (t) { return !t.done && (t.project || '') === (pid || ''); })
+    .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+}
+
+function nextOrder(pid) {
+  const all = S.tasks.filter(function (t) { return (t.project || '') === pid; });
+  return all.reduce(function (m, t) { return Math.max(m, t.order || 0); }, 0) + 1;
+}
+
+function splitTitles(raw) {
+  const seen = {};
+  return String(raw || '').split(/\r?\n/)
+    .map(function (x) { return x.replace(/^[\s\-•*\u0660-\u0669\d.]+/, '').trim(); })
+    .filter(function (x) {
+      if (!x) return false;
+      const k = x.replace(/\s+/g, ' ');
+      if (seen[k]) return false;
+      seen[k] = 1;
+      return true;
+    });
+}
+
+function createProject(name, titles) {
+  const p = { id: uid(), name: name, created: Date.now() };
+  projects().push(p);
+  let o = 1;
+  titles.forEach(function (t) {
+    S.tasks.push({ id: uid(), text: t, done: false, created: Date.now(), doneAt: null, minutes: null, size: 'med', project: p.id, order: o++ });
+  });
+  save();
+  projSel = p.id;
+  renderTasks();
+  toast('المشروع اتعمل · ' + ar(titles.length) + ' بند');
+  return p;
+}
+
+function newProjectSheet(pid) {
+  const p = pid ? projects().filter(function (x) { return x.id === pid; })[0] : null;
+  openSheet(
+    sheetHead(p ? 'ضيف للمشروع' : 'مشروع جديد', p ? p.name : 'اسم المشروع، وتحته العناوين') +
+    (p ? '' : '<input class="sheet-ta" id="prName" type="text" dir="auto" maxlength="60" placeholder="اسم المشروع" style="min-height:0;height:52px">') +
+    '<textarea class="sheet-ta" id="prList" rows="7" placeholder="الصق العناوين هنا، كل عنوان في سطر…"></textarea>' +
+    '<div class="sh-sub">كل سطر بيبقى بند جوه المشروع، بالترتيب اللي كتبته، وبيتقسم دفعات صغيرة.</div>' +
+    '<div class="sheet-actions"><button class="btn ghost" id="prNo">إلغاء</button><button class="btn" id="prYes">' + (p ? 'ضيف' : 'أنشئ') + '</button></div>',
+    function (sh) {
+      const list = $('#prList', sh);
+      try { list.focus(); } catch (e) {}
+      $('#prNo', sh).addEventListener('click', closeSheet);
+      $('#prYes', sh).addEventListener('click', function () {
+        const titles = splitTitles(list.value);
+        if (!titles.length) { toast('مفيش عناوين'); return; }
+        if (p) {
+          let o = nextOrder(p.id);
+          titles.forEach(function (t) {
+            S.tasks.push({ id: uid(), text: t, done: false, created: Date.now(), doneAt: null, minutes: null, size: 'med', project: p.id, order: o++ });
+          });
+          save();
+          projSel = p.id;
+          renderTasks();
+          closeSheet();
+          toast('اتضاف ' + ar(titles.length) + ' بند');
+        } else {
+          const nm = ($('#prName', sh).value || '').trim();
+          if (!nm) { toast('اكتب اسم المشروع'); return; }
+          createProject(nm, titles);
+          closeSheet();
+        }
+      });
+    }
+  );
+}
+
+function moveTask(t, dir) {
+  const items = projTasks(t.project || '');
+  const i = items.findIndex(function (x) { return x.id === t.id; });
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= items.length) return;
+  const a = items[i], b = items[j];
+  const ao = a.order || 0, bo = b.order || 0;
+  a.order = bo; b.order = ao;
+  if (a.order === b.order) { a.order = bo + dir; }
+  save();
+  renderTasks();
+}
+
 function renderTasks() {
   const list = $('#taskList');
   list.innerHTML = '';
-  const open = S.tasks.filter(t => !t.done);
+  renderProjects();
+  const isProj = (projSel !== 'all' && projSel !== 'none');
+  if (isProj) {
+    const p = projects().filter(x => x.id === projSel)[0];
+    if (!p) { projSel = 'all'; }
+    else {
+      const items = projTasks(projSel);
+      if (!items.length) {
+        list.appendChild(el('div', 'empty', '<span class="em-title">المشروع فاضي</span>اضغط «+ مشروع» وحدد عناوين، أو ضيفله من الشريط فوق.'));
+      }
+      items.forEach(function (t, i) {
+        if (i % 3 === 0) {
+          list.appendChild(el('div', 'pr-batch', 'دفعة ' + ar(Math.floor(i / 3) + 1) + ' · ' + ar(Math.min(i + 3, items.length)) + ' من ' + ar(items.length)));
+        }
+        list.appendChild(taskCardEl(t, false, { move: true }));
+      });
+      renderDone();
+      renderTally();
+      return;
+    }
+  }
+  const open = S.tasks.filter(t => !t.done && (projSel === 'none' ? !t.project : true))
+    .sort(function (a, b) { return (b.created || 0) - (a.created || 0); });
   const onlyDone = taskFilter === 'done';
   if (onlyDone) {
     if (!S.tasks.some(t => t.done)) {
