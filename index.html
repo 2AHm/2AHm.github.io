@@ -188,6 +188,11 @@ html[data-theme="night"] .quote-page{background-image:radial-gradient(rgba(231,2
 .tool-row{display:flex; align-items:center; gap:4px; padding:6px 12px; overflow-x:auto; scrollbar-width:none}
 .tool-row::-webkit-scrollbar{display:none}
 .tool-row + .tool-row{border-top:1px solid var(--line); padding-top:8px; padding-bottom:8px}
+.ed-tools .row-more{display:none}
+.ed-tools.more .row-more{display:flex}
+.tb.more-btn{color:var(--ink3); margin-right:auto}
+.tb.more-btn svg{width:17px; height:17px}
+.tb.more-btn.on{color:var(--accent); background:var(--accent-soft, rgba(166,110,58,.10))}
 .tb{
   flex:none; height:34px; min-width:34px; padding:0 8px; border-radius:10px; display:inline-flex;
   align-items:center; justify-content:center; gap:6px; color:var(--ink2); font-size:13px;
@@ -438,6 +443,8 @@ html[data-theme="night"] .quote-page{background-image:radial-gradient(rgba(231,2
 .page.p-notebook-modern .entry-text{line-height:34px}
 .page.p-notebook-old{background-image:linear-gradient(to left, transparent 0 44px, var(--rule2) 44px 45px, transparent 45px)}
 .page.p-notebook-old .entry-text{padding-right:56px}
+ .page.has-flow .entry-text{min-height:0; padding-bottom:12px}
+ .page.has-flow{min-height:calc(100dvh - 230px)}
 .page.p-dotted{background-image:radial-gradient(var(--rule) 1.1px, transparent 1.1px); background-size:22px 22px; background-position:0 20px}
 .page.p-scientific{background-image:linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(to left, var(--rule) 1px, transparent 1px); background-size:26px 26px; background-position:0 20px; opacity:1}
 .page.p-literary{background-image:radial-gradient(130% 90% at 50% 0%, rgba(255,255,255,.45), transparent 65%)}
@@ -630,6 +637,28 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .t-verse-range{font-size:11.5px; color:var(--accent-ink); margin-bottom:8px}
 .t-verse-empty{font-size:12.5px; color:var(--ink3); line-height:1.9}
 .en-tr{margin-top:12px; font-size:14px; line-height:2; color:var(--ink2); text-align:right; direction:rtl}
+
+/* ===== الخاطرة: كتل في السياق ===== */
+.ed-flow{position:relative; z-index:2}
+.eb-text{outline:none; min-height:1.6em; white-space:pre-wrap; word-break:break-word; padding:0}
+.eb-text:empty::before{content:attr(data-ph); color:var(--ink3); opacity:.7}
+.eb-page{margin:16px 0; border-radius:12px; overflow:hidden; border:1px solid var(--line); background:var(--paper); position:relative}
+.eb-page img{display:block; width:100%; height:auto; max-height:56vh; object-fit:contain; background:var(--paper)}
+.eb-page .eb-file{display:flex; align-items:center; gap:10px; padding:14px 12px; font-size:13px; color:var(--ink2)}
+.eb-page .eb-file bdi{flex:1; word-break:break-all}
+.eb-page .eb-tools{position:absolute; bottom:8px; left:8px; display:flex; gap:6px; opacity:0; transform:translateY(3px); transition:opacity .18s var(--ease), transform .18s var(--ease); pointer-events:none}
+.eb-page.tools-on .eb-tools{opacity:1; transform:none; pointer-events:auto}
+.eb-page .eb-x{background:rgba(246,239,228,.94); color:var(--ink2); border:1px solid var(--line); border-radius:13px; font-family:inherit; font-size:11px; padding:5px 10px; box-shadow:0 2px 6px rgba(58,46,36,.08)}
+.eb-page .eb-x.armed{background:#F3E4D6; color:#8A3B2E; border-color:#E4CDB6}
+.eb-voice{position:relative}
+.eb-voice .eb-x{position:absolute; bottom:6px; left:6px; opacity:0; transform:translateY(3px); transition:opacity .18s var(--ease); pointer-events:none}
+.eb-voice.tools-on .eb-x{opacity:1; transform:none; pointer-events:auto}
+.eb-voice{margin:14px 0; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:var(--paper); display:flex; align-items:center; gap:10px}
+.eb-voice audio{flex:1; height:34px}
+.eb-bar{display:flex; gap:8px; margin:18px 0 6px; flex-wrap:wrap}
+.eb-bar .chip{font-size:12.5px}
+.eb-caret{display:inline-block; width:1px; height:1.1em; background:var(--accent); vertical-align:-2px; animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -941,8 +970,11 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
       <button class="tb rec" id="recBtn" aria-label="تسجيل صوتي">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
       </button>
+      <button class="tb more-btn" id="moreBtn" aria-label="أدوات تانية" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+      </button>
     </div>
-    <div class="tool-row">
+    <div class="tool-row row-more" id="rowMore">
       <select class="sel" id="edFont" aria-label="الخط"></select>
       <button class="tb" id="edPageBtn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M8 8h8M8 12h8M8 16h5"></path></svg>
@@ -974,6 +1006,7 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
     <div class="rec-hint hidden" id="recHint"></div>
     <div class="page p-notebook-old" id="pageWrap">
       <div class="entry-text" id="edText" contenteditable="true" spellcheck="false" data-ph="اكتب هنا… سطر واحد يكفي للبداية"></div>
+      <div class="ed-flow" id="edFlow"></div>
       <canvas id="ink"></canvas>
     </div>
   </div>
@@ -1510,10 +1543,36 @@ function getBlob(k) {
 const ed = { id: null, entry: null, saveT: null };
 let customBg = '';
 
+/* ===== الخاطرة بقت كتل: نص، صفحة، نص، صوت ===== */
+function entryBlocks(en) {
+  if (!en) return null;
+  if (Array.isArray(en.blocks) && en.blocks.length) return en.blocks;
+  return null;
+}
+function migrateEntry(en) {
+  if (!en) return false;
+  if (Array.isArray(en.blocks)) return true;
+  if (typeof en.html !== 'string' && typeof en.plain !== 'string') return false;
+  const blocks = [{ t: 'text', v: typeof en.html === 'string' ? en.html : '' }];
+  if (en.audio) blocks.push({ t: 'voice' });
+  en.blocks = blocks;
+  en.migratedAt = Date.now();
+  save();
+  return true;
+}
+function entryPlain(en) {
+  const bl = entryBlocks(en) || [];
+  return bl.filter(b => b.t === 'text').map(b => {
+    const d = document.createElement('div');
+    d.innerHTML = b.v || '';
+    return (d.textContent || '').trim();
+  }).filter(Boolean).join(' ');
+}
 function newEntry() {
   const en = {
     id: uid(), html: '', plain: '', created: Date.now(), updated: Date.now(),
-    font: S.settings.entryFont, page: S.settings.pageStyle, audio: false, hasInk: false
+    font: S.settings.entryFont, page: S.settings.pageStyle, audio: false, hasInk: false,
+    blocks: [{ t: 'text', v: '' }]
   };
   S.entries.unshift(en);
   save();
@@ -1523,9 +1582,15 @@ function newEntry() {
 function openEditor(id) {
   const en = S.entries.filter(x => x.id === id)[0];
   if (!en) return;
+  if (!migrateEntry(en)) {
+    toast('مش قادر أفتح الخاطرة دي بأمان — سيبتها زي ما هي');
+    return;
+  }
   ed.id = en.id; ed.entry = en;
+  const bl = entryBlocks(en);
   const txt = $('#edText');
-  txt.innerHTML = en.html || '';
+  txt.innerHTML = (bl && bl[0] && bl[0].v) || '';
+  renderFlow();
   $('#edDate').textContent = fmtDate(en.created) + ' · ' + WDAYS[new Date(en.created).getDay()];
   $('#edFont').value = en.font || S.settings.entryFont;
   applyEntryFont();
@@ -1554,13 +1619,142 @@ function scheduleSave() { clearTimeout(ed.saveT); ed.saveT = setTimeout(flushSav
 function flushSave() {
   if (!ed.entry) return;
   const txt = $('#edText');
+  const bl = entryBlocks(ed.entry) || (ed.entry.blocks = [{ t: 'text', v: '' }]);
   const html = txt.innerHTML;
-  const plain = (txt.innerText || '').replace(/\u00a0/g, ' ').trim();
+  if (!bl[0]) bl[0] = { t: 'text', v: '' };
+  bl[0].v = html;
+  const plain = entryPlain(ed.entry);
   if (html === ed.entry.html && plain === ed.entry.plain) return;
   ed.entry.html = html;
   ed.entry.plain = plain;
   ed.entry.updated = Date.now();
   save();
+}
+
+/* ===== رسم الكتل اللي بعد النص الأول ===== */
+function renderFlow() {
+  const host = $('#edFlow');
+  if (!host || !ed.entry) return;
+  host.innerHTML = '';
+  const bl = entryBlocks(ed.entry) || [];
+  const pw = $('#pageWrap');
+  if (pw) pw.classList.toggle('has-flow', bl.length > 1);
+  for (let i = 1; i < bl.length; i++) host.appendChild(blockNode(bl[i], i));
+
+  const bar = el('div', 'eb-bar');
+  const addPage = el('button', 'chip', '+ صفحة');
+  addPage.addEventListener('click', () => pickPageBlock());
+  const addVoice = el('button', 'chip', rec ? 'بتسجّل… اضغط للتوقف' : '+ تسجيل صوتي');
+  addVoice.addEventListener('click', () => startRec());
+  bar.appendChild(addPage);
+  bar.appendChild(addVoice);
+  host.appendChild(bar);
+}
+
+function blockNode(b, idx) {
+  if (b.t === 'text') {
+    const d = el('div', 'eb-text');
+    d.contentEditable = 'true';
+    d.spellcheck = false;
+    d.setAttribute('data-ph', 'كمّل كلامك هنا…');
+    d.innerHTML = b.v || '';
+    d.addEventListener('focus', () => { if (!d.__touched) { d.__touched = true; undoPush('كتابة'); } });
+    d.addEventListener('input', () => { b.v = d.innerHTML; scheduleSave(); });
+    return d;
+  }
+  if (b.t === 'voice') {
+    const row = el('div', 'eb-voice');
+    getBlob('audio:' + ed.entry.id).then(blob => {
+      if (!blob) { row.appendChild(el('span', '', 'التسجيل مش موجود على الجهاز')); return; }
+      const a = document.createElement('audio');
+      a.controls = true; a.src = URL.createObjectURL(blob); a.preload = 'metadata';
+      row.appendChild(a);
+    });
+    row.appendChild(removeBtn(idx, 'التسجيل'));
+    return row;
+  }
+  // صفحة
+  const card = el('div', 'eb-page');
+  if (b.kind === 'photo') {
+    getBlob(b.key).then(blob => {
+      if (!blob) return;
+      const im = document.createElement('img');
+      im.src = URL.createObjectURL(blob);
+      im.alt = '';
+      card.appendChild(im);
+    });
+  } else {
+    const row = el('div', 'eb-file', '<bdi>' + esc(b.name || 'ملف') + '</bdi><span class="det-size">' + (b.size ? sizeText(b.size) : '') + '</span>');
+    row.addEventListener('click', () => {
+      getBlob(b.key).then(blob => {
+        if (!blob) { toast('الملف مش موجود'); return; }
+        const u = URL.createObjectURL(blob);
+        window.open(u, '_blank');
+      });
+    });
+    card.appendChild(row);
+  }
+  const tools = el('div', 'eb-tools');
+  tools.appendChild(removeBtn(idx, 'الصفحة'));
+  card.appendChild(tools);
+  return card;
+}
+
+function removeBtn(idx, label) {
+  const b = el('button', 'eb-x', 'شيل');
+  let armed = false, t = null;
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!armed) {
+      armed = true; b.textContent = 'متأكد؟'; b.classList.add('armed');
+      t = setTimeout(() => { armed = false; b.textContent = 'شيل'; b.classList.remove('armed'); }, 4000);
+      return;
+    }
+    clearTimeout(t);
+    undoPush('شيل ' + label);
+    const bl = entryBlocks(ed.entry);
+    bl.splice(idx, 1);
+    if (!bl.length) bl.push({ t: 'text', v: '' });
+    ed.entry.updated = Date.now();
+    saveNow();
+    renderFlow();
+    noteSaved('اتشالت ' + label, true);
+  });
+  return b;
+}
+
+function pickPageBlock() {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'image/*,application/pdf,.txt,.doc,.docx';
+  inp.style.display = 'none';
+  document.body.appendChild(inp);
+  inp.addEventListener('change', async () => {
+    const f = inp.files && inp.files[0];
+    inp.remove();
+    if (!f) return;
+    const id = uid();
+    const kind = /^image\//.test(f.type) ? 'photo' : 'file';
+    try {
+      await putBlob('emedia:' + id, new Blob([f], { type: f.type || 'application/octet-stream' }));
+    } catch (err) {
+      var bar = $('#saveWarn');
+      if (bar) { bar.querySelector('.sw-txt').textContent = 'مش قادر أحفط الصفحة دي — المساحة على الجهاز اتملّت.'; bar.classList.add('on'); }
+      toast('الصفحة ماتحفظتش');
+      return;
+    }
+    undoPush('إضافة صفحة');
+    const bl = entryBlocks(ed.entry);
+    bl.push({ t: 'page', key: 'emedia:' + id, kind: kind, name: f.name || '', mime: f.type || '', size: f.size });
+    bl.push({ t: 'text', v: '' });
+    ed.entry.updated = Date.now();
+    saveNow();
+    renderFlow();
+    const texts = $('#edFlow').querySelectorAll('.eb-text');
+    if (texts.length) texts[texts.length - 1].focus();
+    noteSaved('الصفحة اتضافت', true);
+  });
+  inp.click();
 }
 
 function applyEntryFont() {
@@ -1710,10 +1904,20 @@ function toggleRec() {
       rec = null;
       if (blob.size < 900) { toast('التسجيل قصير جدًا'); return; }
       putBlob('audio:' + ed.entry.id, blob).then(() => {
-        ed.entry.audio = true; save();
-        renderAudio(ed.entry);
-        toast('الصوت بقى مع الخاطرة');
-      }).catch(() => toast('مش عارف أحفظ التسجيل'));
+        undoPush('تسجيل صوتي');
+        ed.entry.audio = true;
+        const bl = entryBlocks(ed.entry);
+        bl.push({ t: 'voice' });
+        bl.push({ t: 'text', v: '' });
+        ed.entry.updated = Date.now();
+        saveNow();
+        renderFlow();
+        noteSaved('الصوت بقى مع الخاطرة', true);
+      }).catch(() => {
+        var bar = $('#saveWarn');
+        if (bar) { bar.querySelector('.sw-txt').textContent = 'مش قادر أحفط التسجيل — المساحة اتملّت.'; bar.classList.add('on'); }
+        toast('مش عارف أحفظ التسجيل');
+      });
     };
     rec.start();
     recStart = Date.now();
@@ -1728,7 +1932,9 @@ function toggleRec() {
 
 function renderAudio(en) {
   const box = $('#edAudio');
+  if (!box) return;
   box.innerHTML = '';
+  return;
   if (!en || !en.audio) return;
   getBlob('audio:' + en.id).then(blob => {
     if (!blob) return;
@@ -1985,6 +2191,38 @@ function renderAreas() {
     wrap.appendChild(card);
   });
 }
+
+/* ===== شريط أدوات واحد: الصف التاني يفتح عند الطلب ===== */
+(function () {
+  const tools = document.querySelector('.ed-tools');
+  const more = $('#moreBtn');
+  if (!tools || !more) return;
+  const setMore = (on) => {
+    tools.classList.toggle('more', on);
+    more.classList.toggle('on', on);
+    more.setAttribute('aria-expanded', on ? 'true' : 'false');
+  };
+  more.addEventListener('click', (e) => { e.stopPropagation(); setMore(!tools.classList.contains('more')); });
+  document.addEventListener('click', (e) => {
+    if (!tools.classList.contains('more')) return;
+    if (tools.contains(e.target)) return;
+    setMore(false);
+  });
+  window.__setMore = setMore;
+})();
+
+/* ===== أدوات الكتلة (شيل) تظهر باللمس وترجع تخفى لوحدها ===== */
+document.addEventListener('click', (e) => {
+  const card = e.target.closest('.eb-page, .eb-voice');
+  document.querySelectorAll('.eb-page.tools-on, .eb-voice.tools-on').forEach((n) => {
+    if (n !== card) { n.classList.remove('tools-on'); clearTimeout(n.__t); }
+  });
+  if (!card) return;
+  if (e.target.closest('.eb-x')) return;
+  card.classList.add('tools-on');
+  clearTimeout(card.__t);
+  card.__t = setTimeout(() => card.classList.remove('tools-on'), 6000);
+});
 /* ================= المشاركة ================= */
 function entryText(en) {
   const body = (en.plain || plainOf(en.html) || '').trim();
@@ -2884,6 +3122,10 @@ async function buildBackup() {
   (S.books || []).forEach(b => keys.push('pdf:' + b.id));
   (S.areas || []).forEach(a => (a.items || []).forEach(i => (i.media || []).forEach(m => keys.push('media:' + m.id))));
   (S.highlights || []).forEach(h => { if (h && h.img) keys.push('quote:' + h.img); });
+  (S.entries || []).forEach(en => {
+    if (en && en.audio) keys.push('audio:' + en.id);
+    (en && en.blocks || []).forEach(b => { if (b && b.key) keys.push(b.key); });
+  });
   const blobs = {};
   for (let i = 0; i < keys.length; i++) {
     const k = keys[i];
