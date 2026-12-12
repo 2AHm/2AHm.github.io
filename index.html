@@ -31,7 +31,7 @@
 /* ============ رفيق — كل التنسيق مضمّن هنا ============ */
 :root{
   --font-ui:'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display:'Reem Kufi', 'IBM Plex Sans Arabic', sans-serif;
+  --font-display:'IBM Plex Sans Arabic', 'Amiri', sans-serif;
   --font-quote:'Aref Ruqaa', 'Amiri', serif;
   --radius:16px;
   --shadow:0 1px 2px rgba(59,56,51,.035), 0 10px 30px -22px rgba(59,56,51,.45);
@@ -114,7 +114,7 @@ svg{display:block; flex:none}
 
 .together{display:inline-flex; align-items:center; gap:6px; margin-top:8px; font-size:11.5px; color:var(--ink3); letter-spacing:.1px}
 .together .tdot{width:4px; height:4px; border-radius:50%; background:var(--accent); opacity:.7}
-.screen-title{font-family:var(--font-ui); font-size:20px; font-weight:600; color:var(--ink); margin:2px 0 0; line-height:1.35; padding-top:2px; letter-spacing:0}
+.screen-title{font-family:var(--font-ui); font-size:19.5px; font-weight:500; color:var(--ink); margin:2px 0 0; line-height:1.35; padding-top:2px; letter-spacing:0}
 .screen-sub{font-size:12.5px; color:var(--ink3); margin-top:4px; line-height:1.6}
 
 /* ---------- اليوم ---------- */
@@ -845,6 +845,8 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .tk-card.done .tk-text{font-size:13.5px; color:var(--ink3); line-height:1.6}
 .tk-card.done .tk-meta{margin-top:4px; font-size:10px}
 .tk-yes{color:var(--accent); letter-spacing:.02em}
+.tk-back{margin-inline-start:auto; background:none; border:0; font-family:inherit; font-size:10.5px; color:var(--ink3); text-decoration:underline; text-decoration-color:var(--rule2); text-underline-offset:4px; padding:0}
+.tk-back:active{color:var(--accent)}
 .sh-chips{display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 16px}
 .sh-q{font-size:13px; color:var(--ink2); margin:16px 0 0}
 /* التنبيهات */
@@ -896,6 +898,11 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .ec-card .ec-share:active{opacity:.55}
 /* أدوات المكتب جوه الورقة: كلام، مش أزرار */
 .eb-bar{gap:18px; margin-top:14px}
+.eb-page.has-media{text-align:center}
+.eb-page.has-media .eb-tools{display:flex; flex-wrap:wrap; gap:10px; justify-content:center}
+.eb-page img,.eb-page video{max-width:100%; border-radius:12px; display:block; margin:0 auto}
+.eb-sz{background:none; border:0; font-family:inherit; font-size:11px; color:var(--ink3); padding:2px 4px}
+.eb-sz.on{color:var(--ink); text-decoration:underline; text-decoration-color:var(--accent); text-underline-offset:4px}
 .eb-bar .chip{background:none; border:0; padding:2px 0; font-family:inherit; font-size:12.5px; color:var(--ink3)}
 .eb-bar .chip:active{transform:none; opacity:.55}
 
@@ -922,7 +929,7 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="رفيق">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
-<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAABCGlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGA8wQAELAYMDLl5JUVB7k4KEZFRCuwPGBiBEAwSk4sLGHADoKpv1yBqL+viUYcLcKakFicD6Q9ArFIEtBxopAiQLZIOYWuA2EkQtg2IXV5SUAJkB4DYRSFBzkB2CpCtkY7ETkJiJxcUgdT3ANk2uTmlyQh3M/Ck5oUGA2kOIJZhKGYIYnBncAL5H6IkfxEDg8VXBgbmCQixpJkMDNtbGRgkbiHEVBYwMPC3MDBsO48QQ4RJQWJRIliIBYiZ0tIYGD4tZ2DgjWRgEL7AwMAVDQsIHG5TALvNnSEfCNMZchhSgSKeDHkMyQx6QJYRgwGDIYMZAKbWPz9HbOBQAAADrElEQVR42u2V3W8UVRTAz73zcXc+dnd2dquGhMhDs/qgMbZsfbBg+AOs1ZCIJCpRQkyg4D+gUeMDgbZuSwvB+GIiJkQhNApvWmppIPVhl8XEVhu3UCKV3e12P2Z2Z+fOvT5Ms6xtqUTlwaTncW7u73fOvefOQdV8Fh5mYHjIsSnYFPzHAs455/zf4NYScOuaIAiSJDHG/hmdMSZJkiAIrQ7cpBNC6vX63bs5RVHuVwfnjHN2v9wVRcnl8rVajQRIk4D9NVmWFxZu73vz7Z4Xey9cGNOCuud5qwgAIMmKRBSf17rmeZ6m6xcvXurpefmN1/dls/OyLPsO7Jcmq+rE5Yl0Ks0YGxxI/nFnkRDSclYcYQEhdOfmzO/ZnwEhLAi+splfPp8b6P+Eum4m89P3343LqupvxwCAEKL1ekdnhxk1CSGFQqH/+CBR1ZYbQ4x5U5e+GD93+vL5T6e+/Zx6FKGV6hljAV0fHEguLi4qihKJGIlEJ3UchNCKAGNs2/YzHc/u3v1KPl8wTXNs7JuTJ0ZDsRgAUOpKJHD71xs3Z1MkoJGAduuXzK3ZtCQHKKWc81Bb7LNTp899fT4ajebz+d7elzq7ErZlYYwBQFy5Coxr1erBvoPXrk3Pzc2ZZmQoOew4zuEjh4Bz6nG7WuYcmgdvV8uMM03TsIBH+pMjI6OGYZRK5Xg8fvjdvppl+/R7XYQQopQGdf1Y/9FwOGxZlmEYJ0dP7X/rQCp1XZbFp7Y//+iWrZw64DVij215OrGDyHImc+PA/neGhobD4XCtVtM09djxo4Zh0EbDPx8AQK0Dx/O8YCiUTqX7Dh3J5XKmaZaWS4IoJro6X9i16xEzuLQwA5ybW5/ML9sT4+PT0z+6rmsYRnGpGDEjwyeSia7t5VJZEIQmE62aaJ7nBYPB7Pz8++99cHXqqh7UCSGWZTUcR1E1VdcBwLasmm1JkqzpqttwK+VK13OJjz7+sL29vVL+C30dge9QFIUxdvbsV2fOfJn9LYsxJoRghPymQggxzh3HYYw9vm3b3r179rz2qiSKtm2voq8v8F8GxlgLBYuFpckfrkxOXpmdmS0UCo7jAIAsy9FY9Il4vHtH986d3WZbm1Uu+1vWotAGQ9/zPEmSFE0FDpVKZblYtCwbAFRViUQiwVAIENQs23XdtYk/kKD5jgBAFEVRFDAW/PoopZRSv7+bDbNuiBv/IBFCfnac80bD5dwFAITuff/bEB/8b4zQxrluzuRNwf9W8CcIZN7KY3lu/QAAAABJRU5ErkJggg==">
+<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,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">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 </head>
 
@@ -1944,13 +1951,46 @@ function blockNode(b, idx) {
   // صفحة
   const card = el('div', 'eb-page');
   if (b.kind === 'photo') {
+    card.classList.add('has-media');
+    card.style.textAlign = b.al || 'center';
     getBlob(b.key).then(blob => {
       if (!blob) return;
-      const im = document.createElement('img');
-      im.src = URL.createObjectURL(blob);
-      im.alt = '';
-      card.appendChild(im);
+      const url = URL.createObjectURL(blob);
+      const isVid = (blob.type || '').indexOf('video') === 0;
+      let media;
+      if (isVid) { media = document.createElement('video'); media.controls = true; media.playsInline = true; media.src = url; }
+      else { media = document.createElement('img'); media.src = url; media.alt = ''; }
+      media.style.width = (b.w || 78) + '%';
+      card.appendChild(media);
+      const tools = el('div', 'eb-tools');
+      [['صغير', 55], ['وسط', 78], ['كبير', 100]].forEach(pair => {
+        const btn = el('button', 'eb-sz' + ((b.w || 78) === pair[1] ? ' on' : ''), pair[0]);
+        btn.type = 'button';
+        btn.addEventListener('click', ev => {
+          ev.stopPropagation();
+          b.w = pair[1]; save();
+          media.style.width = pair[1] + '%';
+          Array.prototype.forEach.call(tools.querySelectorAll('.eb-sz:not(.eb-al)'), x => x.classList.remove('on'));
+          btn.classList.add('on');
+        });
+        tools.appendChild(btn);
+      });
+      [['يمين', 'right'], ['وسط', 'center'], ['شمال', 'left']].forEach(pair => {
+        const btn = el('button', 'eb-sz eb-al' + ((b.al || 'center') === pair[1] ? ' on' : ''), pair[0]);
+        btn.type = 'button';
+        btn.addEventListener('click', ev => {
+          ev.stopPropagation();
+          b.al = pair[1]; save();
+          card.style.textAlign = pair[1];
+          Array.prototype.forEach.call(tools.querySelectorAll('.eb-al'), x => x.classList.remove('on'));
+          btn.classList.add('on');
+        });
+        tools.appendChild(btn);
+      });
+      tools.appendChild(removeBtn(idx, 'الصفحة'));
+      card.appendChild(tools);
     });
+    return card;
   } else {
     const row = el('div', 'eb-file', '<bdi>' + esc(b.name || 'ملف') + '</bdi><span class="det-size">' + (b.size ? sizeText(b.size) : '') + '</span>');
     row.addEventListener('click', () => {
@@ -2195,7 +2235,10 @@ function toggleRec() {
       const s = Math.floor((Date.now() - recStart) / 1000);
       $('#recHint').textContent = 'بتسجّل… ' + ar(Math.floor(s / 60)) + ':' + ar(pad(s % 60)) + ' · اضغط تاني عشان توقف';
     }, 500);
-  }).catch(() => toast('الميكروفون مش متاح دلوقتي'));
+  }).catch((err) => {
+    const denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+    toast(denied ? 'التسجيل محتاج إذن الميكروفون. افتحه من إعدادات التطبيق وجرّب تاني.' : 'مش قادر أفتح الميكروفون دلوقتي');
+  });
 }
 
 function renderAudio(en) {
@@ -2229,6 +2272,7 @@ function addTask(text) {
 function completeTask(id) {
   const t = S.tasks.filter(x => x.id === id)[0];
   if (!t || t.done) return;
+  undoPush('إنهاء مهمة');
   t.done = true; t.doneAt = Date.now(); t.minutes = null;
   asking = id;
   save();
@@ -2317,6 +2361,16 @@ function taskCardEl(t, isDone) {
     meta.appendChild(el('span', 'tk-yes', 'تمّت'));
     if (t.minutes) { meta.appendChild(el('i')); meta.appendChild(el('span', '', durText(t.minutes))); }
     meta.appendChild(el('i')); meta.appendChild(sz);
+    const back = el('button', 'tk-back', 'رجّع');
+    back.type = 'button';
+    back.setAttribute('aria-label', 'رجّع المهمة للمهام');
+    back.addEventListener('click', e => {
+      e.stopPropagation();
+      t.done = false; t.doneAt = null;
+      save(); renderTasks(); renderStats();
+      toast('رجعت للمهام');
+    });
+    meta.appendChild(back);
   } else {
     meta.appendChild(sz);
     const tm = el('button', 'tk-timer', TM_ICON);
@@ -4844,6 +4898,138 @@ function openReminders() {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inject);
   else inject();
+})();
+/* ================= الرجوع: خطوة واحدة كل مرة =================
+   كل حاجة بتتفتح فوق الشاشة (شيت، محرر، قارئ، مؤقت، إعدادات) بتحط
+   خطوة في هيستوري المتصفح، وزرار الرجوع بيقفلها بدل ما يطلّعه من التطبيق. */
+
+(function () {
+  var stack = [], flags = {}, uiClosing = false;
+
+  function push(kind, closeFn) {
+    if (flags[kind]) return false;
+    flags[kind] = 1;
+    stack.push({ kind: kind, close: closeFn });
+    try { history.pushState({ rafiq: kind, n: stack.length }, ''); } catch (e) {}
+    return true;
+  }
+  function pop(kind) {
+    if (!flags[kind]) return false;
+    flags[kind] = 0;
+    for (var i = stack.length - 1; i >= 0; i--) {
+      if (stack[i].kind === kind) { stack.splice(i, 1); break; }
+    }
+    return true;
+  }
+  function has(kind) { return !!flags[kind]; }
+
+  try { history.replaceState({ rafiqRoot: 1 }, ''); } catch (e) {}
+
+  window.__rfHist = { push: push, pop: pop, has: has, depth: function () { return stack.length; } };
+
+  /* الهوك اللي غلاف الأندرويد بينده عليه لما ميبقاش فيه هيستوري.
+     بيرجّع true لو قفل حاجة، وfalse لو إحنا في الجذر. */
+  window.__rafiqBack = function () {
+    if (stack.length) {
+      var l = stack.pop();
+      flags[l.kind] = 0;
+      try { l.close(); } catch (e) {}
+      return true;
+    }
+    var cur = document.querySelector('.screen.on');
+    if (cur && cur.id !== 's-home') { try { showScreen('home'); } catch (e) {} return true; }
+    return false;
+  };
+
+  window.addEventListener('popstate', function () {
+    if (uiClosing) { uiClosing = false; return; }
+    var l = stack.pop();
+    if (l) { flags[l.kind] = 0; try { l.close(); } catch (e) {} return; }
+    /* مفيش طبقات: لو إحنا في تبويب غير اليوم، الرجوع يرجّع لليوم */
+    var cur = document.querySelector('.screen.on');
+    if (cur && cur.id !== 's-home') { try { showScreen('home'); } catch (e) {} }
+  });
+
+  /* --- شيت --- */
+  var _openSheet = openSheet, _closeSheet = closeSheet;
+  openSheet = function (html, setup) {
+    var wasOpen = has('sheet');
+    _openSheet(html, setup);
+    if (!wasOpen) push('sheet', function () { _closeSheet(); });
+  };
+  closeSheet = function () {
+    if (has('sheet')) { pop('sheet'); _closeSheet(); return; }
+    _closeSheet();
+  };
+
+  /* --- المحرر --- */
+  var _openEditor = openEditor, _closeEditor = closeEditor;
+  openEditor = function (id) {
+    _openEditor(id);
+    var ed = document.querySelector('#editor');
+    if (ed && ed.classList.contains('on')) push('editor', function () { _closeEditor(); });
+  };
+  closeEditor = function () {
+    if (has('editor')) { pop('editor'); _closeEditor(); return; }
+    _closeEditor();
+  };
+
+  /* --- قارئ البطاقة --- */
+  var _crdClose = crdClose;
+  crdClose = function () {
+    if (has('card')) { pop('card'); _crdClose(); return; }
+    _crdClose();
+  };
+  var _openCard = openCard;
+  openCard = function (entry, fromEl) {
+    _openCard(entry, fromEl);
+    push('card', function () { _crdClose(); });
+  };
+
+  /* --- قارئ الكتب --- */
+  var _openReader = openReader, _closeReader = closeReader;
+  openReader = function (bookId, page) {
+    var r = _openReader(bookId, page);
+    push('book', function () { _closeReader(); });
+    return r;
+  };
+  closeReader = function () {
+    if (has('book')) { pop('book'); _closeReader(); return; }
+    _closeReader();
+  };
+
+  /* --- المؤقت --- */
+  var _openTimer = openTimer, _closeTimer = closeTimer;
+  openTimer = function (sc) {
+    _openTimer(sc);
+    push('timer', function () { _closeTimer(); });
+  };
+  closeTimer = function () {
+    if (has('timer')) { pop('timer'); _closeTimer(); return; }
+    _closeTimer();
+  };
+
+  /* --- الإعدادات --- */
+  var _showScreen = showScreen;
+  var _closeSettings = (typeof closeSettings === 'function') ? closeSettings : null;
+  if (_closeSettings) {
+    closeSettings = function () {
+      if (has('settings')) { pop('settings'); _closeSettings(); return; }
+      _closeSettings();
+    };
+  }
+  showScreen = function (name) {
+    var wasSettings = has('settings');
+    _showScreen(name);
+    if (name === 'settings' && !wasSettings) {
+      push('settings', function () {
+        if (_closeSettings) { try { _closeSettings(); } catch (e) {} }
+        else _showScreen((typeof lastTab !== 'undefined' && lastTab) ? lastTab : 'home');
+      });
+    } else if (name !== 'settings' && wasSettings) {
+      pop('settings');
+    }
+  };
 })();
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
