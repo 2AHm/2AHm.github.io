@@ -551,6 +551,37 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .hl-book{font-size:11.5px; color:var(--accent-ink); margin-bottom:4px}
 
 
+/* ---------- أدوات القارئ ---------- */
+.rd-tools{display:flex; align-items:center; gap:5px; padding:6px 12px 4px; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch}
+.rd-tools::-webkit-scrollbar{display:none}
+.rd-tools.rd-view{padding-top:0; padding-bottom:8px}
+.rd-tools.active{background:var(--accent-soft); border-radius:12px; margin:0 12px 6px; padding:6px 8px}
+.rd-tool{flex:none; width:34px; height:34px; border-radius:10px; display:grid; place-items:center; color:var(--ink2); border:1px solid var(--line); background:var(--card)}
+.rd-tool svg{width:18px; height:18px; stroke-width:1.7}
+.rd-tool.on{background:var(--ink); color:var(--bg); border-color:var(--ink)}
+.rd-tool.rd-theme{width:auto; padding:0 11px; display:flex; gap:6px; font-size:11.5px; color:var(--ink2)}
+.rd-tool.rd-theme svg{width:16px; height:16px}
+.rd-tool.rd-theme span{white-space:nowrap}
+.rd-tsep{flex:none; width:1px; height:20px; background:var(--line); margin:0 3px}
+.rd-colors{flex:none; display:flex; gap:6px; align-items:center; padding:0 2px}
+.rd-cdot{width:18px; height:18px; border-radius:50%; background:var(--c); border:2px solid transparent; box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.rd-cdot.on{border-color:var(--ink)}
+.reader.full .rd-top,.reader.full .rd-tools,.reader.full .rd-bottom,.reader.full .rd-hint{display:none}
+.reader.full .rd-stage{padding:2px}
+.rd-exit{position:absolute; top:calc(8px + env(safe-area-inset-top)); inset-inline-end:10px; z-index:6;
+  width:36px; height:36px; border-radius:50%; display:grid; place-items:center;
+  background:rgba(0,0,0,.42); color:#fff; backdrop-filter:blur(4px)}
+.rd-exit svg{width:18px; height:18px; stroke-width:1.9}
+.rd-page.rot{will-change:transform}
+.rd-inkcount{flex:none; margin-inline-start:auto; font-size:10px; color:var(--ink3); padding-inline:2px 12px; white-space:nowrap}
+#rdInk{position:absolute; inset:0; z-index:3; pointer-events:none; touch-action:none; display:block}
+#rdInk.on{pointer-events:auto; cursor:crosshair}
+.rd-page[data-ptheme="sepia"] #rdCanvas,.rd-page[data-ptheme="sepia"] #rdInk{filter:sepia(.26) saturate(1.05) brightness(.985)}
+.rd-page[data-ptheme="sepia"]{background:#F6EEDD}
+.rd-page[data-ptheme="night"]{background:#11140F}
+.rd-page[data-ptheme="night"] #rdCanvas,.rd-page[data-ptheme="night"] #rdInk{filter:invert(1) hue-rotate(180deg) brightness(.88) contrast(.92)}
+.rd-page[data-ptheme="night"] .hl{background:rgba(150,170,120,.3); box-shadow:0 0 0 1px rgba(150,170,120,.3)}
+
 /* ---------- توست ---------- */
 .toast{
   position:fixed; left:50%; bottom:calc(88px + env(safe-area-inset-bottom)); transform:translate(-50%, 10px);
@@ -1302,10 +1333,52 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
     </button>
   </div>
   <div class="rd-hint" id="rdHint" hidden>اضغط مطوّل على أي كلمة عشان تظلّلها، والتظليل بيتحفظ في اقتباساتي. <b>تمام</b></div>
+  <button class="rd-exit" id="rdExit" hidden aria-label="اقفل ملء الشاشة">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+  </button>
+  <div class="rd-tools" id="rdTools">
+    <button class="rd-tool" data-tool="pen" aria-label="قلم">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4.2-1.1L19 8.1a2.2 2.2 0 0 0-3.1-3.1L5.1 15.8z"></path><path d="M15.2 5.6l3.2 3.2"></path></svg>
+    </button>
+    <button class="rd-tool" data-tool="mark" aria-label="هايلايتر">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18.5h5.5L19 10l-4-4-8.5 8.5z"></path><path d="M3.5 21.5h13"></path></svg>
+    </button>
+    <button class="rd-tool" data-tool="erase" aria-label="ممحاة">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 16.2l7.4-7.4 6.4 6.4-3.6 3.6H8.2z"></path><path d="M3.5 21.5h17"></path></svg>
+    </button>
+    <span class="rd-tsep"></span>
+    <div class="rd-colors">
+      <button class="rd-cdot" data-c="#C0392B" style="--c:#C0392B" aria-label="أحمر"></button>
+      <button class="rd-cdot" data-c="#1F6FEB" style="--c:#1F6FEB" aria-label="أزرق"></button>
+      <button class="rd-cdot" data-c="#2E7D4F" style="--c:#2E7D4F" aria-label="أخضر"></button>
+      <button class="rd-cdot" data-c="#C89A54" style="--c:#C89A54" aria-label="ذهبي"></button>
+    </div>
+    <span class="rd-tsep"></span>
+    <button class="rd-tool" id="rdUndo" aria-label="تراجع">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 7.5H5v4.5"></path><path d="M5 12a7.5 7.5 0 1 1 2.4 5.4"></path></svg>
+    </button>
+    <span class="rd-inkcount" id="rdInkCount"></span>
+  </div>
+  <div class="rd-tools rd-view" id="rdView">
+    <button class="rd-tool" id="rdFull" aria-label="ملء الشاشة">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5"></path><path d="M20 15v5h-5"></path><path d="M15 4h5v5"></path><path d="M9 20H4v-5"></path></svg>
+    </button>
+    <button class="rd-tool" id="rdRot" aria-label="تدوير الصفحة">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.3"></path><path d="M20 5v6h-6"></path></svg>
+    </button>
+    <button class="rd-tool" id="rdSound" aria-label="صوت التقليب">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10v4h3l4 3V7L8 10z"></path><path d="M16.5 9.5a4 4 0 0 1 0 5"></path><path d="M18.8 7a7 7 0 0 1 0 10"></path></svg>
+    </button>
+    <button class="rd-tool rd-theme" id="rdPtheme" aria-label="ثيم الصفحة">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"></circle><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none"></path></svg>
+      <span id="rdPthemeLbl">نهاري</span>
+    </button>
+  </div>
   <div class="rd-stage" id="rdStage">
     <div class="rd-page" id="rdPage">
       <canvas id="rdCanvas"></canvas>
       <div class="rd-text" id="rdText"></div>
+      <canvas id="rdInk"></canvas>
       <div id="rdCropLayer"><div id="rdCropBox"></div></div>
     </div>
   </div>
@@ -1994,6 +2067,8 @@ function blockNode(b, idx) {
         });
         tools.appendChild(btn);
       });
+      tools.appendChild(moveBtn(idx, -1));
+      tools.appendChild(moveBtn(idx, 1));
       tools.appendChild(removeBtn(idx, 'الصفحة'));
       card.appendChild(tools);
     });
@@ -2015,18 +2090,36 @@ function blockNode(b, idx) {
   return card;
 }
 
+function moveBtn(idx, dir) {
+  const b = el('button', 'eb-sz eb-mv', dir < 0 ? '↑' : '↓');
+  b.type = 'button';
+  b.title = dir < 0 ? 'طلّع الصورة لفوق' : 'نزّل الصورة لتحت';
+  b.addEventListener('click', ev => {
+    ev.stopPropagation();
+    const bl = entryBlocks(ed.entry);
+    const j = idx + dir;
+    if (j < 0 || j >= bl.length) { toast('مفيش مكان تاني في الاتجاه ده'); return; }
+    const tmp = bl[j]; bl[j] = bl[idx]; bl[idx] = tmp;
+    ed.entry.updated = Date.now();
+    saveNow();
+    renderFlow();
+    toast(dir < 0 ? 'الصورة طلعت لفوق' : 'الصورة نزلت لتحت');
+  });
+  return b;
+}
+
 function removeBtn(idx, label) {
-  const b = el('button', 'eb-x', 'شيل');
+  const b = el('button', 'eb-x', 'حذف');
   let armed = false, t = null;
   b.addEventListener('click', (e) => {
     e.stopPropagation();
     if (!armed) {
       armed = true; b.textContent = 'متأكد؟'; b.classList.add('armed');
-      t = setTimeout(() => { armed = false; b.textContent = 'شيل'; b.classList.remove('armed'); }, 4000);
+      t = setTimeout(() => { armed = false; b.textContent = 'حذف'; b.classList.remove('armed'); }, 4000);
       return;
     }
     clearTimeout(t);
-    undoPush('شيل ' + label);
+    undoPush('حذف ' + label);
     const bl = entryBlocks(ed.entry);
     bl.splice(idx, 1);
     if (!bl.length) bl.push({ t: 'text', v: '' });
@@ -2575,7 +2668,7 @@ function renderAreas() {
   window.__setMore = setMore;
 })();
 
-/* ===== أدوات الكتلة (شيل) تظهر باللمس وترجع تخفى لوحدها ===== */
+/* ===== أدوات الكتلة (حذف) تظهر باللمس وترجع تخفى لوحدها ===== */
 document.addEventListener('click', (e) => {
   const card = e.target.closest('.eb-page, .eb-voice');
   document.querySelectorAll('.eb-page.tools-on, .eb-voice.tools-on').forEach((n) => {
@@ -2959,6 +3052,7 @@ async function openReader(bookId, page) {
   const b = booksList().filter(x => x.id === bookId)[0];
   if (!b) return;
   try { await initPdfEngine(); } catch (e) { toast('قارئ PDF مش محمّل'); return; }
+  await annLoad(bookId);
   openBook = b;
   $('#reader').classList.add('on');
   $('#reader').setAttribute('aria-hidden', 'false');
@@ -3028,6 +3122,7 @@ async function renderPage(n) {
     await page.render({ canvasContext: octx, viewport: vp }).promise;
     ctx.drawImage(off, 0, 0);
     await buildTextLayer(page, vp, pw, ph);
+    annRender(rdPageNum, pw, ph);
     showHlHint();
     renderHighlights();
     $('#rdCount').textContent = ar(rdPageNum) + ' / ' + ar(total);
@@ -5089,6 +5184,361 @@ function openReminders() {
     }
   };
 })();
+/* ================= أدوات القارئ: قلم وهايلايتر وممحاة وألوان وثيم الصفحة ================= */
+const AN = { bookId: null, page: 1, mode: null, color: '#C0392B', theme: 'day', pages: {}, t: 0 };
+const AN_PEN = 2.2, AN_MARK = 13, AN_HIT = 13;
+const AN_COLORS = ['#C0392B', '#1F6FEB', '#2E7D4F', '#C89A54'];
+const AN_THEMES = [['day', 'نهاري'], ['sepia', 'سيبيا'], ['night', 'ليلي']];
+
+function annStrokes(page) {
+  const k = String(page);
+  if (!AN.pages[k]) AN.pages[k] = [];
+  return AN.pages[k];
+}
+
+async function annLoad(bookId) {
+  AN.bookId = bookId;
+  AN.pages = {};
+  AN.theme = rdThemeFor(bookId);
+  try {
+    const raw = await getBlob('ann:' + bookId);
+    if (raw) {
+      const txt = (typeof raw === 'string') ? raw : await new Response(raw).text();
+      const o = JSON.parse(txt);
+      if (o && typeof o === 'object') AN.pages = o;
+    }
+  } catch (e) { AN.pages = {}; }
+}
+
+function annSave() {
+  if (!AN.bookId) return;
+  clearTimeout(AN.t);
+  AN.t = setTimeout(function () {
+    putBlob('ann:' + AN.bookId, JSON.stringify(AN.pages)).catch(function () {});
+  }, 350);
+}
+
+function annSegDist(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const len = dx * dx + dy * dy;
+  let t = len ? ((px - x1) * dx + (py - y1) * dy) / len : 0;
+  t = Math.max(0, Math.min(1, t));
+  const qx = x1 + t * dx, qy = y1 + t * dy;
+  return Math.hypot(px - qx, py - qy);
+}
+
+function annStyleStroke(g, s) {
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.strokeStyle = s.c;
+  g.lineWidth = s.k === 'mark' ? AN_MARK : (s.w || AN_PEN);
+  g.globalAlpha = s.k === 'mark' ? 0.3 : 1;
+  g.globalCompositeOperation = s.k === 'mark' ? 'multiply' : 'source-over';
+}
+
+function annDrawStroke(g, s, pw, ph) {
+  const p = s.p;
+  if (!p || p.length < 4) return;
+  g.save();
+  annStyleStroke(g, s);
+  g.beginPath();
+  g.moveTo(p[0] * pw, p[1] * ph);
+  for (let i = 2; i < p.length; i += 2) g.lineTo(p[i] * pw, p[i + 1] * ph);
+  if (p.length === 4) g.lineTo(p[2] * pw + 0.2, p[3] * ph + 0.2);
+  g.stroke();
+  g.restore();
+}
+
+function annApplyTheme() {
+  const pg = document.querySelector('#rdPage');
+  if (pg) pg.setAttribute('data-ptheme', AN.theme);
+  const lbl = document.querySelector('#rdPthemeLbl');
+  if (lbl) {
+    const row = AN_THEMES.filter(function (x) { return x[0] === AN.theme; })[0];
+    lbl.textContent = row ? row[1] : 'نهاري';
+  }
+}
+
+function annRedraw() {
+  const c = document.querySelector('#rdInk');
+  if (!c || !c.width) return;
+  const pw = parseFloat(c.style.width) || 0, ph = parseFloat(c.style.height) || 0;
+  if (!pw || !ph) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, pw, ph);
+  annStrokes(AN.page).forEach(function (s) { annDrawStroke(g, s, pw, ph); });
+}
+
+function annRender(page, pw, ph) {
+  AN.page = page;
+  const c = document.querySelector('#rdInk');
+  if (!c) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  c.width = Math.round(pw * dpr);
+  c.height = Math.round(ph * dpr);
+  c.style.width = pw + 'px';
+  c.style.height = ph + 'px';
+  annRedraw();
+  c.classList.toggle('on', !!AN.mode);
+  annApplyTheme();
+  annCount();
+}
+
+function annSetMode(m) {
+  AN.mode = (AN.mode === m) ? null : m;
+  document.querySelectorAll('.rd-tool[data-tool]').forEach(function (b) {
+    b.classList.toggle('on', b.getAttribute('data-tool') === AN.mode);
+  });
+  const c = document.querySelector('#rdInk');
+  if (c) c.classList.toggle('on', !!AN.mode);
+  const t = document.querySelector('#rdText');
+  if (t) t.style.pointerEvents = AN.mode ? 'none' : '';
+  const bar = document.querySelector('#rdTools');
+  if (bar) bar.classList.toggle('active', !!AN.mode);
+  if (AN.mode) {
+    hideFloat();
+    const h = document.querySelector('#rdHint');
+    if (h && !h.hidden) { h.hidden = true; S.hintSeen = true; save(); }
+  }
+}
+
+function annSetColor(c) {
+  AN.color = c;
+  document.querySelectorAll('.rd-cdot').forEach(function (b) {
+    b.classList.toggle('on', b.getAttribute('data-c') === c);
+  });
+  if (AN.mode === 'erase') annSetMode('pen');
+}
+
+function annCycleTheme() {
+  const i = AN_THEMES.map(function (x) { return x[0]; }).indexOf(AN.theme);
+  rdSetTheme(AN_THEMES[(i + 1) % AN_THEMES.length][0]);
+}
+
+function annUndo() {
+  const list = annStrokes(AN.page);
+  if (!list.length) {
+    if (AN.lastRemoved) {
+      list.push(AN.lastRemoved);
+      AN.lastRemoved = null;
+      annRedraw(); annSave(); annCount();
+      toast('رجّعت الرسمة');
+    } else {
+      toast('مفيش حاجة أترسمت في الصفحة دي');
+    }
+    return;
+  }
+  AN.lastRemoved = list.pop();
+  annRedraw(); annSave(); annCount();
+  toast('مسحت آخر رسمة، اضغط تراجع تاني لو عايز ترجّعها');
+}
+
+function annCount() {
+  const cnt = document.querySelector('#rdInkCount');
+  if (!cnt) return;
+  const n = annStrokes(AN.page).length;
+  cnt.textContent = n ? ar(n) + ' رسمة' : '';
+}
+
+function annEraseAt(x, y) {
+  const c = document.querySelector('#rdInk');
+  if (!c) return false;
+  const pw = parseFloat(c.style.width) || 0, ph = parseFloat(c.style.height) || 0;
+  if (!pw || !ph) return false;
+  const px = x * pw, py = y * ph;
+  const list = annStrokes(AN.page);
+  for (let i = list.length - 1; i >= 0; i--) {
+    const p = list[i].p || [];
+    for (let j = 0; j + 3 < p.length; j += 2) {
+      if (annSegDist(px, py, p[j] * pw, p[j + 1] * ph, p[j + 2] * pw, p[j + 3] * ph) <= AN_HIT) {
+        list.splice(i, 1);
+        annRedraw();
+        annSave();
+        annCount();
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function annBind() {
+  const c = document.querySelector('#rdInk');
+  if (!c || c.__annBound) return;
+  c.__annBound = 1;
+  let cur = null;
+  let lastErase = 0;
+
+  function rel(e) {
+    const r = c.getBoundingClientRect();
+    if (!r.width || !r.height) return { x: 0, y: 0 };
+    return {
+      x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
+      y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))
+    };
+  }
+
+  c.addEventListener('pointerdown', function (e) {
+    if (!AN.mode) return;
+    e.preventDefault();
+    try { c.setPointerCapture(e.pointerId); } catch (err) {}
+    const pt = rel(e);
+    if (AN.mode === 'erase') {
+      lastErase = Date.now();
+      annEraseAt(pt.x, pt.y);
+      return;
+    }
+    cur = { c: AN.color, w: AN_PEN, k: AN.mode === 'mark' ? 'mark' : 'pen', p: [pt.x, pt.y, pt.x, pt.y] };
+    annStrokes(AN.page).push(cur);
+    annRedraw();
+  });
+
+  c.addEventListener('pointermove', function (e) {
+    if (!AN.mode) return;
+    const pt = rel(e);
+    if (AN.mode === 'erase') {
+      if (Date.now() - lastErase > 60) { lastErase = Date.now(); annEraseAt(pt.x, pt.y); }
+      return;
+    }
+    if (!cur) return;
+    const p = cur.p;
+    const lx = p[p.length - 2], ly = p[p.length - 1];
+    if (Math.abs(pt.x - lx) < 0.002 && Math.abs(pt.y - ly) < 0.002) return;
+    p.push(pt.x, pt.y);
+    annRedraw();
+  });
+
+  function end() {
+    if (!cur) return;
+    if (cur.p.length < 6) {
+      const list = annStrokes(AN.page);
+      const i = list.indexOf(cur);
+      if (i >= 0) list.splice(i, 1);
+    }
+    cur = null;
+    annRedraw();
+    annSave();
+    annCount();
+  }
+  c.addEventListener('pointerup', end);
+  c.addEventListener('pointercancel', end);
+  c.addEventListener('pointerleave', function () { if (cur) end(); });
+}
+
+function annInit() {
+  AN.theme = S.ptheme || 'day';
+  AN.sound = (S.rdSound !== false);
+  document.querySelectorAll('.rd-tool[data-tool]').forEach(function (b) {
+    b.addEventListener('click', function () { annSetMode(b.getAttribute('data-tool')); });
+  });
+  document.querySelectorAll('.rd-cdot').forEach(function (b) {
+    b.addEventListener('click', function () { annSetColor(b.getAttribute('data-c')); });
+  });
+  const u = document.querySelector('#rdUndo');
+  if (u) u.addEventListener('click', annUndo);
+  const t = document.querySelector('#rdPtheme');
+  if (t) t.addEventListener('click', annCycleTheme);
+  const sb = document.querySelector('#rdSound');
+  if (sb) { sb.classList.toggle('on', AN.sound); sb.addEventListener('click', rdSoundToggle); }
+  const fb = document.querySelector('#rdFull');
+  if (fb) fb.addEventListener('click', rdFullToggle);
+  const rb = document.querySelector('#rdRot');
+  if (rb) rb.addEventListener('click', rdRotateToggle);
+  const ex = document.querySelector('#rdExit');
+  if (ex) ex.addEventListener('click', function () { if (document.querySelector('#reader').classList.contains('full')) rdFullToggle(); });
+  annSetColor(AN.color);
+  annApplyTheme();
+  annBind();
+}
+
+/* ================= عرض القارئ: ملء الشاشة، تدوير، صوت التقليب، ثيم لكل كتاب ================= */
+let rdAudio = null;
+
+function pageSound() {
+  if (!AN.sound) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    rdAudio = rdAudio || new AC();
+    if (rdAudio.state === 'suspended') rdAudio.resume();
+    const ctx = rdAudio;
+    const dur = 0.2, sr = ctx.sampleRate, n = Math.floor(sr * dur);
+    const buf = ctx.createBuffer(1, n, sr);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) {
+      const t = i / n;
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 2.4) * (0.55 + 0.45 * Math.sin(t * 26));
+    }
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1750; bp.Q.value = 0.8;
+    const g = ctx.createGain(); g.gain.value = 0.14;
+    src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+    src.start();
+  } catch (e) {}
+}
+
+function rdSoundToggle() {
+  AN.sound = !AN.sound;
+  S.rdSound = AN.sound;
+  save();
+  const b = document.querySelector('#rdSound');
+  if (b) b.classList.toggle('on', AN.sound);
+  if (AN.sound) pageSound();
+  toast(AN.sound ? 'صوت التقليب شغال' : 'صوت التقليب مقفول');
+}
+
+function rdFullToggle() {
+  const r = document.querySelector('#reader');
+  const on = r.classList.toggle('full');
+  const b = document.querySelector('#rdFull');
+  if (b) b.classList.toggle('on', on);
+  const ex = document.querySelector('#rdExit');
+  if (ex) ex.hidden = !on;
+  try {
+    if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
+    if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+  } catch (e) {}
+  if (on) toast('ملء الشاشة. اضغط السهم اللي فوق عشان ترجع.');
+}
+
+function rdRotateToggle() {
+  const pg = document.querySelector('#rdPage');
+  const stage = document.querySelector('#rdStage');
+  if (!pg || !stage) return;
+  const on = pg.classList.toggle('rot');
+  const b = document.querySelector('#rdRot');
+  if (!on) {
+    pg.style.transform = '';
+    if (b) b.classList.remove('on');
+    toast('الصفحة رجعت زي ما كانت');
+    return;
+  }
+  const w = parseFloat(pg.style.width) || pg.getBoundingClientRect().width;
+  const h = parseFloat(pg.style.height) || pg.getBoundingClientRect().height;
+  const sw = Math.max(120, stage.clientWidth - 8);
+  const sh = Math.max(120, stage.clientHeight - 8);
+  const k = Math.min(sh / w, sw / h, 1);
+  pg.style.transformOrigin = 'center center';
+  pg.style.transform = 'rotate(90deg) scale(' + k.toFixed(4) + ')';
+  if (b) b.classList.add('on');
+  toast('الصفحة بقت بالعرض');
+}
+
+function rdThemeFor(bookId) {
+  const t = (S.bookTheme || {})[bookId];
+  return t || 'day';
+}
+
+function rdSetTheme(t) {
+  AN.theme = t;
+  if (AN.bookId) { S.bookTheme = S.bookTheme || {}; S.bookTheme[AN.bookId] = t; }
+  save();
+  annApplyTheme();
+  const b = document.querySelector('#rdPtheme');
+  if (b) b.classList.add('on');
+}
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
 function initPdfEngine() {
@@ -5552,8 +6002,8 @@ function bind() {
   $('#openQuotes').addEventListener('click', () => showScreen('quotes'));
   $('#closeQuotes').addEventListener('click', () => showScreen('read'));
   $('#rdBack').addEventListener('click', closeReader);
-  $('#rdNext').addEventListener('click', () => renderPage(rdPageNum + 1));
-  $('#rdPrev').addEventListener('click', () => renderPage(rdPageNum - 1));
+  $('#rdNext').addEventListener('click', () => { pageSound(); renderPage(rdPageNum + 1); });
+  $('#rdPrev').addEventListener('click', () => { pageSound(); renderPage(rdPageNum - 1); });
   $('#rdZoomIn').addEventListener('click', () => { rdScale = Math.min(2.4, +(rdScale + 0.15).toFixed(2)); renderPage(rdPageNum); });
   $('#rdZoomOut').addEventListener('click', () => { rdScale = Math.max(0.7, +(rdScale - 0.15).toFixed(2)); renderPage(rdPageNum); });
   $('#rdHl').addEventListener('click', () => { closeReader(); showScreen('quotes'); });
@@ -5594,6 +6044,7 @@ function boot() {
     sel.appendChild(o);
   });
   initInk();
+  annInit();
   bind();
   if (typeof bindTimer === 'function') bindTimer();
   initPdfEngine().catch(function () {});
