@@ -755,7 +755,7 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .rm.armed{color:#8a3b2e}
 
 /* ===== جلسة التركيز ===== */
-#timer{position:fixed; inset:0; z-index:88; background:var(--bg); display:none; flex-direction:column; padding:26px 22px 30px}
+#timer{position:fixed; inset:0; z-index:79; background:var(--bg); display:none; flex-direction:column; padding:26px 22px 30px}
 #timer.on{display:flex}
 .tm-top{display:flex; align-items:center; justify-content:space-between; gap:10px}
 .tm-close{background:transparent; border:0; color:var(--ink3); font-family:inherit; font-size:13.5px; padding:8px 4px}
@@ -773,6 +773,15 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .ptimer svg{width:15px; height:15px}
 .tm-bar{height:3px; border-radius:2px; background:var(--line); overflow:hidden; width:70%; margin:2px auto 0}
 .tm-bar i{display:block; height:100%; background:var(--accent); width:0}
+.tm-notif{font-size:11px; color:var(--ink3); text-align:center; line-height:1.8; max-width:86%; margin:2px auto 0}
+.pomo-free{display:grid; grid-template-columns:1fr 1fr; gap:10px 12px; margin:14px 0 0}
+.pomo-free label{display:flex; flex-direction:column; gap:6px; font-size:11px; color:var(--ink3)}
+.pomo-free input{width:100%; box-sizing:border-box; height:50px; text-align:center; font-family:inherit; font-size:18px; color:var(--ink);
+  background:var(--card); border:1px solid var(--line); border-radius:12px; padding:0 8px}
+.pomo-free input:focus{outline:none; border-color:var(--accent)}
+.pomo-free input::-webkit-outer-spin-button,
+.pomo-free input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+.pomo-free input[type=number]{-moz-appearance:textfield; appearance:textfield}
 
 /* ===== الحفظ التلقائي ===== */
 #autoNote{position:fixed; left:50%; transform:translateX(-50%); top:74px; z-index:95; display:none; align-items:center; gap:10px;
@@ -1630,6 +1639,7 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
     <div class="tm-bar"><i id="tmBar"></i></div>
     <div class="tm-chips" id="tmChips"></div>
     <div class="tm-line" id="tmLine"></div>
+    <div class="tm-notif" id="tmNotif" hidden></div>
   </div>
   <div class="tm-actions" id="tmActions"></div>
 </div>
@@ -4737,7 +4747,10 @@ function renderQuotes() {
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindCropButton);
 else bindCropButton();
-/* ================= جلسة تركيز من الخطوة نفسها ================= */
+/* ================= بومودورو: جلسة شغل، بريك، وبريك طويل =================
+   المؤقت جوه التطبيق للعرض والعدّ. الإشعار اللي بيوصل والجهاز مقفول
+   بييجي من جسر الأندرويد (RafiqReminders)، مش من JavaScript. */
+
 var tmTick = null, tmScope = null;
 
 function tmWord(n) {
@@ -4752,14 +4765,6 @@ function spentText(secs) {
   if (m === 1) return 'دقيقة';
   if (m === 2) return 'دقيقتين';
   return ar(m) + ' دقيقة';
-}
-function tmLen() {
-  const v = parseInt(S.settings.timerLen, 10);
-  return (v >= 5 && v <= 180) ? v : 25;
-}
-function tmBreak(len) {
-  const v = Math.round(len / 5);
-  return Math.max(3, Math.min(20, v));
 }
 function tmScopeText(sc) {
   if (!sc) return '';
@@ -4783,28 +4788,175 @@ function tmRecord(sc, secs) {
   if (!($('#timer') && $('#timer').classList.contains('on'))) toast('اتسجلت ' + spentText(secs) + ' على الخطوة');
   renderAreas(); renderTasks();
 }
-function tmClear() {
-  S.timer = null;
-  save();
-}
-function tmRemaining() {
-  const t = S.timer;
-  if (!t) return 0;
-  return Math.max(0, Math.round((t.endsAt - Date.now()) / 1000));
-}
 function tmFmt(secs) {
   const m = Math.floor(secs / 60), s = secs % 60;
   return ar(m) + ':' + ar((s < 10 ? '0' : '') + s);
 }
 
+/* ---------- الأوقات: أرقام حرّة، والافتراضي ٢٥ / ٥ / ١٥ بعد ٤ ---------- */
+function pomoDef() { return { focus: 25, short: 5, long: 15, every: 4 }; }
+function pomoSettings() {
+  const d = pomoDef();
+  const s = (S.settings && S.settings.pomo) || {};
+  const num = (v, lo, hi, def) => {
+    const n = parseInt(v, 10);
+    return (isFinite(n) && n >= lo && n <= hi) ? n : def;
+  };
+  return {
+    focus: num(s.focus, 1, 180, d.focus),
+    short: num(s.short, 1, 60, d.short),
+    long: num(s.long, 1, 120, d.long),
+    every: num(s.every, 1, 12, d.every)
+  };
+}
+function pomoSaveSettings(o) { S.settings.pomo = o; save(); }
+function pomoLen(kind) {
+  const p = pomoSettings();
+  return kind === 'focus' ? p.focus : (kind === 'long' ? p.long : p.short);
+}
+function pomoKindText(kind) {
+  return kind === 'focus' ? 'بتركز' : (kind === 'long' ? 'بريك طويل' : 'بريك');
+}
+
+/* ---------- العدّ اللي بيسجل اللي عمله النهاردة ---------- */
+function pomoCount(mins) {
+  const k = dayKey();
+  if (!S.pomoDone || S.pomoDone.day !== k) S.pomoDone = { day: k, n: 0, mins: 0 };
+  S.pomoDone.n = (S.pomoDone.n || 0) + 1;
+  S.pomoDone.mins = (S.pomoDone.mins || 0) + Math.max(0, Math.round(mins || 0));
+  save();
+}
+function pomoTodayText() {
+  const k = dayKey();
+  const d = S.pomoDone;
+  if (!d || d.day !== k || !d.n) return '';
+  return 'النهاردة: ' + ar(d.n) + (d.n === 1 ? ' جلسة' : ' جلسات') + ' · ' + spentText(d.mins * 60);
+}
+
+/* ---------- إشعار من جسر الأندرويد لما الجلسة تخلص ---------- */
+function pomoNotifTitle(t) {
+  if (t.kind === 'focus') return 'خلصت ' + ar(t.len) + ' دقيقة — خُد نفس';
+  if (t.kind === 'long') return 'البريك الطويل خلص. جلسة جديدة لما تكون جاهز';
+  return 'البريك خلص. جلسة جديدة لما تكون جاهز';
+}
+function pomoSchedule(t) {
+  if (!t || !t.on) return;
+  if (!rmAvailable()) { t.notifOk = false; return; }
+  const id = 'pomo-' + t.sid + '-' + t.start;
+  const payload = { id: id, at: t.end, title: pomoNotifTitle(t), repeat: '' };
+  rmSend('schedule', payload).then(() => {
+    if (!S.pomo || S.pomo.sid !== t.sid) return;
+    S.pomo.notif = [id];
+    S.pomo.notifOk = true;
+    save();
+    tmPaintNotifLine();
+  }).catch(() => {
+    if (!S.pomo || S.pomo.sid !== t.sid) return;
+    S.pomo.notifOk = false;
+    save();
+    tmPaintNotifLine();
+  });
+}
+function pomoCancelNotif() {
+  const t = S.pomo;
+  if (!t || !t.notif || !t.notif.length || !rmAvailable()) return;
+  const ids = t.notif.slice();
+  t.notif = [];
+  save();
+  ids.forEach(id => { try { rmSend('cancel', { id: id }).catch(() => {}); } catch (e) {} });
+}
+function tmPaintNotifLine() {
+  const el2 = $('#tmNotif');
+  if (!el2) return;
+  const t = S.pomo;
+  if (!t || !t.on) { el2.textContent = ''; el2.hidden = true; return; }
+  el2.hidden = false;
+  el2.textContent = t.notifOk === true
+    ? 'هنبّهك بالإشعار حتى لو الشاشة مقفولة'
+    : (rmAvailable() ? 'الإشعار مش متاح دلوقتي — المؤقت شغال والتطبيق مفتوح' : 'المتصفح ماينبّهش والتطبيق مقفول. نسخة الأندرويد هي اللي بتنبه.');
+}
+
+/* ---------- بدء وإدارة المراحل ---------- */
+function pomoBeginPhase(t, kind) {
+  t.kind = kind;
+  t.len = pomoLen(kind);
+  t.start = Date.now();
+  t.end = t.start + t.len * 60000;
+  t.recorded = false;
+  t.notif = [];
+  t.notifOk = null;
+  pomoSchedule(t);
+}
+function pomoStartFocus(scope) {
+  pomoCancelNotif();
+  const t = {
+    on: true, ready: false, sid: Date.now().toString(36), cycle: 0,
+    scope: scope || tmScope || null, notif: [], notifOk: null
+  };
+  S.pomo = t;
+  pomoBeginPhase(t, 'focus');
+  save();
+  renderTimer();
+}
+function pomoEndPhaseNow() {
+  const t = S.pomo;
+  if (!t || !t.on) return;
+  if (t.kind === 'focus') {
+    const spent = Math.max(1, Math.round((Date.now() - t.start) / 1000));
+    tmRecord(t.scope, spent);
+    pomoCount(Math.round(spent / 60));
+    t.cycle = (t.cycle || 0) + 1;
+  }
+  pomoAdvance(true);
+}
+function pomoAdvance(manual) {
+  const t = S.pomo;
+  if (!t || !t.on) return;
+  pomoCancelNotif();
+  if (t.kind === 'focus') {
+    const p = pomoSettings();
+    const nk = (t.cycle % p.every === 0) ? 'long' : 'short';
+    pomoBeginPhase(t, nk);
+    save();
+    renderTimer();
+    toast(nk === 'long' ? 'تمام. خُد بريك طويل' : 'تمام. خُد نفس');
+    return;
+  }
+  /* البريك خلص: بنستنى منه هو يبدأ الجلسة الجاية */
+  t.on = false;
+  t.ready = true;
+  save();
+  renderTimer();
+}
+/* لو التطبيق كان مقفول والجلسة خلصت، بنحسب اللي عدّى وبنسيب الباقي */
+function pomoReconcile() {
+  const t = S.pomo;
+  if (!t) return;
+  if (!t.on) { if (!t.ready) { S.pomo = null; save(); } return; }
+  let guard = 0;
+  while (t.on && Date.now() >= t.end && guard++ < 12) {
+    if (t.kind === 'focus') {
+      if (!t.recorded) { tmRecord(t.scope, t.len * 60); pomoCount(t.len); t.recorded = true; }
+      t.cycle = (t.cycle || 0) + 1;
+      const p = pomoSettings();
+      const nk = (t.cycle % p.every === 0) ? 'long' : 'short';
+      t.kind = nk; t.len = pomoLen(nk);
+      t.start = t.end; t.end = t.start + t.len * 60000; t.recorded = false;
+    } else {
+      t.on = false; t.ready = true;
+    }
+  }
+  save();
+}
+
+/* ---------- الشاشة ---------- */
 function openTimer(sc) {
-  tmScope = sc;
+  if (sc) tmScope = sc;
   $('#timer').classList.add('on');
   $('#timer').setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';
   renderTimer();
 }
-
 function closeTimer() {
   if (tmTick) { clearInterval(tmTick); tmTick = null; }
   $('#timer').classList.remove('on');
@@ -4815,142 +4967,142 @@ function closeTimer() {
 
 function renderTimer() {
   if (tmTick) { clearInterval(tmTick); tmTick = null; }
-  const t = S.timer;
+  const t = S.pomo && S.pomo.on ? S.pomo : null;
   const what = $('#tmWhat'), clock = $('#tmClock'), chips = $('#tmChips'),
         line = $('#tmLine'), acts = $('#tmActions'), kind = $('#tmKind'), endB = $('#tmEnd'), bar = $('#tmBar');
-
-  what.textContent = tmScopeText(tmScope || (t && t.scope)) || '';
+  if (!clock) return;
+  what.textContent = tmScopeText((t && t.scope) || tmScope) || '';
   chips.innerHTML = ''; acts.innerHTML = ''; line.textContent = ''; bar.style.width = '0';
 
-  /* مفيش جلسة شغالة: اختار الطول */
-  if (!t) {
-    kind.textContent = 'جلسة تركيز';
-    endB.style.visibility = 'hidden';
-    clock.textContent = tmFmt(tmLen() * 60);
-    [[25, '٢٥ دقيقة'], [50, '٥٠ دقيقة'], [90, '٩٠ دقيقة']].forEach(p => {
-      const c = el('button', 'chip' + (tmLen() === p[0] ? ' on' : ''), p[1]);
-      c.addEventListener('click', () => { S.settings.timerLen = p[0]; save(); renderTimer(); });
-      chips.appendChild(c);
-    });
-    const own = el('button', 'chip' + ([25, 50, 90].indexOf(tmLen()) < 0 ? ' on' : ''), 'وقت تاني');
-    own.addEventListener('click', () => {
-      const box = el('div', 'tm-chips');
-      const inp = el('input', 'tm-input');
-      inp.type = 'number'; inp.min = '5'; inp.max = '180'; inp.value = String(tmLen());
-      const ok = el('button', 'chip', 'خلاص');
-      ok.addEventListener('click', () => {
-        const v = Math.max(5, Math.min(180, parseInt(inp.value, 10) || 25));
-        S.settings.timerLen = v; save(); renderTimer();
-      });
-      box.appendChild(inp); box.appendChild(ok);
-      chips.innerHTML = '';
-      chips.appendChild(box);
-    });
-    chips.appendChild(own);
-    line.textContent = S.settings.timerLine
-      ? ''
-      : 'الجلسة أسهل لما تعرف إمتى تخلص. والبريك بعدها جزء من الشغل مش مكافاة.';
-    if (!S.settings.timerLine) { S.settings.timerLine = true; save(); }
-    const start = el('button', 'tm-btn', 'ابدأ ' + ar(tmLen()) + ' دقيقة');
-    start.addEventListener('click', () => {
-      const len = tmLen();
-      S.timer = { kind: 'focus', len: len, scope: tmScope, startedAt: Date.now(), endsAt: Date.now() + len * 60000 };
-      save(); renderTimer();
-    });
-    acts.appendChild(start);
-    const cancel = el('button', 'tm-btn ghost', 'رجوع');
-    cancel.addEventListener('click', closeTimer);
-    acts.appendChild(cancel);
-    return;
-  }
-
   /* جلسة شغالة */
-  const focus = t.kind === 'focus';
-  const total = t.len * 60;
-  kind.textContent = focus ? 'بتركز' : 'بريك';
-  endB.style.visibility = 'visible';
-  endB.textContent = focus ? 'خلصت الجلسة' : 'خلصت البريك';
-  tmScope = t.scope;
+  if (t) {
+    const total = t.len * 60;
+    kind.textContent = pomoKindText(t.kind);
+    endB.style.visibility = 'visible';
+    endB.textContent = t.kind === 'focus' ? 'خلصت' : 'خلصت البريك';
+    tmScope = t.scope;
 
-  const paint = () => {
-    const left = tmRemaining();
-    clock.textContent = tmFmt(left);
-    bar.style.width = Math.round((1 - left / total) * 100) + '%';
-    if (left <= 0) { clearInterval(tmTick); tmTick = null; tmDone(); return true; }
-    return false;
-  };
-  if (paint()) return;
-  if (!tmTick) tmTick = setInterval(paint, 1000);
+    const paint = () => {
+      const left = Math.max(0, Math.round((t.end - Date.now()) / 1000));
+      clock.textContent = tmFmt(left);
+      bar.style.width = Math.round((1 - left / total) * 100) + '%';
+      if (left <= 0) { clearInterval(tmTick); tmTick = null; pomoEndPhaseNow(); return true; }
+      return false;
+    };
+    if (paint()) return;
+    if (!tmTick) tmTick = setInterval(paint, 1000);
+    tmPaintNotifLine();
 
-  if (focus) {
-    line.textContent = 'الوقت اللي عدّى بيتسجل على الخطوة، حتى لو قفلت بدري.';
-    const more = el('button', 'tm-btn ghost', 'كمّل ' + ar(5) + ' دقايق');
-    more.addEventListener('click', () => { S.timer.endsAt += 5 * 60000; S.timer.len += 5; save(); renderTimer(); });
-    acts.appendChild(more);
-  } else {
-    line.textContent = 'البريك بيخلّي الدماغ يرتب اللي عملته. ابعد عن الشاشة لو تقدر.';
-  }
-  const stop = el('button', 'tm-btn ghost', focus ? 'وقف واحفط الوقت' : 'خلاص، رجعت');
-  stop.addEventListener('click', () => { tmEndNow(focus ? 'stop' : 'break-end'); });
-  acts.appendChild(stop);
-}
-
-function tmDone() {
-  const t = S.timer;
-  if (!t) return;
-  if (t.kind === 'focus') {
-    tmRecord(t.scope, t.len * 60);
-    S.timer = null;
-    save();
-    renderTimer();
-    // بعد الجلسة: بريك مقترح، من غير إجبار
-    const chips = $('#tmChips'), acts = $('#tmActions'), line = $('#tmLine'), clock = $('#tmClock'), kind = $('#tmKind');
-    kind.textContent = 'خلصت الجلسة';
-    clock.textContent = 'تمام';
-    chips.innerHTML = ''; acts.innerHTML = '';
-    const br = tmBreak(t.len);
-    line.textContent = 'اتسجلت ' + spentText(t.len * 60) + ' على الخطوة. خُد نفس أو كمّل، الاختيار ليك.';
-    const b1 = el('button', 'tm-btn', 'خُد نفس ' + ar(br) + ' دقايق');
-    b1.addEventListener('click', () => {
-      S.timer = { kind: 'break', len: br, scope: tmScope, startedAt: Date.now(), endsAt: Date.now() + br * 60000 };
-      save(); renderTimer();
-    });
-    const b2 = el('button', 'tm-btn ghost', 'جلسة تانية');
-    b2.addEventListener('click', () => {
-      const len = tmLen();
-      S.timer = { kind: 'focus', len: len, scope: tmScope, startedAt: Date.now(), endsAt: Date.now() + len * 60000 };
-      save(); renderTimer();
-    });
-    const b3 = el('button', 'tm-btn ghost', 'خلاص');
-    b3.addEventListener('click', closeTimer);
-    acts.appendChild(b1); acts.appendChild(b2); acts.appendChild(b3);
+    const p = pomoSettings();
+    if (t.kind === 'focus') {
+      line.textContent = 'الجلسة ' + ar(((t.cycle || 0) % p.every) + 1) + ' من ' + ar(p.every) +
+        (tmScopeText(t.scope) ? ' · الوقت بيتسجل على الخطوة' : '');
+      const more = el('button', 'tm-btn ghost', 'كمّل ' + ar(5) + ' دقايق');
+      more.addEventListener('click', () => {
+        if (!S.pomo) return;
+        S.pomo.end += 5 * 60000; S.pomo.len += 5;
+        save(); renderTimer();
+      });
+      acts.appendChild(more);
+      const stop = el('button', 'tm-btn ghost', 'وقف واحفظ الوقت');
+      stop.addEventListener('click', () => {
+        /* الوقت بيتسجل على الخطوة، بس الجلسة ماتتحسبش جلسة كاملة */
+        const spent = Math.max(1, Math.round((Date.now() - S.pomo.start) / 1000));
+        tmRecord(S.pomo.scope, spent);
+        pomoCancelNotif();
+        S.pomo = null; save(); closeTimer();
+      });
+      acts.appendChild(stop);
+    } else {
+      line.textContent = 'ابعد عن الشاشة لو تقدر. البريك جزء من الشغل مش مكافاة.';
+      const stop2 = el('button', 'tm-btn ghost', 'خلاص، رجعت');
+      stop2.addEventListener('click', () => { pomoEndPhaseNow(); });
+      acts.appendChild(stop2);
+    }
     return;
   }
-  // البريك خلص
-  S.timer = null; save();
-  closeTimer();
-  toast('أهلاً برجوعك');
+
+  /* البريك خلص، مستني منه */
+  if (S.pomo && S.pomo.ready) {
+    const p = pomoSettings();
+    kind.textContent = 'خلص البريك';
+    endB.style.visibility = 'hidden';
+    clock.textContent = 'تمام';
+    line.textContent = 'البريك خلص. جلسة جديدة لما تكون جاهز.';
+    const b1 = el('button', 'tm-btn', 'جلسة ' + ar(p.focus) + ' دقيقة');
+    b1.addEventListener('click', () => { pomoStartFocus(tmScope); });
+    const b2 = el('button', 'tm-btn ghost', 'خلاص');
+    b2.addEventListener('click', () => { S.pomo = null; save(); closeTimer(); });
+    acts.appendChild(b1); acts.appendChild(b2);
+    return;
+  }
+
+  /* مفيش جلسة: اختار وابدأ */
+  const p = pomoSettings();
+  kind.textContent = 'بومودورو';
+  endB.style.visibility = 'hidden';
+  clock.textContent = tmFmt(p.focus * 60);
+  line.textContent = ar(p.focus) + ' شغل · ' + ar(p.short) + ' بريك · ' + ar(p.long) + ' بريك طويل بعد ' +
+    ar(p.every) + ' جلسات' + (pomoTodayText() ? ' · ' + pomoTodayText() : '');
+  const edit = el('button', 'chip', 'غيّر الأوقات');
+  edit.addEventListener('click', () => pomoTimesSheet());
+  chips.appendChild(edit);
+  const start = el('button', 'tm-btn', 'ابدأ ' + ar(p.focus) + ' دقيقة');
+  start.addEventListener('click', () => { pomoStartFocus(tmScope); });
+  acts.appendChild(start);
+  const back = el('button', 'tm-btn ghost', 'رجوع');
+  back.addEventListener('click', closeTimer);
+  acts.appendChild(back);
 }
 
-function tmEndNow(why) {
-  const t = S.timer;
-  if (!t) { closeTimer(); return; }
-  if (t.kind === 'focus') {
-    const spent = Math.max(1, Math.round((Date.now() - t.startedAt) / 1000));
-    tmRecord(t.scope, spent);
-  }
-  S.timer = null; save();
-  closeTimer();
+/* ---------- شيت الأوقات: أرقام حرّة ---------- */
+function pomoTimesSheet() {
+  const p = pomoSettings();
+  const field = (id, label, v, lo, hi) =>
+    '<label>' + label + '<input id="' + id + '" type="number" inputmode="numeric" min="' + lo + '" max="' + hi + '" value="' + v + '"></label>';
+  openSheet(
+    sheetHead('أوقات الجلسة', 'اكتب الأرقام اللي تريحك') +
+    '<div class="pomo-free">' +
+      field('pmFocus', 'جلسة الشغل', p.focus, 1, 180) +
+      field('pmShort', 'البريك', p.short, 1, 60) +
+      field('pmLong', 'البريك الطويل', p.long, 1, 120) +
+      field('pmEvery', 'جلسات قبل الطويل', p.every, 1, 12) +
+    '</div>' +
+    '<div class="sh-sub">الأرقام بالدقايق. اللي شغال مش بيتغيّر، الجاي بس.</div>' +
+    '<div class="sheet-actions"><button class="btn ghost" id="pmNo">رجوع</button><button class="btn" id="pmYes">خلاص</button></div>',
+    (sh) => {
+      $('#pmNo', sh).addEventListener('click', () => { closeSheet(); renderTimer(); });
+      $('#pmYes', sh).addEventListener('click', () => {
+        const num = (id, lo, hi, def) => {
+          const v = parseInt(($('#' + id, sh).value || '').trim(), 10);
+          return (isFinite(v) && v >= lo && v <= hi) ? v : def;
+        };
+        const o = {
+          focus: num('pmFocus', 1, 180, p.focus),
+          short: num('pmShort', 1, 60, p.short),
+          long: num('pmLong', 1, 120, p.long),
+          every: num('pmEvery', 1, 12, p.every)
+        };
+        pomoSaveSettings(o);
+        closeSheet();
+        renderTimer();
+        toast('تمام، الأوقات بقت ' + ar(o.focus) + ' / ' + ar(o.short) + ' / ' + ar(o.long));
+      });
+    }
+  );
 }
 
 function bindTimer() {
   const c = $('#tmClose');
-  if (c) c.addEventListener('click', () => { if (S.timer) { renderTimer(); } closeTimer(); });
+  if (c) c.addEventListener('click', () => { if (S.pomo && S.pomo.on) { renderTimer(); } closeTimer(); });
   const e = $('#tmEnd');
-  if (e) e.addEventListener('click', () => tmEndNow('manual'));
-  if (S.timer && S.timer.scope) {
-    tmScope = S.timer.scope;
-    setTimeout(() => { if (S.timer) openTimer(S.timer.scope); }, 600);
+  if (e) e.addEventListener('click', () => { if (S.pomo && S.pomo.on) pomoEndPhaseNow(); else closeTimer(); });
+  pomoReconcile();
+  if (S.pomo && S.pomo.on) {
+    tmScope = S.pomo.scope || null;
+    /* المرحلة اللي لسه شغالة بعد الرجوع: بنجدول إشعارها من تاني */
+    if (!(S.pomo.notif && S.pomo.notif.length)) pomoSchedule(S.pomo);
+    setTimeout(() => { if (S.pomo && S.pomo.on) openTimer(S.pomo.scope || null); }, 600);
   }
 }
 
@@ -5379,6 +5531,12 @@ function renderToday() {
     r.addEventListener('click', () => { t.main = k; saveNow(); renderToday(); });
     rows.appendChild(r);
   });
+
+  /* بومودورو: بند من بنود اليوم، مش تاب سادس في الشريط */
+  const running = !!(S.pomo && S.pomo.on);
+  const pr = el('button', 'trow', '<span>جلسة تركيز' + (running ? ' · شغّالة' : '') + '</span><span class="tgo">‹</span>');
+  pr.addEventListener('click', () => { openTimer(null); });
+  rows.appendChild(pr);
 }
 
 
