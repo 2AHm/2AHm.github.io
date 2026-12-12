@@ -1002,6 +1002,42 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .tk-back:active{color:var(--accent)}
 .sh-chips{display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 16px}
 .sh-q{font-size:13px; color:var(--ink2); margin:16px 0 0}
+
+/* مدة حرّة: ساعة ودقيقة بأي رقم، مفيش اختيارات جاهزة */
+.ask-free{display:flex; align-items:flex-end; gap:10px; margin:14px 0 0}
+.ask-free label{display:flex; flex-direction:column; gap:6px; font-size:11px; color:var(--ink3)}
+.ask-free input{width:96px; box-sizing:border-box; height:52px; text-align:center; font-family:inherit; font-size:19px; color:var(--ink);
+  background:var(--card); border:1px solid var(--line); border-radius:12px; padding:0 8px}
+.ask-free input:focus{outline:none; border-color:var(--accent)}
+.ask-free input::-webkit-outer-spin-button,
+.ask-free input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+.ask-free input[type=number]{-moz-appearance:textfield; appearance:textfield}
+.ask-prev{min-height:19px; font-size:12px; color:var(--ink3); margin:9px 0 0}
+
+/* دايرة إنهاء المهمة، وخط على المهمة اللي خلصت */
+.tk-row{display:flex; align-items:flex-start; gap:11px}
+.tk-tick{flex:none; width:23px; height:23px; margin-top:1px; padding:0; border-radius:50%; border:1.5px solid var(--line2);
+  background:transparent; display:flex; align-items:center; justify-content:center; cursor:pointer; -webkit-tap-highlight-color:transparent;
+  transition:transform .16s var(--ease), border-color .2s var(--ease), background .2s var(--ease)}
+.tk-tick:active{transform:scale(.9)}
+.tk-tick svg{width:13px; height:13px; opacity:0; transition:opacity .16s var(--ease)}
+.tk-tick.on{background:var(--accent); border-color:var(--accent)}
+.tk-tick.on svg{opacity:1}
+.tk-meta{margin-inline-start:34px}
+.pp{display:flex; align-items:center; gap:10px; margin:2px 0 13px}
+.pp-track{flex:1; height:6px; border-radius:99px; background:var(--line); overflow:hidden}
+.pp-track i{display:block; height:100%; width:0; border-radius:99px;
+  background:linear-gradient(90deg, var(--accent), var(--accent-ink)); transition:width .32s var(--ease)}
+.pp-lbl{flex:none; font-size:11px; color:var(--ink3); letter-spacing:.02em}
+/* زر الدوران: في الزاوية، بهدو، ومبيتغيرش لوحده */
+.ori-btn{position:fixed; left:9px; bottom:calc(78px + env(safe-area-inset-bottom)); width:34px; height:34px; padding:0;
+  border-radius:50%; border:1px solid var(--line2); background:var(--card); color:var(--ink3); opacity:.72;
+  display:flex; align-items:center; justify-content:center; z-index:45; -webkit-tap-highlight-color:transparent;
+  box-shadow:0 2px 10px rgba(59,56,51,.10); transition:transform .16s var(--ease), opacity .2s var(--ease)}
+.ori-btn:active{transform:scale(.94); opacity:1}
+.ori-btn svg{width:16px; height:16px; transition:transform .24s var(--ease)}
+.ori-btn.land svg{transform:rotate(90deg)}
+.tk-card.done .tk-text{text-decoration:line-through; text-decoration-color:var(--rule2); text-decoration-thickness:1px}
 /* التنبيهات */
 .rm-note{font-size:12.5px; color:var(--ink3); line-height:1.85; margin:6px 0 10px}
 .rm-item{display:flex; align-items:baseline; gap:10px; padding:11px 0; border-bottom:1px solid var(--line)}
@@ -2758,16 +2794,30 @@ function completeTask(id) {
 }
 /* الشيت اللي بيسأل عن الوقت — بيطلع من تحت */
 function askSheet(t) {
-  const opts = [['١٥ دقيقة', 15], ['نص ساعة', 30], ['ساعة', 60], ['أكتر من ساعة', 90]];
   openSheet(
     sheetHead('تمام', t.text) +
-    '<div class="sh-q">قعدت معاك قد إيه؟</div>' +
-    '<div class="sh-chips">' + opts.map(p => '<button class="chip" data-m="' + p[1] + '">' + p[0] + '</button>').join('') + '</div>' +
-    '<button class="t-quiet" id="askSkip">من غير وقت</button>',
-    sh => {
-      $$('.chip[data-m]', sh).forEach(c => c.addEventListener('click', () => setMinutes(t.id, +c.dataset.m)));
-      const sk = $('#askSkip', sh);
-      if (sk) sk.addEventListener('click', () => setMinutes(t.id, 0));
+    '<div class="sh-q">قعدت معاك قد إيه؟ اكتبها زي ما تحب، بأي رقم</div>' +
+    '<div class="ask-free">' +
+      '<label>ساعة<input id="askH" type="number" inputmode="numeric" min="0" max="24" step="1" placeholder="٠"></label>' +
+      '<label>دقيقة<input id="askM" type="number" inputmode="numeric" min="0" max="59" step="1" placeholder="٠"></label>' +
+    '</div>' +
+    '<div class="ask-prev" id="askPrev"></div>' +
+    '<div class="sheet-actions"><button class="btn ghost" id="askSkip">من غير وقت</button><button class="btn" id="askYes">تم</button></div>',
+    function (sh) {
+      const h = $('#askH', sh), m = $('#askM', sh), prev = $('#askPrev', sh);
+      function total() {
+        const hh = Math.max(0, Math.min(24, parseInt((h.value || '').trim(), 10) || 0));
+        const mm = Math.max(0, Math.min(59, parseInt((m.value || '').trim(), 10) || 0));
+        return hh * 60 + mm;
+      }
+      function upd() { const v = total(); prev.textContent = v > 0 ? durText(v) : ''; }
+      [h, m].forEach(function (x) { x.addEventListener('input', upd); });
+      function go() { setMinutes(t.id, total()); }
+      $('#askYes', sh).addEventListener('click', go);
+      $('#askSkip', sh).addEventListener('click', function () { setMinutes(t.id, 0); });
+      h.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); m.focus(); } });
+      m.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+      try { h.focus(); } catch (e) {}
     }
   );
 }
@@ -2826,7 +2876,16 @@ function sizeTally() {
 function taskCardEl(t, isDone, opts) {
   opts = opts || {};
   const c = el('div', 'tk-card' + (isDone ? ' done' : ''));
-  c.innerHTML = '<div class="tk-text" dir="auto">' + esc(t.text) + '</div>';
+  const row = el('div', 'tk-row');
+  const tick = el(isDone ? 'span' : 'button', 'tk-tick' + (isDone ? ' on' : ''));
+  tick.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+  if (isDone) { tick.setAttribute('aria-hidden', 'true'); }
+  else { tick.type = 'button'; tick.setAttribute('aria-label', 'تمّت'); }
+  const tTx = el('div', 'tk-text');
+  tTx.dir = 'auto';
+  tTx.textContent = t.text;
+  row.appendChild(tick); row.appendChild(tTx);
+  c.appendChild(row);
   const meta = el('div', 'tk-meta');
   const sz = el('button', 'tk-sz', sizeLabel(t.size));
   sz.type = 'button';
@@ -2875,6 +2934,10 @@ function taskCardEl(t, isDone, opts) {
     };
     c.addEventListener('click', finish);
     c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); finish(); } });
+    if (tick.tagName === 'BUTTON') {
+      tick.addEventListener('click', e => { e.stopPropagation(); finish(); });
+      tick.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); finish(); } });
+    }
   }
   c.appendChild(meta);
   return c;
@@ -2990,6 +3053,22 @@ function moveTask(t, dir) {
   renderTasks();
 }
 
+/* شريط تقدّم للمهمة اللي ليها أجزاء: بيحسب اللي خلص بس، بلون هادي */
+function partsProgress(all) {
+  const total = all.length;
+  const done = all.filter(function (t) { return t.done; }).length;
+  const pct = total ? Math.round(done / total * 100) : 0;
+  const box = el('div', 'pp');
+  const track = el('div', 'pp-track');
+  const fill = el('i');
+  fill.style.width = pct + '%';
+  track.appendChild(fill);
+  box.appendChild(track);
+  box.appendChild(el('span', 'pp-lbl', ar(done) + ' من ' + ar(total) + ' · ' + ar(pct) + '٪'));
+  box.setAttribute('aria-label', 'اتعمل ' + ar(done) + ' من ' + ar(total));
+  return box;
+}
+
 function renderTasks() {
   const list = $('#taskList');
   list.innerHTML = '';
@@ -3003,6 +3082,8 @@ function renderTasks() {
       if (!items.length) {
         list.appendChild(el('div', 'empty', '<span class="em-title">المشروع فاضي</span>اضغط «+ مشروع» وحدد عناوين، أو ضيفله من الشريط فوق.'));
       }
+      const allP = S.tasks.filter(function (t) { return (t.project || '') === projSel; });
+      if (allP.length >= 2) list.appendChild(partsProgress(allP));
       items.forEach(function (t, i) {
         if (i % 3 === 0) {
           list.appendChild(el('div', 'pr-batch', 'دفعة ' + ar(Math.floor(i / 3) + 1) + ' · ' + ar(Math.min(i + 3, items.length)) + ' من ' + ar(items.length)));
@@ -7370,6 +7451,42 @@ function setAboutVer(info) {
     if (el2) el2.textContent = 'النسخة ' + __aboutVer + ' · كل حاجة محفوظة على جهازك لوحده';
   } catch (e) {}
 }
+
+/* ================= اتجاه الشاشة: مفيش دوران لوحده، زر في الزاوية بيدوّر ================= */
+var ORI_KEY = 'rafiq.ori';
+function oriPref() { try { return localStorage.getItem(ORI_KEY) || 'portrait'; } catch (e) { return 'portrait'; } }
+function oriSave(p) { try { localStorage.setItem(ORI_KEY, p); } catch (e) {} }
+function oriSupported() { return !!(window.screen && screen.orientation && typeof screen.orientation.lock === 'function'); }
+function oriLock(p) {
+  if (!oriSupported()) return Promise.resolve(false);
+  try { return Promise.resolve(screen.orientation.lock(p)).then(function () { return true; }).catch(function () { return false; }); }
+  catch (e) { return Promise.resolve(false); }
+}
+function oriPaint() {
+  var b = document.getElementById('oriBtn');
+  if (!b) return;
+  var land = oriPref() === 'landscape';
+  b.classList.toggle('land', land);
+  b.setAttribute('aria-label', land ? 'خلّيه بالطول' : 'خلّيه بالعرض');
+}
+function oriInit() {
+  if (!oriSupported()) return;
+  oriLock(oriPref());
+  var b = el('button', 'ori-btn');
+  b.id = 'oriBtn';
+  b.type = 'button';
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><rect x="6.5" y="2.8" width="11" height="18.4" rx="2.4"></rect><path d="M10.4 18.6h3.2"></path></svg>';
+  b.addEventListener('click', function () {
+    var next = oriPref() === 'portrait' ? 'landscape' : 'portrait';
+    oriLock(next).then(function (ok) {
+      if (ok) { oriSave(next); oriPaint(); }
+      else toast('الجهاز مش بيسمح بالتدوير من جوّه — اقفل الدوران من الموبايل');
+    });
+  });
+  document.body.appendChild(b);
+  oriPaint();
+}
+whenDomReady(oriInit);
 
 /* ================= حول التطبيق ================= */
 whenDomReady(function aboutBind() {
