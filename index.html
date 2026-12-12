@@ -208,8 +208,8 @@ svg{display:block; flex:none}
 
 .together{display:inline-flex; align-items:center; gap:6px; margin-top:8px; font-size:11.5px; color:var(--ink3); letter-spacing:.1px}
 .together .tdot{width:4px; height:4px; border-radius:50%; background:var(--accent); opacity:.7}
-.together{font-size:12.5px; color:var(--ink2)}
-.together .tnum{font-weight:600; color:var(--accent-ink); font-size:13.5px}
+.together{font-size:13.5px; color:var(--ink2); letter-spacing:.2px; gap:7px}
+.together .tnum{font-family:var(--font-quote); font-weight:400; color:var(--accent-ink); font-size:18px; line-height:1.2}
 .together-ms{margin-top:5px; font-size:11.5px; color:var(--accent-ink); background:var(--accent-soft);
   display:inline-block; padding:3px 10px; border-radius:999px}
 .screen-title{font-family:var(--font-ui); font-size:19.5px; font-weight:500; color:var(--ink); margin:2px 0 0; line-height:1.35; padding-top:2px; letter-spacing:0}
@@ -1885,10 +1885,15 @@ function adoptFirstUse() {
     });
   } catch (e) {}
 }
+function togetherText(n) {
+  if (n === 1) return '<b class="tnum">يوم واحد</b> مع رفيق';
+  const word = n <= 10 ? 'أيام' : 'يومًا';
+  return '<b class="tnum">' + ar(n) + '</b> ' + word + ' مع رفيق';
+}
 function renderTogether() {
   const dn = daysTogether();
   const tt = $('#togetherTxt');
-  if (tt) tt.innerHTML = 'أيام مع رفيق · <b class="tnum">' + ar(dn) + '</b>';
+  if (tt) tt.innerHTML = togetherText(dn);
   const ms = $('#togetherMs');
   if (ms) {
     const round = dn >= 10 && dn % 10 === 0;
@@ -7259,7 +7264,7 @@ whenDomReady(function splashBoot() {
     window.__rafiqSplashDone = true;
     setTimeout(function () { sp.style.display = 'none'; }, 650);
   }
-  setTimeout(hide, 2000);
+  setTimeout(hide, 5000);
 });
 
 var __aboutVer = '';
