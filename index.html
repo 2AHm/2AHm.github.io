@@ -3842,6 +3842,20 @@ async function openReader(bookId, page) {
   }
 }
 
+/* الدوران بيغير مقاس الشاشة: بنعيد رسم نفس الصفحة علشان تفضل مظبوطة، من غير ما نغير رقمها */
+var rdRefitT = null;
+function rdRefit() {
+  if (!pdfDoc || !openBook) return;
+  var r = document.getElementById('reader');
+  if (!r || !r.classList.contains('on')) return;
+  var cl = document.getElementById('rdCropLayer');
+  if (cl && getComputedStyle(cl).display !== 'none') return;
+  clearTimeout(rdRefitT);
+  rdRefitT = setTimeout(function () { try { renderPage(rdPageNum); } catch (e) {} }, 280);
+}
+window.addEventListener('resize', rdRefit);
+window.addEventListener('orientationchange', rdRefit);
+
 function closeReader() {
   $('#reader').classList.remove('on');
   $('#reader').setAttribute('aria-hidden', 'true');
@@ -7453,34 +7467,55 @@ function setAboutVer(info) {
 }
 
 /* ================= اتجاه الشاشة: مفيش دوران لوحده، زر في الزاوية بيدوّر ================= */
+/* جوّه التطبيق (الـ APK) في جسر بيدوّر بنفسه؛ وفي المتصفح بنجرّب API المتصفح */
 var ORI_KEY = 'rafiq.ori';
 function oriPref() { try { return localStorage.getItem(ORI_KEY) || 'portrait'; } catch (e) { return 'portrait'; } }
 function oriSave(p) { try { localStorage.setItem(ORI_KEY, p); } catch (e) {} }
+function oriBridge() { return typeof window.__rafiqOrient === 'function'; }
 function oriSupported() { return !!(window.screen && screen.orientation && typeof screen.orientation.lock === 'function'); }
 function oriLock(p) {
   if (!oriSupported()) return Promise.resolve(false);
   try { return Promise.resolve(screen.orientation.lock(p)).then(function () { return true; }).catch(function () { return false; }); }
   catch (e) { return Promise.resolve(false); }
 }
-function oriPaint() {
+function oriNow() {
+  if (oriBridge() && typeof window.__rafiqOrientation === 'function') {
+    try { var v = window.__rafiqOrientation(); if (v === 'portrait' || v === 'landscape') return v; } catch (e) {}
+  }
+  return oriPref();
+}
+function oriPaint(mode) {
   var b = document.getElementById('oriBtn');
   if (!b) return;
-  var land = oriPref() === 'landscape';
+  var land = (mode || oriNow()) === 'landscape';
   b.classList.toggle('land', land);
   b.setAttribute('aria-label', land ? 'خلّيه بالطول' : 'خلّيه بالعرض');
 }
 function oriInit() {
-  if (!oriSupported()) return;
-  oriLock(oriPref());
+  var bridge = oriBridge();
+  if (!bridge && !oriSupported()) return;
+  if (bridge) { oriSave(oriNow()); oriPaint(); }
+  else { oriLock(oriPref()); }
   var b = el('button', 'ori-btn');
   b.id = 'oriBtn';
   b.type = 'button';
   b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><rect x="6.5" y="2.8" width="11" height="18.4" rx="2.4"></rect><path d="M10.4 18.6h3.2"></path></svg>';
   b.addEventListener('click', function () {
+    if (oriBridge()) {
+      var pr = null;
+      try { pr = window.__rafiqOrient('toggle'); } catch (e) { pr = null; }
+      if (pr && typeof pr.then === 'function') {
+        pr.then(function (r) {
+          var m = r && (r.orientation || r.mode);
+          if (m === 'portrait' || m === 'landscape') { oriSave(m); oriPaint(m); }
+        }).catch(function () {});
+      }
+      return;
+    }
     var next = oriPref() === 'portrait' ? 'landscape' : 'portrait';
     oriLock(next).then(function (ok) {
-      if (ok) { oriSave(next); oriPaint(); }
-      else toast('الجهاز مش بيسمح بالتدوير من جوّه — اقفل الدوران من الموبايل');
+      if (ok) { oriSave(next); oriPaint(next); }
+      else toast('المتصفح مش بيسمح بالتدوير من جوه الصفحة — اقفل الدوران من الموبايل');
     });
   });
   document.body.appendChild(b);
