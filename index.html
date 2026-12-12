@@ -5782,6 +5782,7 @@ function rmRender(sh) {
     const d = whenDate();
     const dname = when.off === 0 ? 'النهاردة' : when.off === 1 ? 'بكرة' : WDAYS[d.getDay()];
     const summary = dname + ' · ' + ar(d.getDate()) + ' ' + MONTHS[d.getMonth()] + ' · ' + ar(pad(when.h)) + ':' + ar(pad(when.m));
+    const rel = rmRelText(d.getTime());
     if (strip) {
       strip.innerHTML = '';
       for (let i = 0; i < 14; i++) {
@@ -5798,8 +5799,12 @@ function rmRender(sh) {
     const hEl = $('#rmH', form), mEl = $('#rmM', form);
     if (hEl) hEl.textContent = pad(when.h);
     if (mEl) mEl.textContent = pad(when.m);
-    if (pick) { pick.textContent = summary; pick.hidden = !!rmBridge(); }
     if (wbtn) wbtn.querySelector('b').textContent = summary;
+    if (pick) {
+      const hasBridge = !!rmBridge();
+      pick.hidden = false;
+      pick.textContent = hasBridge ? rel : summary;
+    }
     rmState.note = '';
   }
 
@@ -5913,6 +5918,26 @@ function rmRender(sh) {
   form.appendChild(acts);
   host.appendChild(form);
   paintWhen();
+}
+
+function rmRelText(ms) {
+  const diff = ms - Date.now();
+  if (diff <= 0) return 'الوقت ده فات';
+  const mins = Math.round(diff / 60000);
+  if (mins < 1) return 'بعد لحظات';
+  if (mins < 60) return 'بعد ' + ar(mins) + (mins === 1 ? ' دقيقة' : (mins === 2 ? ' دقيقتين' : (mins <= 10 ? ' دقايق' : ' دقيقة')));
+  const hours = Math.floor(mins / 60), rem = mins % 60;
+  if (hours < 24) {
+    const hw = hours === 1 ? ' ساعة' : (hours === 2 ? ' ساعتين' : (hours <= 10 ? ' ساعات' : ' ساعة'));
+    return 'بعد ' + ar(hours) + hw + (rem ? ' و' + ar(rem) + ' دقيقة' : '');
+  }
+  const days = Math.floor(hours / 24), rh = hours % 24;
+  if (days === 1) {
+    const hw2 = rh === 1 ? ' ساعة' : (rh === 2 ? ' ساعتين' : (rh <= 10 ? ' ساعات' : ' ساعة'));
+    return rh ? 'بعد يوم و' + ar(rh) + hw2 : 'بعد يوم';
+  }
+  const dw = days === 2 ? ' يومين' : (days <= 10 ? ' أيام' : ' يوم');
+  return 'بعد ' + ar(days) + dw;
 }
 
 function rmWhen(d) {
