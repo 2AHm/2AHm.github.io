@@ -746,6 +746,10 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
   font-size:3.3em; line-height:.8; padding:5px 8px 0 0; color:var(--accent)}
 .crd.verse .crd-body{max-width:300px; text-align:left; hyphens:none; font-size:17px; line-height:1.9}
 .crd.verse .crd-body p:first-of-type::first-letter{float:none; font-size:inherit; font-family:inherit; color:inherit; padding:0}
+.crd.rtl-body .crd-body{font-family:'Amiri',serif; font-size:21px; line-height:2; direction:rtl; text-align:right; max-width:30ch; hyphens:none}
+.crd.rtl-body .crd-body p:first-of-type::first-letter{float:none; font-size:inherit; font-family:inherit; color:inherit; padding:0}
+.en-text{cursor:pointer}
+.t-tap{cursor:pointer}
 .crd-notes{max-width:33ch; margin:30px auto 0}
 .ccrd-notes .crd-nh{font-size:10px; color:var(--ink3); letter-spacing:.06em; margin-bottom:8px}
 .crd-note{display:flex; gap:7px; font-size:11.5px; line-height:1.85; color:var(--ink2); margin-bottom:5px}
@@ -2980,27 +2984,7 @@ function saveHighlight() {
 }
 
 /* --- اقتباساتي --- */
-function renderQuotes() {
-  const box = $('#hlList');
-  box.innerHTML = '';
-  const list = hlList().slice().sort((a, b) => b.at - a.at);
-  if (!list.length) {
-    box.appendChild(el('div', 'lib-empty',
-      '<span class="em-title">لسه مفيش اقتباسات</span>افتح كتاب، ظلّل سطر، وهتلاقيه هنا مع اسم الكتاب وصفحته.'));
-    return;
-  }
-  list.forEach(h => {
-    const item = el('button', 'hl-item',
-      '<div class="hl-book">' + esc(h.bookName) + ' · صفحة ' + ar(h.page) + '</div>' +
-      '<div class="hl-text">' + esc(h.text) + '</div>');
-    item.addEventListener('click', () => {
-      lastTab = 'read';
-      showScreen('read');
-      openReader(h.bookId, h.page);
-    });
-    box.appendChild(item);
-  });
-}
+/* renderQuotes: النسخة الحيّة في 6_crop (بتدعم اقتباسات الصور) */
 /* ================= تفاصيل البند: ملخص، صوتية، فيديو، ملف، صورة ================= */
 let recCtl = null;
 
@@ -3806,7 +3790,9 @@ function renderBankQuote() {
       box.appendChild(el('div', 'q-orig', '<bdi>' + esc(q.original) + '</bdi>'));
       box.appendChild(el('div', titleCls, esc(q.text)));
     } else {
-      box.appendChild(el('div', titleCls, esc(q.text)));
+      const qTextEl = el('div', titleCls, esc(q.text));
+      qTextEl.addEventListener('click', () => openQuoteCard(q));
+      box.appendChild(qTextEl);
     }
     const meta = [];
     if (q.author) meta.push(q.author);
@@ -3873,7 +3859,7 @@ function cardList(host, items) {
         '<i></i><span>' + ar(mins) + ' ' + pluralAr(mins, 'دقيقة', 'دقيقتان', 'دقائق') + '</span>' +
         ((e.vocab || []).length ? '<i></i><span>مفردات</span>' : '') +
       '</div>';
-    card.addEventListener('click', () => { closeSheet(); openReader(e, card); });
+    card.addEventListener('click', () => { closeSheet(); openCard(e, card); });
     host.appendChild(card);
   });
 }
@@ -4006,6 +3992,7 @@ function renderToday() {
       if (pass.srcNote || pass.srcShort) box.appendChild(el('div', 'q-note', esc(pass.srcShort || pass.srcNote)));
       const enBox = el('div', 'en-text' + (kind === 'poem' ? ' verse' : ''));
       (pass.en || []).forEach(par => enBox.appendChild(el('p', '', esc(par))));
+      enBox.addEventListener('click', () => openCard(pass, enBox));
       box.appendChild(enBox);
       const arBox = el('div', 'en-tr' + (kind === 'poem' ? ' verse-ar' : ''));
       arBox.style.display = 'none';
@@ -4107,7 +4094,7 @@ function rdBuild() {
   $('#crdScroll', wrap).addEventListener('scroll', crdFolio, { passive: true });
   $('#crdNext', wrap).addEventListener('click', () => {
     if (!crdState.next) return;
-    openReader(crdState.next, null);
+    openCard(crdState.next, null);
   });
   window.addEventListener('resize', () => { if (crdState.open) crdFit(); });
   document.addEventListener('keydown', (e) => {
@@ -4208,6 +4195,16 @@ function crdBodyHtml(entry) {
   return { html: html, marks: marks, rest: terms.filter((v) => !v.__used) };
 }
 
+function openQuoteCard(q) {
+  if (!q) return;
+  const by = [q.author, q.source].filter(Boolean).join(' · ');
+  openCard({
+    id: '__quote', rtl: true, kind: 'quote', section: 'قليل اليوم', title: '',
+    by: by, note: q.translated && q.original ? q.original : '',
+    ar: [q.text || ''], en: [], vocab: []
+  }, null);
+}
+
 function crdNextOf(entry) {
   const list = (EN_LIB && EN_LIB.entries) || [];
   const pick = (pool) => {
@@ -4231,23 +4228,31 @@ function crdFit() {
   if (need <= sc.clientHeight) crdEl.classList.add('crd-short');
 }
 
-function openReader(entry, cacrdEl) {
+function openCard(entry, fromEl) {
   rdBuild();
-  const t = todayState();
-  t.enPick = entry.id; t.enShift = 0; saveNow();
+  if (entry.zone) { const t = todayState(); t.enPick = entry.id; t.enShift = 0; saveNow(); }
   crdState.entry = entry;
   const body = $('#crdBody', crdEl), title = $('#crdTitle', crdEl), by = $('#crdBy', crdEl);
   const note = $('#crdNote', crdEl), notes = $('#crdNotes', crdEl), sec = $('#crdSec', crdEl);
   crdEl.classList.toggle('verse', entry.kind === 'poem');
+  const rtlBody = !!entry.rtl;
+  crdEl.classList.toggle('rtl-body', rtlBody);
   sec.innerHTML = esc(entry.section || '') + (entry.title ? ' · <span class="crd-sec-t">' + esc(entry.title) + '</span>' : '');
   title.innerHTML = entry.title ? '<span class="t-ltr">' + esc(entry.title) + '</span>' : '';
   by.textContent = entry.by || '';
   const bits = [];
   if (entry.retold) bits.push(EN_LIB.retold_note);
   if (entry.srcShort) bits.push(entry.srcShort);
+  if (entry.note) bits.push(entry.note);
   note.innerHTML = bits.length ? '<div class="crd-note-line">' + esc(bits.join(' ')) + '</div>' : '';
-  const built = crdBodyHtml(entry);
-  body.innerHTML = built.html;
+  const built = rtlBody ? { html: '', marks: [], rest: [] } : crdBodyHtml(entry);
+  if (rtlBody) {
+    body.dir = 'rtl'; body.lang = 'ar';
+    body.innerHTML = (entry.ar || []).map((p) => '<p>' + esc(p) + '</p>').join('');
+  } else {
+    body.dir = 'ltr'; body.lang = 'en';
+    body.innerHTML = built.html;
+  }
   if (built.marks.length || built.rest.length) {
     let nh = '<div class="crd-nh">مفردات</div>';
     built.marks.forEach((m) => { nh += '<div class="crd-note"><span class="n">' + ar(m.n) + '</span><span><span class="w">' + esc(m.t) + '</span> · ' + esc(m.m) + '</span></div>'; });
@@ -4257,7 +4262,7 @@ function openReader(entry, cacrdEl) {
   const tr = $('#crdTrBody');
   tr.innerHTML = (entry.ar || []).map((p) => '<p>' + esc(p) + '</p>').join('');
   const trBtn = $('#crdTr', crdEl);
-  trBtn.style.display = (entry.ar || []).length ? '' : 'none';
+  trBtn.style.display = (!rtlBody && (entry.ar || []).length) ? '' : 'none';
 
   const nx = crdNextOf(entry);
   crdState.next = nx ? nx.entry : null;
@@ -4283,8 +4288,8 @@ function openReader(entry, cacrdEl) {
   // FLIP: الكارت يبقى الصفحة
   const page = $('#crdPage', crdEl);
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (cacrdEl && !reduce) {
-    const c = cacrdEl.getBoundingClientRect();
+  if (fromEl && !reduce) {
+    const c = fromEl.getBoundingClientRect();
     const p = page.getBoundingClientRect();
     const sx = c.width / p.width, sy = Math.max(0.06, c.height / p.height);
     page.style.transition = 'none';
