@@ -63,6 +63,13 @@
 .crd-src{margin:26px 0 8px; font-size:11px; line-height:1.9; color:var(--ink3); border-top:1px solid var(--line); padding-top:10px}
 .crd-src-k{color:var(--ink2); font-weight:500}
 .crd-tr-lbl{font-size:11.5px; color:var(--ink3); margin-bottom:10px}
+.ed-titlebar{padding:0 14px 6px; background:var(--bg); border-bottom:1px solid var(--line)}
+.ed-title{width:100%; border:0; background:transparent; color:var(--ink); font-family:var(--font-quote);
+  font-size:21px; line-height:1.6; padding:6px 2px; text-align:right}
+.ed-title::placeholder{color:var(--ink3); font-family:inherit; font-size:15px}
+.ec-ren{position:absolute; inset-inline-end:8px; bottom:8px; width:30px; height:30px; border-radius:9px;
+  display:grid; place-items:center; color:var(--ink3); border:1px solid var(--line); background:var(--card)}
+.ec-ren svg{width:15px; height:15px; stroke-width:1.6}
 </style>
 <style>
 /* ============ رفيق — كل التنسيق مضمّن هنا ============ */
@@ -1328,6 +1335,10 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
     </button>
   </div>
 
+  <div class="ed-titlebar">
+    <input class="ed-title" id="edTitle" type="text" dir="auto" maxlength="80" placeholder="عنوان الخاطرة" aria-label="عنوان الخاطرة">
+  </div>
+
   <div class="ed-tools">
     <div class="tool-row">
       <button class="tb" data-cmd="h2"><span class="lbl">عنوان</span></button>
@@ -1911,12 +1922,38 @@ function plainOf(html) {
   d.innerHTML = html || '';
   return (d.textContent || '').replace(/\u00a0/g, ' ').trim();
 }
-function titleOf(entry) {
-  const p = entry.plain || plainOf(entry.html);
-  if (!p) return 'خاطرة بدون كلام بعد';
-  const line = p.split('\n').filter(x => x.trim())[0] || p;
+function deriveTitle(entry) {
+  let line = '';
+  try {
+    const bl = (typeof entryBlocks === 'function') ? entryBlocks(entry) : null;
+    const first = bl ? bl.filter(function (b) { return b.t === 'text' && b.v; })[0] : null;
+    if (first) {
+      const d = document.createElement('div');
+      d.innerHTML = first.v;
+      const par = d.querySelector('p, div, li, h1, h2') || d;
+      line = (par.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+  } catch (e) {}
+  if (!line) {
+    const p = entry.plain || plainOf(entry.html) || '';
+    line = (p.split('\n').map(function (x) { return x.trim(); }).filter(Boolean)[0] || '').trim();
+  }
+  if (!line) return '';
   return line.length > 64 ? line.slice(0, 64).trim() + '…' : line;
 }
+/* عنوان الخاطرة: مخزّن لو اتحدد، وإلا بيتشتق مرة واحدة من أول سطر ويثبت */
+function entryTitle(entry) {
+  if (!entry) return '';
+  if (entry.title && entry.title.trim()) return entry.title.trim();
+  const d = deriveTitle(entry);
+  if (d && !entry.titleAuto) {
+    entry.title = d;
+    entry.titleAuto = true;
+    try { save(); } catch (e) {}
+  }
+  return d || 'خاطرة بدون عنوان';
+}
+function titleOf(entry) { return entryTitle(entry); }
 function snippetOf(entry) {
   const p = entry.plain || plainOf(entry.html);
   if (!p) return '';
@@ -1955,6 +1992,10 @@ function renderEntries() {
     share.setAttribute('aria-label', 'مشاركة');
     share.addEventListener('click', ev => { ev.stopPropagation(); shareSheet(en.id); });
     card.appendChild(share);
+    const ren = el('button', 'ec-ren', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg>');
+    ren.setAttribute('aria-label', 'تغيير العنوان');
+    ren.addEventListener('click', ev => { ev.stopPropagation(); renameEntry(en.id); });
+    card.appendChild(ren);
     card.addEventListener('click', () => openEditor(en.id));
     card.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openEditor(en.id); } });
     list.appendChild(card);
@@ -2070,6 +2111,27 @@ function openEditor(id) {
   renderFlow();
   applyEntryFs();
   $('#edDate').textContent = fmtDate(en.created) + ' · ' + WDAYS[new Date(en.created).getDay()];
+  const ti = $('#edTitle');
+  if (ti) {
+    ti.value = (en.title && en.title.trim()) ? en.title.trim() : deriveTitle(en);
+    if (!ti.__bound) {
+      ti.__bound = 1;
+      let tt = null;
+      ti.addEventListener('input', function () {
+        clearTimeout(tt);
+        tt = setTimeout(function () {
+          if (!ed.entry) return;
+          const v = (ti.value || '').trim();
+          ed.entry.title = v;
+          ed.entry.titleAuto = false;
+          saveNow();
+        }, 350);
+      });
+      ti.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); ti.blur(); }
+      });
+    }
+  }
   $('#edFont').value = en.font || S.settings.entryFont;
   applyEntryFont();
   applyPage(en.page || S.settings.pageStyle);
@@ -2084,6 +2146,8 @@ function openEditor(id) {
 
 function closeEditor() {
   flushSave();
+  try { if (ed.entry) { ed.entry.plain = entryPlain(ed.entry) || ed.entry.plain; entryTitle(ed.entry); } } catch (e) {}
+  try { if (typeof renderEntries === 'function') renderEntries(); } catch (e) {}
   $('#editor').classList.remove('on');
   $('#editor').setAttribute('aria-hidden', 'true');
   document.body.style.overflow = '';
@@ -3031,6 +3095,32 @@ function bumpEntryFs(d) {
   saveNow();
   applyEntryFs();
   toast('حجم الخط ' + ar(next));
+}
+
+/* ================= تغيير عنوان الخاطرة من القائمة ================= */
+function renameEntry(id) {
+  const en = S.entries.filter(function (x) { return x.id === id; })[0];
+  if (!en) return;
+  openSheet(
+    sheetHead('عنوان الخاطرة', 'الاسم اللي هتشوفها بيه في القائمة') +
+    '<input class="sheet-ta" id="renIn" type="text" dir="auto" maxlength="80" value="' + esc(entryTitle(en)) + '" style="min-height:0;height:52px">' +
+    '<div class="sheet-actions"><button class="btn ghost" id="renNo">إلغاء</button><button class="btn" id="renYes">احفظ</button></div>',
+    function (sh) {
+      const inp = $('#renIn', sh);
+      try { inp.focus(); inp.setSelectionRange(0, inp.value.length); } catch (e) {}
+      $('#renNo', sh).addEventListener('click', closeSheet);
+      $('#renYes', sh).addEventListener('click', function () {
+        const v = (inp.value || '').trim();
+        en.title = v;
+        en.titleAuto = false;
+        save();
+        renderEntries();
+        if (ed.entry && ed.entry.id === en.id) { const t = $('#edTitle'); if (t) t.value = entryTitle(en); }
+        closeSheet();
+        toast(v ? 'العنوان اتغير' : 'العنوان رجع تلقائي');
+      });
+    }
+  );
 }
 /* ================= المشاركة ================= */
 function entryText(en) {
