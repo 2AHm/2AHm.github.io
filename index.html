@@ -81,6 +81,11 @@
 .pr-move button{width:28px; height:28px; border-radius:8px; border:1px solid var(--line); background:var(--card);
   color:var(--ink2); display:grid; place-items:center; font-size:13px}
 .pr-name{font-size:10.5px; color:var(--accent-ink); margin-bottom:3px}
+.rm-rep,.rm-days{display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 6px}
+.rm-rep .chip,.rm-days .chip{font-size:12px; padding:6px 11px}
+.rm-days .chip.on,.rm-rep .chip.on{background:var(--ink); color:var(--bg); border-color:var(--ink)}
+.rm-int{display:flex; align-items:center; gap:8px; margin:6px 0 2px; font-size:12.5px; color:var(--ink2)}
+.rm-int input{width:88px; padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-family:inherit}
 </style>
 <style>
 /* ============ رفيق — كل التنسيق مضمّن هنا ============ */
@@ -5568,8 +5573,13 @@ var rmSeq = 0;
 var rmPending = {};
 
 function rmBridge() {
-  return (typeof window !== 'undefined' && window.RafiqReminders && typeof window.RafiqReminders.postMessage === 'function')
-    ? window.RafiqReminders : null;
+  if (typeof window === 'undefined') return null;
+  var cands = [window.RafiqReminders, window.RafiqBridge, window.rafiqNative];
+  for (var i = 0; i < cands.length; i++) {
+    var b = cands[i];
+    if (b && typeof b.postMessage === 'function') return b;
+  }
+  return null;
 }
 function rmAvailable() { return !!rmBridge(); }
 
@@ -5679,22 +5689,86 @@ function rmRender(sh) {
     return;
   }
   const form = el('div', 'rm-form');
-  form.innerHTML = '<input id="rmTitle" type="text" placeholder="تنبيه على إيه؟"><input id="rmAt" type="datetime-local">';
+  form.innerHTML = '<input id="rmTitle" type="text" placeholder="تنبيه على إيه؟">' +
+    '<input id="rmAt" type="datetime-local">' +
+    '<div class="rm-rep" id="rmRep">' +
+      '<button class="chip on" data-r="">مرة واحدة</button>' +
+      '<button class="chip" data-r="daily">كل يوم</button>' +
+      '<button class="chip" data-r="weekly">أيام معينة</button>' +
+      '<button class="chip" data-r="monthly">كل شهر</button>' +
+      '<button class="chip" data-r="interval">كل مدة</button>' +
+    '</div>' +
+    '<div class="rm-days" id="rmDays" hidden>' +
+      '<button class="chip" data-d="1">الاتنين</button><button class="chip" data-d="2">التلات</button>' +
+      '<button class="chip" data-d="3">الأربع</button><button class="chip" data-d="4">الخميس</button>' +
+      '<button class="chip" data-d="5">الجمعة</button><button class="chip" data-d="6">السبت</button>' +
+      '<button class="chip" data-d="7">الحد</button>' +
+    '</div>' +
+    '<div class="rm-int" id="rmInt" hidden>' +
+      '<span>كل</span><input id="rmIntN" type="number" min="15" max="1440" value="60" inputmode="numeric"><span>دقيقة</span>' +
+    '</div>';
+  const rep = { r: '', days: [], minutes: 60 };
+  const repRow = $('#rmRep', form), daysRow = $('#rmDays', form), intRow = $('#rmInt', form);
+  repRow.querySelectorAll('.chip').forEach(function (c) {
+    c.addEventListener('click', function () {
+      repRow.querySelectorAll('.chip').forEach(function (x) { x.classList.remove('on'); });
+      c.classList.add('on');
+      rep.r = c.dataset.r;
+      daysRow.hidden = rep.r !== 'weekly';
+      intRow.hidden = rep.r !== 'interval';
+      rmState.note = '';
+    });
+  });
+  daysRow.querySelectorAll('.chip').forEach(function (c) {
+    c.addEventListener('click', function () {
+      c.classList.toggle('on');
+      const d = +c.dataset.d;
+      const k = rep.days.indexOf(d);
+      if (k >= 0) rep.days.splice(k, 1); else rep.days.push(d);
+    });
+  });
   const add = el('button', 'btn wide', 'جدول تنبيه');
-  add.addEventListener('click', () => {
+  add.addEventListener('click', function () {
     const title = ($('#rmTitle', sh).value || '').trim();
     const atv = $('#rmAt', sh).value;
     if (!title || !atv) { rmState.note = 'اكتب اسم التنبيه ووقته.'; rmRender(sh); return; }
     const at = new Date(atv).getTime();
-    const id = 'r-' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
-    rmSend('schedule', { id: id, at: at, title: title }).then(r => {
-      const inexact = (r && r.exact === false) || (r && (r.warnings || []).indexOf('inexact_timing') > -1);
-      rmState.note = inexact ? 'اتسجّل. التنبيه ده تقريبي: ممكن يوصل بعد الوقت اللي اخترته شوية.' : '';
+    if (!isFinite(at)) { rmState.note = 'الوقت مش مفهوم.'; rmRender(sh); return; }
+    const payload = { id: 'r-' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), at: at, title: title, repeat: rep.r };
+    if (rep.r === 'weekly') {
+      if (!rep.days.length) { rmState.note = 'اختار يوم واحد على الأقل.'; rmRender(sh); return; }
+      payload.days = rep.days.slice().sort(function (a, b) { return a - b; });
+    }
+    if (rep.r === 'interval') {
+      let n = parseInt(($('#rmIntN', form).value || '60'), 10);
+      const st2 = rmState.status || {};
+      const lo = st2.minIntervalMinutes || 15, hi = st2.maxIntervalMinutes || 1440;
+      if (!isFinite(n) || n < lo) n = lo;
+      if (n > hi) n = hi;
+      payload.intervalMinutes = n;
+    }
+    rmSend('schedule', payload).then(function (r) {
+      const bits = [];
+      if (r && r.nextAt) bits.push('المرة الجاية ' + rmWhen(new Date(r.nextAt)));
+      if ((r && r.exact === false) || (r && (r.warnings || []).indexOf('inexact_timing') > -1)) bits.push('التوقيت تقريبي شوية');
+      rmState.note = bits.join(' · ');
       return rmLoad(sh);
-    }).catch(e => { rmState.note = rmExplain(e.code); rmRender(sh); });
+    }).catch(function (e) {
+      rmState.note = e.code === 'invalid_interval' ? 'المدة لازم تكون بين ١٥ دقيقة و٢٤ ساعة.' :
+        e.code === 'invalid_days' ? 'اختار الأيام صح.' :
+        e.code === 'too_many' ? 'وصلت لحد التنبيهات المسموح.' : rmExplain(e.code);
+      rmRender(sh);
+    });
   });
   form.appendChild(add);
+  const test = el('button', 't-quiet', 'جرّب تنبيه دلوقتي');
+  test.addEventListener('click', function () {
+    rmSend('testNotification', { title: 'رفيق بيجرّب' }).then(function () {
+      rmState.note = 'بعتهولك — المفروض تشوفه في الإشعارات.';
+    }).catch(function (e) { rmState.note = rmExplain(e.code); });
+  });
   host.appendChild(form);
+  host.appendChild(test);
 }
 
 function rmWhen(d) {
