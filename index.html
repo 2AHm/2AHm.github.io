@@ -8268,20 +8268,23 @@ function openCard(entry, fromEl) {
   crdEl.classList.add('on');
   document.body.style.overflow = 'hidden';
   crdState.open = true;
+  /* الرجوع للمكان والقياسات كلها في إطار واحد بعد ما النص يترسم:
+     قبل كده كنا بنكتب ونقيس ونجبر المتصفح يعمل layout جوّه نفس التاسك */
   const scR = $('#crdScroll', crdEl);
-  if (scR) {
-    let posR = (S.crdPos || {})[entry.id] || 0;
-    /* مكان قديم محفوظ ممكن يكون أطول من النص الحالي، فمايخفيهوش */
-    if (posR < 0 || posR > scR.scrollHeight) posR = 0;
-    scR.scrollTop = posR;
-    requestAnimationFrame(function () { if (posR) scR.scrollTop = posR; });
-  }
-  /* بنرجع لمكان الوقفة المحفوظ بدل أول الكتاب */
-  const sc = $('#crdScroll', crdEl);
-  const pos0 = (S.crdPos || {})[entry.id] || 0;
-  sc.scrollTop = (pos0 > 0 && pos0 <= sc.scrollHeight) ? pos0 : 0;
-  crdFit();
-  crdFolio();
+  requestAnimationFrame(function () {
+    try {
+      if (crdState.entry !== entry || !scR) return;
+      let posR = (S.crdPos || {})[entry.id] || 0;
+      /* مكان قديم محفوظ ممكن يكون أطول من النص الحالي، فمايخفيهوش */
+      if (posR < 0 || posR > scR.scrollHeight) posR = 0;
+      const pos0 = (S.crdPos || {})[entry.id] || 0;
+      const y = (pos0 > 0 && pos0 <= scR.scrollHeight) ? pos0 : 0;
+      scR.scrollTop = posR || y;
+      crdFit();
+      crdFolio();
+      if (posR || y) scR.scrollTop = posR || y;
+    } catch (e) {}
+  });
 
   // FLIP: الكارت يبقى الصفحة
   const page = $('#crdPage', crdEl);
@@ -8734,7 +8737,24 @@ function crdInkOpen(key) {
   CRD_INK.key = key || '';
   CRD_INK.mode = null;
   CRD_INK.drawing = false;
-  setTimeout(function () { crdInkRender(); crdInkPaintButtons(); }, 60);
+  setTimeout(function () {
+    /* لو مفيش خطوط على الباب ده، مش محتاجين نجهّز لوحة بحجم الصفحة كلها:
+       ده كان أغلى تاسك في الفتح (٦٠-٩٠ مللي على ٦×) ومن غير أي فايدة */
+    var has = false;
+    try { has = (crdHlStrokes(CRD_INK.key) || []).length > 0 || (crdInkStrokes(CRD_INK.key) || []).length > 0; } catch (e) { has = true; }
+    if (has) { crdInkRender(); }
+    else {
+      try {
+        var cv = document.querySelector('.crd-inkcv');
+        var page = document.querySelector('#crdPage');
+        if (cv) {
+          cv.width = 1; cv.height = 1;
+          if (page) cv.style.height = page.scrollHeight + 'px';
+        }
+      } catch (e) {}
+    }
+    crdInkPaintButtons();
+  }, 60);
 }
 /* ================= عناصر الشكل المشتركة =================
    زون: بند بيتفتح لوحده. كارت: شيء بيتلمس ويفتح. شيت: كل حاجة ثانوية. */
