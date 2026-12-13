@@ -4,8 +4,8 @@
    الـ sw.js اتغير: بيعمل كاش جديد باسم البيلد الجديد ويجهّز فيه الصفحة.
    الملفات التقيلة (النص، التفسير، رياض، الاقتباسات، الخطوط) ليها كاش ثابت
    مش بيتمسح مع كل بيلد، وبتتحدث في الخلفية بهدوء. */
-const CACHE = 'rafiq-035a5881';
-const DATA = 'rafiq-data-e9db55de';
+const CACHE = 'rafiq-031fa915';
+const DATA = 'rafiq-data-86b1cecc';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './icon-180.png'];
 /* نص المصحف وبنك الاقتباسات محتاجينهم من أول فتحة، فبنحفظهم مع التثبيت.
    التفسير ورياض بيتحفظوا أول ما يتفتحوا (في isData تحت). */
@@ -41,8 +41,9 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  /* ملف تحميل زي rafiq.apk: لازم يروح للشبكة على طول. من غير السطر ده
-     التنقل ليه بيتحسب navigation فبيرجع الصفحة من الكاش بدل ما ينزّل الملف. */
+  /* ملف بيتنزّل (APK أو ZIP أو PDF): يتساب للشبكة زي ما هو.
+     من غير السطر ده، الضغط على لينك rafiq.apk والتطبيق متثبت كان بيرجّع
+     الصفحة من الكاش بدل ما الملف يتنزّل. */
   if (req.mode === 'navigate' && /\.(apk|zip|pdf)$/i.test(url.pathname)) return;
 
   /* الصفحة: من الكاش على طول، ولو مفيش كاش (أول مرة) من الشبكة */

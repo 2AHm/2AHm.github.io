@@ -143,7 +143,7 @@
 
 /* ===== الاقتباس المحفوظ: خاطرة + أزرار + شريط رجوع ===== */
 .svq{display:block}
-.svq .lib-card{margin-bottom:0}
+.svq .lib-card{content-visibility:auto; contain-intrinsic-size:auto 92px;margin-bottom:0}
 .svq-note{margin:6px 4px 0; padding:10px 13px; border-radius:14px; background:var(--paper2, #f6f1e7); border:1px dashed var(--line2); display:flex; gap:8px; align-items:flex-start; font-size:13px; line-height:1.85; color:var(--ink2); cursor:pointer}
 .svq-note b{flex:none; font-size:11px; font-weight:600; color:var(--accent); padding-top:2px}
 .svq-note span{flex:1; min-width:0}
@@ -1255,14 +1255,14 @@ body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
 .q-page{background:var(--paper); background-image:var(--paper-tex); border-radius:3px; padding:26px 22px 24px;
   box-shadow:0 1px 2px rgba(59,56,51,.05), 0 16px 34px -24px rgba(59,56,51,.45)}
 .q-line{font-family:'RafiqNum','Amiri',serif; font-size:24px; line-height:1.95; color:var(--ink); cursor:pointer; margin:6px 0 12px; white-space:pre-line}
-.q-line.latin{font-family:'RafiqNum','Cormorant Garamond',serif; font-size:23px; line-height:1.6; direction:ltr; text-align:right}
+.q-line.latin{font-family:'RafiqNum','Cormorant Garamond',serif; font-size:23px; line-height:1.6; direction:ltr; text-align:start}
 .q-page .q-line.t-long{font-size:21px}
 .q-page .q-line.latin.t-long{font-size:19px; line-height:1.68}
 /* الترجمة تحت الأصل: أصغر وأهدى، والأصل هو الأساس */
 .q-tr{font-family:'RafiqNum','Amiri',serif; font-size:16px; line-height:1.95; color:var(--ink2);
   cursor:pointer; margin:2px 0 12px; white-space:pre-line}
-.lib-t{font-family:'RafiqNum','Cormorant Garamond',var(--font-display),serif; font-weight:600; font-size:19px; line-height:1.4; margin:4px 0 1px; color:var(--ink)}
-.lib-by{font-size:11.5px; color:var(--ink3); direction:ltr; text-align:right; unicode-bidi:isolate}
+.lib-t{font-family:'RafiqNum','Cormorant Garamond',var(--font-display),serif; font-weight:600; font-size:19px; line-height:1.4; margin:4px 0 1px; color:var(--ink); text-align:start}
+.lib-by{font-size:11.5px; color:var(--ink3); text-align:start; unicode-bidi:isolate}
 .lib-meta{font-size:12.5px; color:var(--ink3); margin-top:7px; display:flex; align-items:center; gap:7px; flex-wrap:wrap}
 .lib-meta i{width:3px; height:3px; border-radius:50%; background:var(--rule2)}
 
@@ -6364,7 +6364,7 @@ function cardListChunked(host, items) {
   let i = 0;
   const step = function () {
     const t0 = (window.performance && performance.now) ? performance.now() : Date.now();
-    while (i < items.length && (((window.performance && performance.now) ? performance.now() : Date.now()) - t0) < 8) {
+    while (i < items.length && (((window.performance && performance.now) ? performance.now() : Date.now()) - t0) < 4) {
       cardList(host, [items[i]]);
       i++;
     }
@@ -7105,6 +7105,9 @@ function openFavs() {
   });
 }
 
+/* فهرس بحث المكتبة محفوظ للجلسة (بيتبنى مرة واحدة) */
+var LIB_IDX = null, LIB_IDX_N = -1;
+
 function openLibrary() {
   const m = libMeta();
   const total = EN_LIB.entries.length;
@@ -7222,7 +7225,10 @@ function openLibrary() {
 
       function libIndexStart() {
         if (libIdx || libBuilding) return;
+        /* الفهرس كان بيتبني من الأول كل مرة تتفتح فيها المكتبة، ومع كتب كاملة
+           ده معناه آلاف القطع في كل فتحة. بقى محفوظ للجلسة كلها. */
         const all = EN_LIB.entries || [];
+        if (LIB_IDX && LIB_IDX_N === all.length) { libIdx = LIB_IDX; return; }
         libIdx = new Array(all.length);
         libBuilding = true;
         let i = 0;
@@ -7230,13 +7236,16 @@ function openLibrary() {
           const t0 = (window.performance && performance.now) ? performance.now() : Date.now();
           while (i < all.length && (((window.performance && performance.now) ? performance.now() : Date.now()) - t0) < 8) {
             const e = all[i];
-            const body = (e.ar || []).join(' ').slice(0, 1500);
-            libIdx[i] = { e: e, hay: azNorm((e.title || '') + ' ' + (e.by || '') + ' ' + (e.section || '') + ' ' + body) };
+            if (!e.__hay) {
+              const body = (e.ar || []).join(' ').slice(0, 1500);
+              e.__hay = azNorm((e.title || '') + ' ' + (e.by || '') + ' ' + (e.section || '') + ' ' + body);
+            }
+            libIdx[i] = { e: e, hay: e.__hay };
             i++;
           }
           libBuilt = i;
           if (i < all.length) setTimeout(step, 0);
-          else { libBuilding = false; if (libQ) libRun(libQ); }
+          else { libBuilding = false; LIB_IDX = libIdx; LIB_IDX_N = all.length; if (libQ) libRun(libQ); }
         };
         step();
       }
@@ -9965,7 +9974,9 @@ function toAr(n) {
   return String(n).replace(/[0-9]/g, function (d) { return dg[+d]; });
 }
 
+var RIYAD_ROWS = null;
 function riyadEntries() {
+  if (RIYAD_ROWS) return RIYAD_ROWS;
   if (!RIYAD) return [];
   var out = [];
   var intro = RIYAD.intro;
@@ -9989,11 +10000,13 @@ function riyadEntries() {
       ryPage: c.p || 0
     });
   });
+  RIYAD_ROWS = out;
   return out;
 }
 
 function riyadInstall() {
   if (!riyadBind() || typeof EN_LIB === 'undefined' || !EN_LIB.entries) return false;
+  if (RIYAD_ROWS && RIYAD._done) return true;
   var have = {};
   EN_LIB.entries.forEach(function (e) { if (e && e.id) have[e.id] = 1; });
   var add = riyadEntries().filter(function (e) { return !have[e.id]; });
@@ -10003,6 +10016,7 @@ function riyadInstall() {
   var found = false;
   EN_LIB.zones.forEach(function (z) { if (z && z.name === RIYAD_ZONE) found = true; });
   if (!found) EN_LIB.zones.unshift({ name: RIYAD_ZONE, subs: [] });
+  RIYAD._done = 1;
   return true;
 }
 
@@ -10095,6 +10109,17 @@ var TAF_META = null;
 function tafMeta() {
   if (TAF_META) return TAF_META;
   if (!tafLoad()) return {};
+  /* العدّ ده متحسب وقت البيلد ومكتوب في الملف (smeta)، فمفيش عدّ كلمات
+     لخمسة ميجا نص كل ما حد يفتح السعدي. */
+  if (TAF.smeta) {
+    var out0 = {};
+    for (var k in TAF.smeta) {
+      if (!Object.prototype.hasOwnProperty.call(TAF.smeta, k)) continue;
+      out0[k] = { paras: TAF.smeta[k].paras, mins: TAF.smeta[k].mins };
+    }
+    TAF_META = out0;
+    return out0;
+  }
   var out = {};
   for (var s = 1; s <= 114; s++) {
     var bl = TAF_BY[s] || [];
@@ -10135,6 +10160,7 @@ function tafEntries() {
 
 function tafInstall() {
   if (typeof EN_LIB === 'undefined' || !EN_LIB.entries) return false;
+  if (TAF && TAF._done) return true;
   var have = {};
   EN_LIB.entries.forEach(function (e) { if (e && e.id) have[e.id] = 1; });
   var add = tafEntries().filter(function (e) { return !have[e.id]; });
@@ -10144,6 +10170,7 @@ function tafInstall() {
   var found = false;
   EN_LIB.zones.forEach(function (z) { if (z && z.name === TAF_ZONE) found = true; });
   if (!found) EN_LIB.zones.splice(1, 0, { name: TAF_ZONE, subs: [] });
+  if (TAF) TAF._done = 1;
   return true;
 }
 
@@ -14090,7 +14117,9 @@ function bookRef(c) {
   return parts.join(' · ');
 }
 
+var BOOK_ROWS = {};
 function bookEntries(def) {
+  if (BOOK_ROWS[def.key]) return BOOK_ROWS[def.key];
   var d = bookBind(def);
   if (!d) return [];
   var out = [];
@@ -14119,11 +14148,13 @@ function bookEntries(def) {
       bkVol: c.v || 0, bkPage: c.p || 0
     });
   });
+  BOOK_ROWS[def.key] = out;
   return out;
 }
 
 function bookInstall(def) {
   if (typeof EN_LIB === 'undefined' || !EN_LIB.entries) return false;
+  if (BOOK_ROWS[def.key] && def._done) return true;
   var rows = bookEntries(def);
   if (!rows.length) return false;
   var have = {};
@@ -14144,6 +14175,7 @@ function bookInstall(def) {
     if (at >= 0) EN_LIB.zones.splice(at + 1, 0, zone);
     else EN_LIB.zones.push(zone);
   }
+  def._done = 1;
   return true;
 }
 
