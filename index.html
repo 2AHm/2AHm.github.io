@@ -162,6 +162,42 @@
 .taf-empty{display:flex; flex-direction:column; align-items:center; gap:14px; padding:48px 10px; text-align:center;
   font-size:15px; line-height:2; color:var(--ink2)}
 .taf-empty .chip{font-size:13px; padding:8px 16px}
+
+/* ===== تنبيه نهاية الجلسة ===== */
+#pomoAlert{position:fixed; inset:0; z-index:160; display:flex; align-items:center; justify-content:center;
+  background:rgba(30,25,18,.55); opacity:0; transition:opacity .22s ease; padding:24px}
+#pomoAlert.on{opacity:1}
+#pomoAlert .pa-card{width:100%; max-width:330px; background:var(--card); border-radius:22px; padding:26px 22px 20px;
+  text-align:center; box-shadow:0 24px 60px rgba(0,0,0,.28); transform:translateY(10px) scale(.98);
+  transition:transform .24s cubic-bezier(.2,.8,.2,1)}
+#pomoAlert.on .pa-card{transform:none}
+.pa-eyebrow{font-size:12px; color:var(--ink3); letter-spacing:.04em}
+.pa-big{font-family:'RafiqNum',var(--font-display),serif; font-size:44px; line-height:1.2; color:var(--ink); margin:8px 0 4px}
+.pa-big span{font-size:15px; color:var(--ink2); margin-inline-start:6px}
+.pa-sub{font-size:13.5px; line-height:2; color:var(--ink2); margin-bottom:18px}
+.pa-acts .btn{width:100%}
+/* ===== الجلسات ===== */
+.ses-name{margin-bottom:12px}
+.ses-lbl{font-size:11.5px; color:var(--ink3); margin:2px 0 8px}
+.ses-tasks{max-height:44vh; overflow-y:auto; margin-bottom:14px}
+.ses-task{display:flex; align-items:center; gap:10px; width:100%; text-align:right; font-family:inherit;
+  background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:11px 13px; margin-bottom:8px; color:var(--ink)}
+.ses-task.on{border-color:var(--accent); background:var(--accent-soft)}
+.ses-task-t{flex:1; min-width:0; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.ses-task-s{font-size:11px; color:var(--ink3); flex:none}
+.ses-none{font-size:13px; color:var(--ink3); padding:8px 2px}
+.ses-day{margin-bottom:18px}
+.ses-day-h{display:flex; justify-content:space-between; align-items:baseline; font-size:12px; color:var(--ink3); margin-bottom:8px}
+.ses-day-t{color:var(--accent)}
+.ses-row{display:flex; align-items:baseline; gap:10px; padding:10px 0; border-bottom:1px solid var(--line)}
+.ses-row-m{flex:1; min-width:0}
+.ses-row-n{display:block; font-size:14px; color:var(--ink)}
+.ses-row-t{display:block; font-size:11.5px; color:var(--ink3); margin-top:2px}
+.ses-row-d{font-size:12.5px; color:var(--ink2); flex:none}
+
+.ses-row-e{font-size:11px; padding:4px 10px; flex:none; margin-inline-start:6px}
+
+.tm-notif.tappable{cursor:pointer; text-decoration:underline; text-underline-offset:3px}
 </style>
 <style>
 /* ============ رفيق — كل التنسيق مضمّن هنا ============ */
@@ -1436,6 +1472,7 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
     </header>
 
     <div class="pages-read pr-top" id="pagesRead"></div>
+    <button class="t-quiet" id="sesLine" type="button" hidden></button>
 
     <div class="addbar">
       <input id="taskInput" type="text" placeholder="مهمة واحدة، سطر واحد" autocomplete="off" enterkeyhint="done">
@@ -10125,6 +10162,526 @@ function svqAddSheet() {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
+})();
+/* ============================================================
+   تنبيه نهاية جلسة التركيز/البومودورو
+   صوت + اهتزاز + تنبيه في الشاشة + إشعار من المتصفح لو مسموح
+   ============================================================ */
+
+/* ---------- صوت ---------- */
+var _pomoAC = null;
+function pomoAudioUnlock() {
+  try {
+    if (!_pomoAC) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) _pomoAC = new AC();
+    }
+    if (_pomoAC && _pomoAC.state === 'suspended') _pomoAC.resume();
+  } catch (e) {}
+}
+
+function pomoChime(kind) {
+  try {
+    pomoAudioUnlock();
+    if (!_pomoAC) return;
+    var t0 = _pomoAC.currentTime + 0.02;
+    /* خلصت الجلسة: نغمة طالعة. خلص البريك: نغمة نازلة. */
+    var notes = kind === 'focus' ? [523.25, 659.25, 783.99, 1046.5] : [783.99, 659.25, 523.25];
+    notes.forEach(function (f, i) {
+      var o = _pomoAC.createOscillator(), g = _pomoAC.createGain();
+      o.type = 'sine';
+      o.frequency.value = f;
+      var at = t0 + i * 0.26;
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.18, at + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.24);
+      o.connect(g);
+      g.connect(_pomoAC.destination);
+      o.start(at);
+      o.stop(at + 0.26);
+    });
+    /* النغمة بتتكرر مرة تانية بعد ثانية، عشان مايبقاش صوت خاطف */
+    setTimeout(function () {
+      try {
+        if (!_pomoAC) return;
+        var t1 = _pomoAC.currentTime + 0.02;
+        notes.slice(0, 2).forEach(function (f, i) {
+          var o = _pomoAC.createOscillator(), g = _pomoAC.createGain();
+          o.type = 'sine'; o.frequency.value = f;
+          var at = t1 + i * 0.26;
+          g.gain.setValueAtTime(0.0001, at);
+          g.gain.exponentialRampToValueAtTime(0.16, at + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.0001, at + 0.24);
+          o.connect(g); g.connect(_pomoAC.destination);
+          o.start(at); o.stop(at + 0.26);
+        });
+      } catch (e) {}
+    }, 1000);
+  } catch (e) {}
+}
+
+function pomoBuzz() {
+  try { if (navigator.vibrate) navigator.vibrate([180, 90, 180, 90, 300]); } catch (e) {}
+}
+
+/* ---------- إشعار المتصفح ---------- */
+function pomoCanNotify() {
+  try { return typeof Notification !== 'undefined' && Notification.permission === 'granted'; } catch (e) { return false; }
+}
+
+function pomoAskPerm() {
+  try {
+    if (typeof Notification === 'undefined') return;
+    if (Notification.permission === 'default') {
+      var p = Notification.requestPermission();
+      if (p && p.then) p.then(function () { try { tmPaintNotifLine(); } catch (e) {} }).catch(function () {});
+    }
+  } catch (e) {}
+}
+
+function pomoNotify(title, body) {
+  try {
+    if (!pomoCanNotify()) return;
+    var opts = {
+      body: body, icon: './icon-192.png', badge: './icon-192.png',
+      tag: 'rafiq-pomo', renotify: true, vibrate: [180, 90, 180, 90, 300]
+    };
+    if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+      navigator.serviceWorker.ready.then(function (reg) {
+        try { reg.showNotification(title, opts); } catch (e) { try { new Notification(title, opts); } catch (e2) {} }
+      }).catch(function () { try { new Notification(title, opts); } catch (e) {} });
+    } else {
+      new Notification(title, opts);
+    }
+  } catch (e) {}
+}
+
+/* ---------- التنبيه اللي في الشاشة ---------- */
+var _paT = null;
+function pomoAlertHide() {
+  var ov = document.getElementById('pomoAlert');
+  if (ov) ov.classList.remove('on');
+  clearTimeout(_paT);
+  setTimeout(function () { var o = document.getElementById('pomoAlert'); if (o && !o.classList.contains('on')) o.remove(); }, 260);
+}
+
+function pomoAlertShow(kind, len) {
+  var isFocus = kind === 'focus';
+  var old = document.getElementById('pomoAlert');
+  if (old) old.remove();
+
+  var ov = el('div', '');
+  ov.id = 'pomoAlert';
+  ov.innerHTML =
+    '<div class="pa-card">' +
+      '<div class="pa-eyebrow">' + (isFocus ? '\u062e\u0644\u0635\u062a \u0627\u0644\u062c\u0644\u0633\u0629' : '\u062e\u0644\u0635 \u0627\u0644\u0628\u0631\u064a\u0643') + '</div>' +
+      '<div class="pa-big">' + ar(len || 0) + '<span>\u062f\u0642\u064a\u0642\u0629</span></div>' +
+      '<div class="pa-sub">' + (isFocus
+        ? '\u0627\u0644\u0628\u0631\u064a\u0643 \u0628\u062f\u0623 \u0644\u0648\u062d\u062f\u0647. \u0627\u0628\u0639\u062f \u0639\u0646 \u0627\u0644\u0634\u0627\u0634\u0629 \u0648\u0627\u0631\u062c\u0639 \u0628\u0639\u062f\u064a\u0646.'
+        : '\u062c\u0644\u0633\u0629 \u062c\u062f\u064a\u062f\u0629 \u0644\u0645\u0627 \u062a\u0643\u0648\u0646 \u062c\u0627\u0647\u0632.') + '</div>' +
+      '<div class="pa-acts"><button class="btn" id="paOk" type="button">\u062a\u0645\u0627\u0645</button></div>' +
+    '</div>';
+  document.body.appendChild(ov);
+  requestAnimationFrame(function () { ov.classList.add('on'); });
+
+  var ok = document.getElementById('paOk');
+  if (ok) ok.addEventListener('click', pomoAlertHide);
+  ov.addEventListener('click', function (ev) { if (ev.target === ov) pomoAlertHide(); });
+
+  pomoChime(kind);
+  pomoBuzz();
+  pomoNotify(
+    isFocus ? '\u062e\u0644\u0635\u062a \u0627\u0644\u062c\u0644\u0633\u0629' : '\u062e\u0644\u0635 \u0627\u0644\u0628\u0631\u064a\u0643',
+    isFocus ? ar(len || 0) + ' \u062f\u0642\u064a\u0642\u0629 \u0634\u063a\u0644\u060c \u0648\u0627\u0644\u0628\u0631\u064a\u0643 \u0628\u062f\u0623' : '\u0627\u0631\u062c\u0639 \u0644\u0645\u0627 \u062a\u0643\u0648\u0646 \u062c\u0627\u0647\u0632'
+  );
+
+  clearTimeout(_paT);
+  _paT = setTimeout(pomoAlertHide, 90000);
+}
+
+/* ---------- سطر التنبيه في شاشة المؤقت: كلام حقيقي عن اللي بيحصل ---------- */
+(function () {
+  if (typeof tmPaintNotifLine !== 'function') return;
+  var _paint = tmPaintNotifLine;
+  tmPaintNotifLine = function () {
+    var el2 = document.getElementById('tmNotif');
+    if (!el2) return;
+    var t = S.pomo;
+    if (!t || !t.on) { el2.textContent = ''; el2.hidden = true; return; }
+    el2.hidden = false;
+    var perm = 'default';
+    try { perm = (typeof Notification === 'undefined') ? 'none' : Notification.permission; } catch (e) {}
+    if (perm === 'granted') {
+      el2.textContent = 'هنبّهك بصوت واهتزاز وإشعار، حتى لو كنت في تطبيق تاني.';
+      el2.classList.remove('tappable');
+    } else if (perm === 'default') {
+      el2.textContent = 'دوس هنا تسمح بالإشعارات، وهنبّهك حتى لو الشاشة مقفولة.';
+      el2.classList.add('tappable');
+      if (!el2._permWired) {
+        el2._permWired = 1;
+        el2.addEventListener('click', function () { pomoAskPerm(); setTimeout(function () { try { _paint(); } catch (e) {} }, 400); });
+      }
+    } else if (perm === 'none') {
+      el2.textContent = 'التنبيه هيبقى جوه التطبيق: صوت واهتزاز.';
+    } else {
+      el2.textContent = 'الإشعارات مرفوضة من المتصفح. التنبيه جوه التطبيق: صوت واهتزاز.';
+    }
+  };
+})();
+
+/* ---------- التركيب على المؤقت ---------- */
+(function () {
+  if (typeof pomoEndPhaseNow !== 'function' || typeof pomoAdvance !== 'function') return;
+
+  /* كل مرحلة ليها «start» مختلف، فبنعرف نمنع إن نهايتها تتنفذ مرتين */
+  var _endDone = 0;
+  var _end = pomoEndPhaseNow;
+  pomoEndPhaseNow = function () {
+    var t0 = S.pomo;
+    if (!t0 || !t0.on) return;
+    if (_endDone === t0.start) return;
+    _endDone = t0.start;
+    var wasFocus = t0.kind === 'focus';
+    var len = t0.len;
+    _end.apply(this, arguments);
+    if (wasFocus) pomoAlertShow('focus', len);
+  };
+
+  /* رقيب شغال طول ما التطبيق مفتوح: الجلسة تخلص وهو في أي شاشة تانية،
+     أو يرجع للتطبيق بعد ما الوقت عدّى وهو برّه. */
+  function pomoWatch() {
+    try {
+      if (S.pomo && S.pomo.on && Date.now() >= S.pomo.end) pomoEndPhaseNow();
+    } catch (e) {}
+  }
+  setInterval(pomoWatch, 1000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) {
+      try { pomoReconcile(); } catch (e) {}
+      pomoWatch();
+    }
+  });
+
+  var _adv = pomoAdvance;
+  pomoAdvance = function (manual) {
+    var wasBreak = !!(S.pomo && S.pomo.on && S.pomo.kind !== 'focus');
+    var len = S.pomo ? S.pomo.len : 0;
+    _adv.apply(this, arguments);
+    if (wasBreak && S.pomo && S.pomo.ready) pomoAlertShow('break', len);
+  };
+
+  var _start = pomoStartFocus;
+  pomoStartFocus = function (scope) {
+    pomoAudioUnlock();
+    pomoAskPerm();
+    _start.apply(this, arguments);
+    setTimeout(function () { try { tmPaintNotifLine(); } catch (e) {} }, 300);
+  };
+
+  /* لو رجع للتطبيق والجلسة كانت خلصت وهو برّه: بنقوله */
+  if (typeof pomoReconcile === 'function') {
+    var _rec = pomoReconcile;
+    pomoReconcile = function () {
+      var before = S.pomo ? { on: S.pomo.on, kind: S.pomo.kind } : null;
+      _rec.apply(this, arguments);
+      if (!before || !before.on) return;
+      if (before.kind === 'focus' && S.pomo && S.pomo.on && S.pomo.kind !== 'focus') {
+        pomoAlertShow('focus', 0);
+      } else if (before.kind !== 'focus' && S.pomo && S.pomo.ready) {
+        pomoAlertShow('break', 0);
+      }
+    };
+  }
+})();
+/* ============================================================
+   الجلسات: اسم للجلسة، تتربط بأي مهمة، والوقت اللي عدّ بيتسجل
+   في سجل بيرجع له وقت ما يحب
+   ============================================================ */
+
+function sesList() {
+  if (!Array.isArray(S.sessions)) S.sessions = [];
+  return S.sessions;
+}
+
+function sesSave() { try { saveNow(); } catch (e) { try { save(); } catch (e2) {} } }
+
+function sesFmt(secs) {
+  secs = Math.max(0, Math.round(secs || 0));
+  var m = Math.round(secs / 60);
+  if (m < 60) return spentText(secs);
+  var h = Math.floor(m / 60), r = m % 60;
+  return ar(h) + ' ساعة' + (r ? ' و' + ar(r) + ' دقيقة' : '');
+}
+
+function sesTaskName(taskId) {
+  if (!taskId) return '';
+  var t = (S.tasks || []).filter(function (x) { return x.id === taskId; })[0];
+  return t ? t.text : '';
+}
+
+/* ---------- ورقة البداية: اسم الجلسة والمهمة ---------- */
+function sesAskSheet(scope) {
+  var p = pomoSettings();
+  var tasks = (S.tasks || []).filter(function (t) { return t && !t.done; }).slice(0, 40);
+  var defName = tmScopeText(scope) || '';
+  var rows = tasks.map(function (t) {
+    var mins = Math.round((t.spent || 0) / 60);
+    return '<button class="ses-task" type="button" data-tid="' + esc(t.id) + '">' +
+      '<span class="ses-task-t" dir="auto">' + esc(t.text || '') + '</span>' +
+      (mins ? '<span class="ses-task-s">' + sesFmt(t.spent) + '</span>' : '') +
+    '</button>';
+  }).join('');
+
+  openSheet(
+    sheetHead('جلسة ' + ar(p.focus) + ' دقيقة', 'اسمها إيه، وهي على إيه؟') +
+    '<input class="sheet-ta ses-name" id="sesName" type="text" dir="auto" placeholder="اسم الجلسة" value="' + esc(defName) + '" style="min-height:0;height:46px;margin-bottom:12px">' +
+    '<div class="ses-lbl">على مهمة</div>' +
+    '<div class="ses-tasks" id="sesTasks">' + (rows || '<div class="ses-none">مفيش مهام مفتوحة دلوقتي</div>') + '</div>' +
+    '<div class="sheet-actions"><button class="btn ghost" id="sesCancel">رجوع</button><button class="btn" id="sesGo">ابدأ</button></div>',
+    function () {
+      var picked = scope && scope.taskId ? scope.taskId : '';
+      var tasksBox = document.getElementById('sesTasks');
+      var nameInp = document.getElementById('sesName');
+
+      function paint() {
+        Array.prototype.forEach.call(tasksBox.querySelectorAll('.ses-task'), function (b) {
+          b.classList.toggle('on', b.getAttribute('data-tid') === picked);
+        });
+      }
+      if (tasksBox) {
+        tasksBox.addEventListener('click', function (ev) {
+          var b = ev.target.closest ? ev.target.closest('.ses-task') : null;
+          if (!b) return;
+          var id = b.getAttribute('data-tid');
+          picked = (picked === id) ? '' : id;
+          /* لو الاسم فاضي، بناخد اسم المهمة */
+          if (nameInp && !nameInp.value.trim()) nameInp.value = sesTaskName(picked);
+          paint();
+        });
+        paint();
+      }
+      document.getElementById('sesCancel').addEventListener('click', closeSheet);
+      document.getElementById('sesGo').addEventListener('click', function () {
+        var name = (nameInp && nameInp.value || '').trim();
+        if (!name) name = sesTaskName(picked) || 'جلسة تركيز';
+        var sc = picked ? { taskId: picked } : (scope || tmScope || null);
+        closeSheet();
+        sesStart(name, sc);
+      });
+    }
+  );
+}
+
+var _sesBypass = false;
+function sesStart(name, scope) {
+  S.sesCur = { name: name, scope: scope || null, at: Date.now() };
+  sesSave();
+  _sesBypass = true;
+  pomoStartFocus(scope || null);
+  setTimeout(function () { try { sesPaintTimer(); } catch (e) {} }, 60);
+}
+
+/* ---------- تسجيل الجلسة لما الوقت يتحسب ---------- */
+function sesRecord(sc, secs) {
+  if (!secs) return;
+  var cur = S.sesCur || null;
+  /* بنسجل بس الجلسات اللي اتبدأت من هنا، مش أي وقت بيتحسب لوحده */
+  if (!cur) return;
+  var row = {
+    id: 'se' + Date.now().toString(36),
+    name: (cur && cur.name) || tmScopeText(sc) || 'جلسة تركيز',
+    taskId: (sc && sc.taskId) || (cur && cur.scope && cur.scope.taskId) || '',
+    areaId: (sc && sc.areaId) || '',
+    itemId: (sc && sc.itemId) || '',
+    secs: Math.max(1, Math.round(secs)),
+    at: Date.now()
+  };
+  sesList().push(row);
+  S.sesCur = null;
+  sesSave();
+}
+
+/* ---------- السجل: بيرجع له وقت ما يحب ---------- */
+function sesDayKey(ts) {
+  var d = new Date(ts);
+  return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+}
+
+function sesSheet() {
+  var list = sesList().slice().sort(function (a, b) { return b.at - a.at; });
+  var byDay = {}, order = [];
+  list.forEach(function (r) {
+    var k = sesDayKey(r.at);
+    if (!byDay[k]) { byDay[k] = []; order.push(k); }
+    byDay[k].push(r);
+  });
+  var html = '';
+  if (!order.length) {
+    html = '<div class="lib-empty"><span class="em-title">لسه مفيش جلسات</span>ابدأ جلسة من المؤقت، وهتلاقي كل جلسة هنا باسمها ووقتها والمهمة اللي كانت عليها.</div>';
+  } else {
+    order.forEach(function (k) {
+      var rows = byDay[k];
+      var total = rows.reduce(function (a, r) { return a + (r.secs || 0); }, 0);
+      var d = new Date(rows[0].at);
+      var days = ['الأحد', 'الاتنين', 'التلاتا', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
+      var months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+      html += '<div class="ses-day"><div class="ses-day-h"><span>' + days[d.getDay()] + ' ' + ar(d.getDate()) + ' ' + months[d.getMonth()] + '</span>' +
+        '<span class="ses-day-t">' + sesFmt(total) + '</span></div>';
+      rows.forEach(function (r) {
+        html += '<div class="ses-row" data-sid="' + esc(r.id) + '"><div class="ses-row-m"><span class="ses-row-n" dir="auto">' + esc(r.name || 'جلسة') + '</span>' +
+          (r.taskId && sesTaskName(r.taskId) ? '<span class="ses-row-t" dir="auto">' + esc(sesTaskName(r.taskId)) + '</span>' : '') +
+          '</div><span class="ses-row-d">' + sesFmt(r.secs) + '</span>' +
+          '<button class="chip ses-row-e" type="button" data-edit="' + esc(r.id) + '">عدّل</button></div>';
+      });
+      html += '</div>';
+    });
+  }
+  openSheet(
+    sheetHead('الجلسات', list.length ? ar(list.length) + ' جلسة · ' + sesFmt(list.reduce(function (a, r) { return a + (r.secs || 0); }, 0)) : 'كل جلسة باسمها') + html,
+    function (sh) {
+      sh.addEventListener('click', function (ev) {
+        var b = ev.target.closest ? ev.target.closest('[data-edit]') : null;
+        if (!b) return;
+        ev.stopPropagation();
+        var id = b.getAttribute('data-edit');
+        var row = sesList().filter(function (x) { return x.id === id; })[0];
+        if (row) sesEditSheet(row);
+      });
+    }
+  );
+}
+
+/* ---------- تعديل وقت جلسة بعد ما خلصت ---------- */
+function sesDigits(v) {
+  return String(v || '').replace(/[\u0660-\u0669]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); })
+    .replace(/[^0-9]/g, '');
+}
+
+function sesEditSheet(row) {
+  var mins = Math.max(1, Math.round((row.secs || 0) / 60));
+  openSheet(
+    sheetHead('وقت الجلسة', row.name || 'جلسة') +
+    '<div class="sh-sub">عدّل اللي اتعدّ لو الحقيقة كانت غير كده.</div>' +
+    '<div class="field"><label>الدقايق</label>' +
+      '<input id="sesMins" type="text" inputmode="numeric" dir="ltr" value="' + ar(mins) + '"></div>' +
+    '<div class="sheet-actions"><button class="btn ghost" id="sesECancel">رجوع</button><button class="btn" id="sesESave">حفظ</button></div>',
+    function () {
+      var inp = document.getElementById('sesMins');
+      document.getElementById('sesECancel').addEventListener('click', closeSheet);
+      document.getElementById('sesESave').addEventListener('click', function () {
+        var n = parseInt(sesDigits(inp.value), 10);
+        if (!n || n < 1) { toast('اكتب عدد الدقايق'); return; }
+        if (n > 600) { toast('ده وقت كبير أوي'); return; }
+        var secs = n * 60;
+        var delta = secs - (row.secs || 0);
+        row.secs = secs;
+        /* وقت المهمة بيتحرك مع الجلسة، عشان الأرقام تفضل متطابقة */
+        if (row.taskId) {
+          var t = (S.tasks || []).filter(function (x) { return x.id === row.taskId; })[0];
+          if (t) t.spent = Math.max(0, (t.spent || 0) + delta);
+        }
+        if (row.areaId && row.itemId && typeof findItem === 'function') {
+          var it = findItem(row.areaId, row.itemId);
+          if (it) it.spent = Math.max(0, (it.spent || 0) + delta);
+        }
+        sesSave();
+        closeSheet();
+        sesSheet();
+        try { renderTasks(); renderAreas(); } catch (e) {}
+        toast('الوقت بقى ' + sesFmt(secs));
+      });
+    }
+  );
+}
+
+/* ---------- سطر في شاشة المؤقت ---------- */
+function sesPaintTimer() {
+  var line = document.getElementById('tmWhat');
+  var acts = document.getElementById('tmActions');
+  if (!acts) return;
+  var on = !!(S.pomo && S.pomo.on);
+  if (on && line && S.sesCur && S.sesCur.name) line.textContent = S.sesCur.name;
+  if (acts.querySelector('#sesOpen')) return;
+  var n = sesList().length;
+  if (!n) return;
+  var b = el('button', 'chip', 'الجلسات · ' + ar(n));
+  b.id = 'sesOpen';
+  b.type = 'button';
+  b.addEventListener('click', sesSheet);
+  acts.appendChild(b);
+}
+
+/* ---------- سطر هادي في «مهامي» ---------- */
+function sesPaintTasks() {
+  var b = document.getElementById('sesLine');
+  if (!b) return;
+  var list = sesList();
+  if (!list.length) { b.hidden = true; return; }
+  var total = list.reduce(function (a, r) { return a + (r.secs || 0); }, 0);
+  b.hidden = false;
+  b.textContent = 'الجلسات · ' + ar(list.length) + ' · ' + sesFmt(total);
+}
+
+/* ---------- التركيب ---------- */
+(function () {
+  if (typeof tmRecord !== 'function' || typeof pomoStartFocus !== 'function') return;
+
+  var _rec = tmRecord;
+  tmRecord = function (sc, secs) {
+    _rec.apply(this, arguments);
+    try { sesRecord(sc, secs); } catch (e) {}
+  };
+
+  var _start = pomoStartFocus;
+  pomoStartFocus = function (scope) {
+    /* أي «ابدأ» من الشاشة بيسأل عن الاسم والمهمة الأول */
+    if (!_sesBypass) { sesAskSheet(scope); return; }
+    _sesBypass = false;
+    if (!S.sesCur) S.sesCur = { name: tmScopeText(scope) || 'جلسة تركيز', scope: scope || null, at: Date.now() };
+    _start.apply(this, arguments);
+    setTimeout(function () { try { sesPaintTimer(); } catch (e) {} }, 80);
+  };
+
+  if (typeof renderTasks === 'function') {
+    var _rtasks = renderTasks;
+    renderTasks = function () {
+      _rtasks.apply(this, arguments);
+      setTimeout(function () { try { sesPaintTasks(); } catch (e) {} }, 0);
+    };
+  }
+
+  function sesBoot() {
+    var b = document.getElementById('sesLine');
+    if (b && !b._wired) { b._wired = 1; b.addEventListener('click', sesSheet); }
+    try { sesPaintTasks(); } catch (e) {}
+  }
+  sesBoot();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sesBoot);
+  window.addEventListener('load', sesBoot);
+
+  var _rt = renderTimer;
+  renderTimer = function () {
+    _rt.apply(this, arguments);
+    setTimeout(function () { try { sesPaintTimer(); } catch (e) {} }, 0);
+  };
+
+  /* زرار «ابدأ» بيسأل الأول عن الاسم والمهمة */
+  var _bind = bindTimer;
+  if (typeof _bind === 'function') {
+    bindTimer = function () {
+      _bind.apply(this, arguments);
+      var acts = document.getElementById('tmActions');
+      if (acts) {
+        acts.addEventListener('click', function (ev) {
+          var b = ev.target.closest ? ev.target.closest('.tm-btn') : null;
+          if (!b) return;
+          if (!/ابدأ/.test(b.textContent || '')) return;
+          if (b.__sesWrapped) return;
+          b.__sesWrapped = 1;
+        });
+      }
+    };
+  }
 })();
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
