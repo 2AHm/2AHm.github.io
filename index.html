@@ -221,6 +221,8 @@
 .kh-acts .chip{font-size:12px}
 
 .ses-last{margin:0 0 10px; width:100%; text-align:right}
+
+.pill.ghost{background:transparent; border-color:var(--line); color:var(--ink2)}
 </style>
 <style>
 /* ============ رفيق — كل التنسيق مضمّن هنا ============ */
@@ -10978,6 +10980,244 @@ function khPaint() {
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', khPaint);
   window.addEventListener('load', khPaint);
+})();
+/* ============================================================
+   اقتباس اليوم من اقتباساته هو: محفوظاته بترجعله على فترات
+   ١، ٣، ٧، ٣٠ يوم، ومعاها «شوفه تاني» و«بعدين».
+   ============================================================ */
+
+var RV_STEPS = [1, 3, 7, 30, 90];
+var DAY = 86400000;
+
+function rvStore() {
+  if (!S.rev || typeof S.rev !== 'object') S.rev = {};
+  return S.rev;
+}
+
+/* كل اللي هو حفظه، في قايمة واحدة، وكل واحد عارف يفتح منين */
+function rvPool() {
+  var out = [];
+  (typeof hlList === 'function' ? hlList() : []).forEach(function (h) {
+    if (!h || !h.text) return;
+    out.push({
+      key: 'hl|' + (h.id || ''),
+      text: h.text,
+      who: h.bookName || 'من كتبي',
+      at: h.at || 0,
+      open: function () {
+        var fallback = function () { try { if (typeof svqQuoteView === 'function') svqQuoteView(h); } catch (e) {} };
+        if (h.kind === 'manual' || !h.bookId) { fallback(); return; }
+        try { lastTab = 'read'; showScreen('read'); openReader(h.bookId, h.page || 1); } catch (e) { fallback(); return; }
+        /* لو الكتاب مش موجود على الجهاز، بنوريه النص في ورقة */
+        setTimeout(function () {
+          var rd = document.getElementById('reader');
+          if (!rd || !rd.classList.contains('on')) fallback();
+        }, 350);
+      }
+    });
+  });
+  (S.qSaves || []).forEach(function (v) {
+    if (!v || !v.t) return;
+    out.push({
+      key: 'q|' + v.s + ':' + v.a,
+      text: v.t,
+      who: 'سورة ' + quranSurahName(v.s) + ' · آية ' + ar(v.a),
+      at: v.at || 0,
+      open: function () { try { openMushaf({ s: v.s, from: v.a }); } catch (e) {} }
+    });
+  });
+  (S.hSaves || []).forEach(function (v) {
+    if (!v || !v.t) return;
+    var e = (EN_LIB.entries || []).filter(function (x) { return x.id === v.b; })[0];
+    out.push({
+      key: 'h|' + (v.at || '') + '|' + (v.b || '') + '|' + (v.n || ''),
+      text: v.t,
+      who: e ? (e.title + (v.n ? ' · حديث ' + v.n : '')) : 'رياض الصالحين',
+      at: v.at || 0,
+      open: function () { if (e) openCard(e, null); }
+    });
+  });
+  (S.tSaves || []).forEach(function (v) {
+    if (!v || !v.t) return;
+    out.push({
+      key: 't|' + (v.id || (v.s + '#' + v.a)),
+      text: v.t,
+      who: 'تفسير السعدي · ' + quranSurahName(v.s) + ' ' + ar(v.a),
+      at: v.at || 0,
+      open: function () { if (typeof openTafsir === 'function') openTafsir(v.s, v.a); }
+    });
+  });
+  return out;
+}
+
+function rvToday() {
+  var d = new Date();
+  return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+}
+
+/* اللي دوره النهاردة: الأقدم استحقاقًا، مرة واحدة في اليوم */
+function rvDue() {
+  var st = rvStore();
+  var now = Date.now();
+  var pool = rvPool();
+  var best = null, bestDue = Infinity;
+  pool.forEach(function (item) {
+    var rec = st[item.key];
+    if (!rec) {
+      /* حفظ جديد: دوره بعد يوم */
+      rec = st[item.key] = { step: 0, due: (item.at || now) + DAY, last: 0 };
+    }
+    if (rec.last && rec.last >= rvToday()) return;   /* شافه النهاردة خلاص */
+    if (rec.due <= now && rec.due < bestDue) { bestDue = rec.due; best = item; }
+  });
+  return best;
+}
+
+function rvShown(item) {
+  var st = rvStore();
+  var rec = st[item.key] || (st[item.key] = { step: 0, due: Date.now(), last: 0 });
+  if (rec.last === rvToday()) return;
+  rec.step = Math.min(RV_STEPS.length - 1, (rec.step || 0) + 1);
+  rec.due = Date.now() + RV_STEPS[rec.step] * DAY;
+  rec.last = rvToday();
+  try { saveNow(); } catch (e) { try { save(); } catch (e2) {} }
+}
+
+function rvLater(item) {
+  var st = rvStore();
+  var rec = st[item.key] || (st[item.key] = { step: 0, due: Date.now(), last: 0 });
+  rec.due = Date.now() + 2 * DAY;   /* «بعدين» = بعد يومين، مش عقاب */
+  rec.last = rvToday();
+  try { saveNow(); } catch (e) { try { save(); } catch (e2) {} }
+}
+
+var __rvCurrent = null;
+
+/* اختيار اليوم بيثبت طول اليوم: واحد بس، ومرة واحدة */
+function rvPickDaily() {
+  var pick = (S.revPick && S.revPick.date === rvToday()) ? S.revPick.key : '';
+  var pool = rvPool();
+  if (pick) {
+    var kept = pool.filter(function (x) { return x.key === pick; })[0];
+    if (kept) return kept;
+    S.revPick = null;
+  }
+  var it = rvDue();
+  if (!it) return null;
+  S.revPick = { date: rvToday(), key: it.key };
+  rvShown(it);
+  return it;
+}
+
+
+/* ---------- التركيب على كارت «قليل اليوم» ---------- */
+(function () {
+  if (typeof quoteOfDay !== 'function' || typeof renderQuote !== 'function') return;
+
+  var _qod = quoteOfDay;
+  quoteOfDay = function () {
+    var it = rvPickDaily();
+    if (it) {
+      __rvCurrent = it;
+      return { id: 'rv:' + it.key, t: it.text, who: it.who, src: '', __rv: it };
+    }
+    __rvCurrent = null;
+    return _qod.apply(this, arguments);
+  };
+
+  /* كارت «قليل اليوم» في اليوم نفسه */
+  if (typeof pickBankQuote === 'function') {
+    var _pbq = pickBankQuote;
+    pickBankQuote = function () {
+      var it = rvPickDaily();
+      if (it) {
+        __rvCurrent = it;
+        return { group: '', text: it.text, author: '', source: it.who, __rv: it };
+      }
+      __rvCurrent = null;
+      return _pbq.apply(this, arguments);
+    };
+  }
+
+  if (typeof openQuoteCard === 'function') {
+    var _oqc = openQuoteCard;
+    openQuoteCard = function (q) {
+      if (q && q.__rv) { try { q.__rv.open(); } catch (e) {} return; }
+      return _oqc.apply(this, arguments);
+    };
+  }
+
+  var _rq = renderQuote;
+  renderQuote = function () {
+    _rq.apply(this, arguments);
+    var it = __rvCurrent;
+    var acts = document.querySelector('#quotePage .q-actions');
+    if (!acts) return;
+    var old = acts.querySelector('#qRvOpen');
+    if (old) old.remove();
+    var oldL = acts.querySelector('#qRvLater');
+    if (oldL) oldL.remove();
+    var bSave = document.getElementById('qSave');
+    var bAnother = document.getElementById('qAnother');
+    if (bSave) bSave.style.display = it ? 'none' : '';
+    if (bAnother) bAnother.style.display = it ? 'none' : '';
+    if (!it) return;
+
+    var open = el('button', 'pill', 'شوفه تاني');
+    open.id = 'qRvOpen';
+    open.type = 'button';
+    open.addEventListener('click', function () {
+      rvShown(it);
+      __rvCurrent = null;
+      try { it.open(); } catch (e) {}
+      setTimeout(function () { try { renderQuote(false); } catch (e) {} }, 400);
+    });
+    var later = el('button', 'pill ghost', 'بعدين');
+    later.id = 'qRvLater';
+    later.type = 'button';
+    later.addEventListener('click', function () {
+      rvLater(it);
+      __rvCurrent = null;
+      renderQuote(true);
+    });
+    acts.insertBefore(open, acts.firstChild);
+    acts.insertBefore(later, open.nextSibling);
+
+  };
+
+  /* بعد ما اليوم يرسم: لو الاقتباس من محفوظاته، الأزرار تبقى «شوفه تاني» و«بعدين» */
+  function rvDecorate() {
+    var it = __rvCurrent;
+    var host = document.getElementById('todayBank');
+    if (!it || !host) return;
+    var box = host.querySelector('.tblock');
+    if (!box) return;
+    var lbl = box.querySelector('.ch-lbl');
+    if (lbl) lbl.textContent = 'من اقتباساتك';
+    var acts = box.querySelector('.t-actions');
+    if (!acts) return;
+    acts.innerHTML = '';
+    var open = quietLine('شوفه تاني', function () {
+      try { it.open(); } catch (e) {}
+      setTimeout(function () { try { renderToday(); } catch (e) {} }, 500);
+    });
+    var later = quietLine('بعدين', function () {
+      rvLater(it);
+      __rvCurrent = null;
+      S.revPick = null;
+      renderToday();
+    });
+    acts.appendChild(open);
+    acts.appendChild(later);
+  }
+
+  if (typeof renderToday === 'function') {
+    var _rt2 = renderToday;
+    renderToday = function () {
+      _rt2.apply(this, arguments);
+      setTimeout(function () { try { rvDecorate(); } catch (e) {} }, 0);
+    };
+  }
 })();
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
