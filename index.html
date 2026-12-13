@@ -7414,6 +7414,8 @@ function crdLibRestore(snap) {
 }
 function openCard(entry, fromEl) {
   rdBuild();
+  /* السورة الطويلة بتترسم على دفعات، مش صفحة واحدة أطول من ٢٦٠ ألف بكسل */
+  if (entry && entry.tf && !entry.__full && typeof tafViewFor === 'function') entry = tafViewFor(entry);
   /* اللي اتقرأ بيتعلم مقروء ومايرجعش للمقدمة،
      والتثبيت للنهاردة بيحصل بس لو القطعة اتفتحت من المدخل نفسه */
   /* الفتح مش قراءة: العلامة بيد أحمد بنفسه من المكتبة */
@@ -7468,6 +7470,7 @@ function openCard(entry, fromEl) {
       });
       rySelBind();
     }
+    if (entry.tf && typeof tafAfterRender === 'function') { try { tafAfterRender(entry, body); } catch (e1) {} }
     if (entry.tf) {
       Array.prototype.forEach.call(body.querySelectorAll('p.tf-para'), function (pp) {
         pp.addEventListener('click', function (ev) {
@@ -9770,17 +9773,99 @@ function tafGuard(entry, s, a) {
   });
 }
 
+/* السورة الطويلة زي البقرة بتطلع ٥٣٢ فقرة = صفحة أطول من ٢٦٠ ألف بكسل،
+   وكروم مايقدرش يرسمها فبتطلع بيضا. بنرسم أول ٣٠ فقرة وباقي السورة
+   بتنزل وهي بتنزل باسكرول. */
+var TAF_CHUNK = 30;
+
+function tafMoreChunk(body) {
+  var rest = body && body.__tafRest;
+  if (!rest || !rest.ar.length) return false;
+  var s = body.__tafS;
+  var take = rest.ar.splice(0, TAF_CHUNK);
+  var kinds = rest.kinds.splice(0, TAF_CHUNK);
+  var nums = rest.nums.splice(0, TAF_CHUNK);
+  take.forEach(function (txt, i) {
+    var k = kinds[i], n = nums[i];
+    var node = document.createElement('p');
+    node.textContent = txt;
+    if (k === 2) { node.className = 'tf-aya-line'; }
+    else if (k === 0) {
+      node.className = 'tf-para';
+      if (n) node.setAttribute('data-a', String(n));
+      node.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var sel = window.getSelection();
+        if (sel && String(sel).trim().length > 3) return;
+        var a = parseInt(node.getAttribute('data-a'), 10) || 0;
+        var added = tafSaveQuote(s, a, node.textContent || '', false);
+        if (typeof toast === 'function') toast(added ? '\u0627\u0644\u062a\u0641\u0633\u064a\u0631 \u0627\u062a\u062d\u0641\u0638 \u00b7 \u0647\u062a\u0644\u0627\u0642\u064a\u0647 \u0641\u064a \u0627\u0642\u062a\u0628\u0627\u0633\u0627\u062a \u062a\u0641\u0633\u064a\u0631\u064a\u0629' : '\u0627\u0644\u062a\u0641\u0633\u064a\u0631 \u0627\u062a\u0634\u0627\u0644');
+      });
+    } else { node.className = ''; }
+    body.appendChild(node);
+  });
+  return true;
+}
+
+function tafChunkScroll() {
+  var sc = document.getElementById('crdScroll');
+  if (!sc || sc.__tafScroll) return;
+  sc.__tafScroll = 1;
+  sc.addEventListener('scroll', function () {
+    var b = document.getElementById('crdBody');
+    if (!b || !b.__tafRest || !b.__tafRest.ar.length) return;
+    if (sc.scrollTop + sc.clientHeight < sc.scrollHeight - 900) return;
+    tafMoreChunk(b);
+  }, { passive: true });
+}
+
+/* أي حد بيفتح السورة — الفهرس أو البحث أو الوِرد — بيمر من هنا،
+   فبياخد أول ٣٠ فقرة بس والباقي بينزل مع السكرول. */
+function tafViewFor(e) {
+  var full = tafAr(e.s);
+  return {
+    id: e.id, title: e.title, section: e.section, rtl: true, tf: true, s: e.s, kind: 'book',
+    ar: full.ar.slice(0, TAF_CHUNK),
+    arKind: full.arKind.slice(0, TAF_CHUNK),
+    arNum: full.arNum.slice(0, TAF_CHUNK),
+    __full: full
+  };
+}
+
+function tafAfterRender(view, body) {
+  if (!body || !view || !view.__full) return;
+  body.__tafRest = {
+    ar: view.__full.ar.slice(TAF_CHUNK),
+    kinds: view.__full.arKind.slice(TAF_CHUNK),
+    nums: view.__full.arNum.slice(TAF_CHUNK)
+  };
+  body.__tafS = view.s;
+  tafChunkScroll();
+}
+
 function openTafsir(s, a) {
   var e = tafEntryFor(s);
   if (!e) {
-    /* يمكن النص لسه ما اتحمّلش: بنجرّب تاني قبل ما نسيب الشاشة */
     TAF = null; TAF_BY = null;
     try { tafInstall(); } catch (e0) {}
     e = tafEntryFor(s);
   }
   if (!e) return;
   openCard(e, null);
-  setTimeout(function () { tafGuard(e, s, a); }, 500);
+  setTimeout(function () {
+    var body = document.getElementById('crdBody');
+    if (!body) return;
+    if (a) {
+      var guard = 0;
+      while (body.__tafRest && body.__tafRest.ar.length && guard++ < 60) {
+        if (body.querySelector('p.tf-para[data-a="' + a + '"]')) break;
+        tafMoreChunk(body);
+      }
+      var p = body.querySelector('p.tf-para[data-a="' + a + '"]');
+      if (p && p.scrollIntoView) p.scrollIntoView({ block: 'center' });
+    }
+    tafGuard(crdState && crdState.entry ? crdState.entry : { s: s, id: 'tf-' + s }, s, a);
+  }, 60);
 }
 
 /* حفظ اقتباس تفسيري: السورة ورقم الآية بيفضلوا معاه */
