@@ -675,6 +675,9 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
   transition:opacity .16s ease, transform .16s ease}
 .ry-selbar.on{display:inline-flex; opacity:1; transform:translateX(-50%)}
 .ry-selbar .ry-selbar-s{font-size:11px; opacity:.85}
+.ry-selbar .ry-sb{background:transparent; border:1px solid rgba(255,255,255,.55); color:#fff; font-family:inherit;
+  font-size:12.5px; padding:5px 12px; border-radius:99px; opacity:.8}
+.ry-selbar .ry-sb.on{background:#fff; color:var(--accent); opacity:1; font-weight:600}
 /* ---------- اقتباساتي ---------- */
 .hl-item{padding:15px 2px; border-bottom:1px solid var(--line); width:100%; text-align:right}
 .hl-text{font-family:var(--font-quote); font-size:16.5px; line-height:1.95; color:var(--ink); word-break:break-word}
@@ -5324,9 +5327,11 @@ function renderQuotes() {
       list.forEach(function (v) {
         var e = (EN_LIB.entries || []).filter(function (x) { return x.id === v.b; })[0];
         body.appendChild(objectCard({
-          num: v.n || '',
-          title: (e ? e.title : 'رياض الصالحين') + (v.n ? ' · حديث ' + v.n : ''),
-          sub: (v.part ? 'مقطع: ' : '') + String(v.t || '').slice(0, 90),
+          num: v.alone ? '' : (v.n || ''),
+          title: v.alone
+            ? String(v.t || '').slice(0, 60)
+            : (e ? e.title : 'رياض الصالحين') + (v.n ? ' · حديث ' + v.n : ''),
+          sub: v.alone ? '' : (v.part ? 'مقطع: ' : '') + String(v.t || '').slice(0, 90),
           onOpen: function () { if (e) openCard(e, null); }
         }));
       });
@@ -7611,15 +7616,25 @@ function rySelBar() {
   b.id = 'rySelBar';
   b.type = 'button';
   b.className = 'ry-selbar';
-  b.innerHTML = '<span class="ry-selbar-t">احفظ المقطع</span><span class="ry-selbar-s"></span>';
-  b.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); rySelSave(); });
+  /* خيارين واضحين وقت الحفظ نفسه، واللي اختاره آخر مرة بيفضل مظلّل */
+  b.innerHTML = '<button class="ry-sb" type="button" data-mode="bab">بالباب</button>' +
+                '<button class="ry-sb" type="button" data-mode="alone">لوحده</button>' +
+                '<span class="ry-selbar-s"></span>';
+  b.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest('.ry-sb') : null;
+    if (!t) return;
+    ev.preventDefault(); ev.stopPropagation();
+    rySelSave(t.getAttribute('data-mode'));
+  });
   document.body.appendChild(b);
   return b;
 }
 function rySelHide() { var b = document.getElementById('rySelBar'); if (b) b.classList.remove('on'); }
-function rySelSave() {
+function rySelSave(mode) {
   var e = RY_SEL.entry, txt = RY_SEL.text;
   if (!e || !txt) return;
+  mode = mode || S.hSaveMode || 'bab';
+  S.hSaveMode = mode;
   if (RY_SEL.kind === 'taf') {
     var addedT = tafSaveQuote(e.s, parseInt(RY_SEL.num, 10) || 0, txt, true);
     if (typeof toast === 'function') toast(addedT ? 'المقطع اتحفظ · اقتباسات تفسيرية' : 'المقطع اتشال');
@@ -7633,7 +7648,7 @@ function rySelSave() {
   var list = riyadSavedHadiths(), at = -1;
   for (var k = 0; k < list.length; k++) if (list[k].id === key) at = k;
   if (at >= 0) list.splice(at, 1);
-  else list.push({ id: key, b: e.id, n: num, t: txt, part: true, at: Date.now() });
+  else list.push({ id: key, b: e.id, n: num, t: txt, part: true, alone: mode === 'alone', at: Date.now() });
   try { if (typeof save === 'function') save(); else if (typeof saveNow === 'function') saveNow(); } catch (err) {}
   if (typeof toast === 'function') toast(at >= 0 ? 'المقطع اتشال' : 'المقطع اتحفظ · هتلاقيه في اقتباسات من السنة');
   var sel = window.getSelection(); if (sel) { try { sel.removeAllRanges(); } catch (err) {} }
@@ -7659,6 +7674,9 @@ function rySelCheck() {
   RY_SEL.text = txt;
   var bar = rySelBar();
   var sub = bar.querySelector('.ry-selbar-s');
+  [].slice.call(bar.querySelectorAll('.ry-sb')).forEach(function (x) {
+    x.classList.toggle('on', x.getAttribute('data-mode') === (S.hSaveMode || 'bab'));
+  });
   if (sub) sub.textContent = RY_SEL.kind === 'taf'
     ? (RY_SEL.num ? 'آية ' + mfNum(parseInt(RY_SEL.num, 10) || 0) : '')
     : (RY_SEL.num ? 'حديث ' + RY_SEL.num : '');
@@ -9565,7 +9583,7 @@ function riyadToggleHadith(e, num, text) {
   var list = riyadSavedHadiths(), id = e.id + '#' + num, i = -1;
   for (var k = 0; k < list.length; k++) if (list[k].id === id) i = k;
   if (i >= 0) { list.splice(i, 1); return false; }
-  list.push({ id: id, b: e.id, n: num, t: text, at: Date.now() });
+  list.push({ id: id, b: e.id, n: num, t: text, alone: (typeof S !== 'undefined' && S.hSaveMode === 'alone'), at: Date.now() });
   return true;
 }
 function riyadHadithTap(e, num, text) {
