@@ -234,6 +234,8 @@
 .ses-bar{padding:2px 0 10px}
 .ses-bar-t{position:relative; height:9px; border-radius:6px; background:var(--line); overflow:hidden}
 .ses-bar-s{position:absolute; top:0; bottom:0; background:var(--accent); opacity:.75; border-radius:3px}
+
+.mf-juz-btn{margin-bottom:10px}
 </style>
 <style>
 /* ============ رفيق — كل التنسيق مضمّن هنا ============ */
@@ -11501,6 +11503,51 @@ function dueSchedule(t) {
       return c;
     };
   }
+})();
+/* ============================================================
+   فهرس المصحف بالأجزاء: ٣٠ جزء، وكل جزء بيفتح من أوله.
+   الصفحات مش موجودة في بيانات التطبيق، فمفيش أرقام صفحات مخترعة.
+   ============================================================ */
+
+function mfJuzSheet() {
+  var rows = JUZ_MAP.map(function (parts, i) {
+    var j = i + 1;
+    return '<button class="mf-row" type="button" data-j="' + j + '">' +
+      '<span class="mf-row-n">' + ar(j) + '</span>' +
+      '<span class="mf-row-t">الجزء ' + ar(j) + '</span>' +
+      '<span class="mf-row-c" dir="auto">' + esc(khJuzText(j)) + '</span>' +
+    '</button>';
+  }).join('');
+  openSheet(
+    sheetHead('الأجزاء', '٣٠ جزء · اضغط على جزء يفتح من أوله') + '<div class="mf-list">' + rows + '</div>',
+    function (sh) {
+      sh.addEventListener('click', function (ev) {
+        var b = ev.target.closest ? ev.target.closest('[data-j]') : null;
+        if (!b) return;
+        var j = parseInt(b.getAttribute('data-j'), 10);
+        var p = (JUZ_MAP[j - 1] || [[1, 1, 7]])[0];
+        closeSheet();
+        openMushaf({ s: p[0], from: p[1] });
+      });
+    }
+  );
+}
+
+(function () {
+  if (typeof renderMushafIndex !== 'function') return;
+  var _idx = renderMushafIndex;
+  renderMushafIndex = function () {
+    _idx.apply(this, arguments);
+    var host = document.getElementById('mfIndex');
+    if (!host || host.querySelector('#mfJuzBtn')) return;
+    var b = el('button', 'mf-continue mf-juz-btn', 'فهرس الأجزاء · ٣٠');
+    b.id = 'mfJuzBtn';
+    b.type = 'button';
+    b.addEventListener('click', mfJuzSheet);
+    var list = host.querySelector('.mf-list');
+    if (list) host.insertBefore(b, list);
+    else host.appendChild(b);
+  };
 })();
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
