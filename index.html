@@ -223,6 +223,10 @@
 .ses-last{margin:0 0 10px; width:100%; text-align:right}
 
 .pill.ghost{background:transparent; border-color:var(--line); color:var(--ink2)}
+
+/* ===== ميعاد المهمة ===== */
+.tk-due{font-size:11px; color:var(--accent-ink); letter-spacing:.01em; white-space:nowrap}
+.tk-due-n{font-size:10.5px; color:var(--ink3); white-space:nowrap}
 </style>
 <style>
 /* ============ رفيق — كل التنسيق مضمّن هنا ============ */
@@ -11216,6 +11220,153 @@ function rvPickDaily() {
     renderToday = function () {
       _rt2.apply(this, arguments);
       setTimeout(function () { try { rvDecorate(); } catch (e) {} }, 0);
+    };
+  }
+})();
+/* ============================================================
+   التاريخ جوه سطر المهمة: «مراجعة الكهربية بكرة ٩» بتبقى مهمة
+   ليها ميعاد، من غير أي فورم.
+   ============================================================ */
+
+var DUE_DAYS = ['الأحد', 'الاتنين', 'التلاتا', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
+
+function dueDigits(s) {
+  return String(s || '').replace(/[\u0660-\u0669]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); });
+}
+
+function dueMidnight(ts) {
+  var d = new Date(ts);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+function dueParse(raw) {
+  var text = String(raw || '');
+  var D = '[0-9\u0660-\u0669]';
+  var pats = [];
+  var due = null;
+
+  function cut(re) {
+    var m = text.match(re);
+    if (!m) return null;
+    pats.push(re);
+    return m;
+  }
+
+  var dayBase = null;
+  if (cut(/بعد\s*بكرة/)) dayBase = dueMidnight(Date.now()) + 2 * 86400000;
+  else if (cut(/بكرة/)) dayBase = dueMidnight(Date.now()) + 86400000;
+  else if (cut(/النهاردة|النهارده|اليوم/)) dayBase = dueMidnight(Date.now());
+  else {
+    var wd = null, wpat = null;
+    for (var i = 0; i < DUE_DAYS.length; i++) {
+      var re0 = new RegExp(DUE_DAYS[i]);
+      if (re0.test(text)) { wd = i; wpat = re0; break; }
+    }
+    if (wd === null && /الجمعه/.test(text)) { wd = 5; wpat = /الجمعه/; }
+    if (wd !== null) {
+      cut(wpat);
+      var now = new Date();
+      var diff = (wd - now.getDay() + 7) % 7;
+      if (diff === 0) diff = 7;
+      dayBase = dueMidnight(Date.now()) + diff * 86400000;
+    }
+  }
+
+  var hour = null, min = 0;
+  var tre = new RegExp('(^|\\s)(' + D + '{1,2})(?::(' + D + '{2}))?(\\s*(الصبح|صباحا|الظهر|العصر|المغرب|بالليل|مساء|بالعشا))?(\\s|$)');
+  var tm = cut(tre);
+  if (tm) {
+    var h = parseInt(dueDigits(tm[2]), 10);
+    min = tm[3] ? parseInt(dueDigits(tm[3]), 10) : 0;
+    var part = tm[5] || '';
+    if (h >= 1 && h <= 23 && min >= 0 && min < 60) {
+      if (/الظهر|العصر|المغرب|بالليل|مساء|بالعشا/.test(part) && h < 12) h += 12;
+      else if (!part && h <= 7) h += 12;
+      hour = h;
+    } else {
+      hour = null;
+      pats.pop();
+    }
+  }
+
+  if (dayBase !== null || hour !== null) {
+    var base = dayBase !== null ? dayBase : dueMidnight(Date.now());
+    if (hour === null) hour = 9;
+    due = base + hour * 3600000 + min * 60000;
+    if (due < Date.now() && dayBase === null) due += 86400000;
+  }
+
+  var clean = text;
+  pats.forEach(function (re) { clean = clean.replace(re, ' '); });
+  clean = clean.replace(/\s{2,}/g, ' ').replace(/^[\s،,\-–]+|[\s،,\-–]+$/g, '').trim();
+  if (!clean) clean = text.trim();
+
+  return { text: clean, due: due };
+}
+
+function dueText(ts) {
+  if (!ts) return '';
+  var d = new Date(ts), now = new Date();
+  var day = DUE_DAYS[d.getDay()];
+  var today = dueMidnight(now.getTime());
+  var t0 = dueMidnight(ts);
+  var label;
+  if (t0 === today) label = 'النهاردة';
+  else if (t0 === today + 86400000) label = 'بكرة';
+  else if (t0 === today + 2 * 86400000) label = 'بعد بكرة';
+  else label = day + ' ' + ar(d.getDate());
+  var h = d.getHours(), m = d.getMinutes();
+  var h12 = h % 12; if (!h12) h12 = 12;
+  var time = ar(h12) + (m ? ':' + ar((m < 10 ? '0' : '') + m) : '') + ' ' + (h < 12 ? 'ص' : 'م');
+  return label + ' · ' + time;
+}
+
+function dueSchedule(t) {
+  if (!t || !t.due) return;
+  if (typeof rmAvailable !== 'function' || !rmAvailable()) { t.dueNoAlert = true; return; }
+  var id = 'task-' + t.id;
+  rmSend('schedule', { id: id, at: t.due, title: 'مهمة', repeat: '' })
+    .then(function () { t.dueNoAlert = false; t.remId = id; try { saveNow(); } catch (e) {} })
+    .catch(function () { t.dueNoAlert = true; try { saveNow(); } catch (e) {} });
+}
+
+/* ---------- التركيب ---------- */
+(function () {
+  if (typeof addTask !== 'function') return;
+
+  var _add = addTask;
+  addTask = function (text) {
+    var p = dueParse(text);
+    _add.call(this, p.text);
+    if (!p.due) return;
+    var t = (S.tasks || []).filter(function (x) { return x.text === p.text && !x.done; })[0];
+    if (!t) return;
+    t.due = p.due;
+    try { saveNow(); } catch (e) { try { save(); } catch (e2) {} }
+    dueSchedule(t);
+    if (typeof renderTasks === 'function') renderTasks();
+    if (typeof toast === 'function') toast('ميعادها ' + dueText(p.due));
+  };
+
+  /* التاريخ بيفضل باين في سطر المهمة */
+  if (typeof taskCardEl === 'function') {
+    var _card = taskCardEl;
+    taskCardEl = function (t, isDone, opts) {
+      var c = _card.apply(this, arguments);
+      if (!t || !t.due || isDone || !c) return c;
+      try {
+        var meta = c.querySelector('.tk-meta');
+        if (meta) {
+          var s = el('span', 'tk-due', esc(dueText(t.due)));
+          meta.insertBefore(el('i'), meta.firstChild || null);
+          meta.insertBefore(s, meta.firstChild);
+          if (t.dueNoAlert) {
+            var n = el('span', 'tk-due-n', 'التنبيه في نسخة الأندرويد');
+            meta.insertBefore(n, s.nextSibling);
+          }
+        }
+      } catch (e) {}
+      return c;
     };
   }
 })();
