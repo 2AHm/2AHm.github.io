@@ -837,6 +837,20 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .bh-mode{display:flex; gap:8px; margin:2px 0 14px}
 .bh-mode .chip.on{background:var(--accent); color:#fff; border-color:var(--accent)}
 .bh-flash{background:rgba(169,113,74,.17)!important; border-radius:9px; transition:background .55s ease}
+/* ---------- شاشة تنزيل كل حاجة من أول مرة ---------- */
+#offGate{position:fixed; inset:0; z-index:10050; display:flex; align-items:center; justify-content:center;
+  padding:26px; background:var(--bg); transition:opacity .35s ease}
+#offGate.off{opacity:0; pointer-events:none}
+.off-box{width:100%; max-width:360px; display:flex; flex-direction:column; align-items:center; text-align:center; gap:14px}
+.off-icon{width:76px; height:76px; border-radius:20px; box-shadow:0 12px 30px -14px rgba(96,64,32,.5)}
+.off-t{font-family:var(--font-display); font-size:21px; color:var(--ink)}
+.off-s{font-size:13px; line-height:1.9; color:var(--ink3); max-width:300px}
+.off-bar{width:100%; height:10px; border-radius:99px; background:var(--accent-soft, #efe7d8); overflow:hidden}
+.off-bar i{display:block; height:100%; width:0; border-radius:99px; background:var(--accent); transition:width .25s ease}
+.off-line{width:100%; display:flex; justify-content:space-between; font-size:12px; color:var(--ink2); font-variant-numeric:tabular-nums}
+.off-now{font-size:12px; color:var(--ink3); min-height:18px}
+.off-retry{margin-top:6px}
+.off-skip{font-size:12.5px; color:var(--ink3)}
 /* ---------- اقتباساتي ---------- */
 .hl-item{padding:15px 2px; border-bottom:1px solid var(--line); width:100%; text-align:right}
 .hl-text{font-family:var(--font-quote); font-size:16.5px; line-height:1.95; color:var(--ink); word-break:break-word}
@@ -15385,6 +15399,233 @@ function tafSurah(s, cb) {
 }
 
 function tafSurahReady(s) { return !!(TAF_BY && (TAF_BY[s] || []).length); }
+/* ============================================================
+   نزّل كل حاجة من أول مرة: شاشة واحدة قبل التطبيق، بشريط تقدّم
+   حقيقي (٪ وميجا)، وبترجع تكمل من مكانها لو النت قطع.
+   بعد ما تخلص، التطبيق بيشتغل من غير نت خالص.
+   ============================================================ */
+var OFF = { man: null, bytes: 0, done: 0, total: 0, running: false, fails: 0, started: 0 };
+var OFF_KEY = 'rafiq.offline.v';
+var OFF_META = 'rafiq.offline.meta';
+
+function offLS(k, v) {
+  try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); return v; } catch (e) { return null; }
+}
+function offSeen() { return offLS(OFF_KEY) || ''; }
+
+function offMb(b) {
+  var m = (b || 0) / 1048576;
+  if (m >= 10) return ar(Math.floor(m)) + ' ميجا';
+  return ar(Math.floor(m)) + '٫' + ar(Math.floor((m * 10) % 10)) + ' ميجا';
+}
+
+/* ---- الشاشة ---- */
+function offGate() {
+  var g = document.getElementById('offGate');
+  if (g) return g;
+  g = document.createElement('div');
+  g.id = 'offGate';
+  g.innerHTML =
+    '<div class="off-box">' +
+      '<img class="off-icon" src="icon-192.png" alt="رفيق">' +
+      '<div class="off-t" id="offTitle">بنجهّز التطبيق</div>' +
+      '<div class="off-s" id="offSub">بننزّل الكتب والتفسير والأذكار مرة واحدة، وبعدها بيفتح من غير نت</div>' +
+      '<div class="off-bar"><i id="offFill" style="width:0%"></i></div>' +
+      '<div class="off-line"><span id="offPct">٠٪</span><span id="offSize">٠ من ٠ ميجا</span></div>' +
+      '<div class="off-now" id="offNow">بنجهّز…</div>' +
+      '<button class="btn off-retry" id="offRetry" type="button" style="display:none">كمّل التنزيل</button>' +
+      '<button class="t-quiet off-skip" id="offSkip" type="button" style="display:none">افتح التطبيق على أي حال</button>' +
+    '</div>';
+  document.body.appendChild(g);
+  var rb = document.getElementById('offRetry');
+  if (rb) rb.addEventListener('click', function () { offStart(true); });
+  var sk = document.getElementById('offSkip');
+  if (sk) sk.addEventListener('click', function () { offHide(); });
+  return g;
+}
+function offPaint(pct, now) {
+  var f = document.getElementById('offFill');
+  var pc = document.getElementById('offPct');
+  var sz = document.getElementById('offSize');
+  var nw = document.getElementById('offNow');
+  if (f) f.style.width = Math.max(0, Math.min(100, pct)) + '%';
+  if (pc) pc.textContent = ar(Math.floor(pct)) + '٪';
+  if (sz) sz.textContent = offMb(OFF.bytes) + ' من ' + offMb(OFF.total);
+  if (nw && now) nw.textContent = now;
+}
+function offHide() {
+  var g = document.getElementById('offGate');
+  if (g) { g.classList.add('off'); setTimeout(function () { if (g.parentNode) g.parentNode.removeChild(g); }, 400); }
+}
+
+/* ---- الكاش: نفس كاش النصوص اللي الـ sw بيقرا منه ---- */
+function offCacheName() {
+  if (OFF.man && OFF.man.v) return 'rafiq-data-' + OFF.man.v;
+  return 'rafiq-data-local';
+}
+function offOpenCache() { return caches.open(offCacheName()); }
+
+function offLabel(u) {
+  if (u.indexOf('data/tafsir/') === 0) return 'تفسير السعدي · سورة ' + ar(parseInt(u.split('/')[2], 10) || 0);
+  if (u.indexOf('data/tafsir.index.json') === 0) return 'فهرس التفسير';
+  if (u.indexOf('data/riyad') === 0) return 'رياض الصالحين';
+  if (u.indexOf('data/hayat') === 0) return 'حياة الصحابة';
+  if (u.indexOf('data/jawahir') === 0) return 'جواهر الأدب';
+  if (u.indexOf('data/raheeq') === 0) return 'الرحيق المختوم';
+  if (u.indexOf('data/quran') === 0) return 'نص المصحف';
+  if (u.indexOf('data/banks') === 0) return 'مكتبة الاقتباسات';
+  if (u.indexOf('data/bookmeta') === 0) return 'أعداد الكتب';
+  if (u.indexOf('fonts/') === 0) return 'الخطوط';
+  return 'ملفات التطبيق';
+}
+
+/* الموجود أصلاً على الجهاز بيتخطّى، فالمرة الجديدة بتنزّل الناقص بس */
+async function offCached(f) {
+  try {
+    var m = await caches.match(f.u);
+    if (!m) return false;
+    var b = await m.clone().blob();
+    return b.size === f.b;
+  } catch (e) { return false; }
+}
+
+async function offStart(manual) {
+  if (OFF.running) return;
+  OFF.running = true;
+  var g = offGate();
+  g.classList.remove('off');
+  var rb = document.getElementById('offRetry');
+  if (rb) rb.style.display = 'none';
+  var sk = document.getElementById('offSkip');
+  if (sk) sk.style.display = 'none';
+  var title = document.getElementById('offTitle');
+  if (title) title.textContent = 'بنجهّز التطبيق';
+  offPaint(0, 'بنجهّز…');
+  try {
+    if (!OFF.man) {
+      var r = await fetch('data/offline.manifest.json', { cache: 'reload' });
+      if (!r.ok) throw new Error('manifest ' + r.status);
+      OFF.man = await r.json();
+      OFF.total = OFF.man.total || 0;
+    }
+    var files = OFF.man.files || [];
+    OFF.total = OFF.total || files.reduce(function (n, f) { return n + f.b; }, 0);
+    /* اللي موجود بنفس الحجم مش بنعيد تنزيله */
+    OFF.bytes = 0;
+    for (var i = 0; i < files.length; i++) {
+      if (await offCached(files[i])) OFF.bytes += files[i].b;
+    }
+    offPaint(OFF.total ? (OFF.bytes / OFF.total) * 100 : 0, 'بنشوف اللي موجود…');
+    var cache = await offOpenCache();
+    var queue = files.filter(function (f) { return true; });
+    var at = 0;
+    var fail = null;
+    async function one() {
+      while (at < queue.length && !fail) {
+        var f = queue[at++];
+        if (await offCached(f)) continue;
+        var res = await fetch(f.u, { cache: 'reload' });
+        if (!res.ok) throw new Error('http ' + res.status + ' · ' + f.u);
+        var buf = await res.arrayBuffer();
+        if (buf.byteLength !== f.b) throw new Error('size · ' + f.u);
+        if (/\.json$/.test(f.u)) {
+          try { JSON.parse(new TextDecoder().decode(buf)); }
+          catch (e) { throw new Error('json · ' + f.u); }
+        }
+        var type = /\.json$/.test(f.u) ? 'application/json; charset=utf-8'
+          : (/\.js$/.test(f.u) ? 'text/javascript; charset=utf-8' : 'font/woff2');
+        await cache.put(f.u, new Response(buf, { headers: { 'Content-Type': type } }));
+        OFF.bytes += f.b;
+        offPaint(OFF.total ? (OFF.bytes / OFF.total) * 100 : 0, 'بننزّل ' + offLabel(f.u));
+      }
+    }
+    try {
+      await Promise.all([one(), one(), one()]);
+    } catch (err) { fail = err; }
+    if (fail) throw fail;
+    /* خلص: بنعلّم إن النسخة دي اتخزنت */
+    offLS(OFF_KEY, OFF.man.v || '1');
+    offLS(OFF_META, JSON.stringify({ v: OFF.man.v || '1', total: OFF.total, count: (OFF.man.files || []).length, at: Date.now() }));
+    offPaint(100, 'خلصنا · كل حاجة على الجهاز');
+    if (title) title.textContent = 'كل حاجة نزلت';
+    var sub = document.getElementById('offSub');
+    if (sub) sub.textContent = 'التطبيق شغال من غير نت من دلوقتي';
+    OFF.fails = 0;
+    setTimeout(offHide, 900);
+  } catch (e) {
+    OFF.fails++;
+    var t2 = document.getElementById('offTitle');
+    if (t2) t2.textContent = 'التنزيل وقف';
+    var s2 = document.getElementById('offSub');
+    if (s2) s2.textContent = 'اللي نزل محفوظ، وبنكمّل من مكانه. اتأكد من النت ودوس «كمّل التنزيل».';
+    var n2 = document.getElementById('offNow');
+    if (n2) n2.textContent = 'واقف عند ' + offMb(OFF.bytes) + ' من ' + offMb(OFF.total);
+    if (rb) rb.style.display = '';
+    if (sk) sk.style.display = OFF.fails >= 2 ? '' : 'none';
+  }
+  OFF.running = false;
+}
+
+/* ---- سطر في الإعدادات: المحفوظ + فحص + تنزيل الناقص ---- */
+function offSettingsRow() {
+  var host = document.getElementById('s-settings');
+  if (!host || document.getElementById('offSetRow')) return;
+  var meta = null;
+  try { meta = JSON.parse(offLS(OFF_META) || 'null'); } catch (e) { meta = null; }
+  var row = el('button', 'set-row');
+  row.id = 'offSetRow';
+  row.type = 'button';
+  row.innerHTML = '<span class="sr-l">المحتوى على الجهاز</span>' +
+    '<span class="sr-r"><span>' + (meta ? offMb(meta.total) + ' · ' + ar(meta.count) + ' ملف' : 'لسه ما نزلش') + '</span></span>';
+  row.addEventListener('click', function () {
+    openSheet(
+      '<h2>المحتوى على الجهاز</h2>' +
+      '<div class="sh-sub">' + (meta ? offMb(meta.total) + ' · ' + ar(meta.count) + ' ملف' : 'لسه ما نزلش') + ' · بيشتغل من غير نت</div>' +
+      '<div class="sheet-actions">' +
+        '<button class="btn ghost" id="offCheck">افحص الملفات</button>' +
+        '<button class="btn" id="offAgain">نزّل الناقص</button>' +
+      '</div>' +
+      '<div class="area-note" id="offCheckOut"></div>',
+      function () {
+        document.getElementById('offAgain').addEventListener('click', function () { closeSheet(); OFF.man = null; offStart(true); });
+        document.getElementById('offCheck').addEventListener('click', async function () {
+          var out = document.getElementById('offCheckOut');
+          if (out) out.textContent = 'بنفحص…';
+          try {
+            if (!OFF.man) OFF.man = await (await fetch('data/offline.manifest.json')).json();
+            var files = OFF.man.files || [], bad = 0;
+            for (var i = 0; i < files.length; i++) if (!(await offCached(files[i]))) bad++;
+            if (out) out.textContent = bad ? (ar(bad) + ' ملف ناقص · دوس «نزّل الناقص»') : 'كل الملفات موجودة وسليمة';
+          } catch (e) { if (out) out.textContent = 'الفحص محتاج نت أول مرة'; }
+        });
+      }
+    );
+  });
+  var groups = host.querySelectorAll('.set-group');
+  if (groups.length) groups[groups.length - 1].appendChild(row);
+  else host.appendChild(row);
+}
+
+/* ---- البداية ---- */
+(function () {
+  function boot() {
+    try { offSettingsRow(); } catch (e) {}
+    var seen = offSeen();
+    var meta = null;
+    try { meta = JSON.parse(offLS(OFF_META) || 'null'); } catch (e) {}
+    if (seen && meta && meta.v === seen) return; /* النسخة دي على الجهاز خلاص */
+    offGate();
+    /* بنستنى الـ sw يبقى جاهز عشان نكتب في نفس الكاش اللي بيقرا منه */
+    var go = function () { offStart(false); };
+    if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+      navigator.serviceWorker.ready.then(function () { setTimeout(go, 60); }).catch(go);
+      setTimeout(function () { if (!OFF.running && !OFF.man) go(); }, 4000);
+    } else go();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+  window.addEventListener('load', function () { try { offSettingsRow(); } catch (e) {} });
+})();
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
 function initPdfEngine() {
