@@ -65,7 +65,7 @@
 .crd-src{margin:26px 0 8px; font-size:11px; line-height:1.9; color:var(--ink3); border-top:1px solid var(--line); padding-top:10px}
 .crd-src-k{color:var(--ink2); font-weight:500}
 .crd-tr-lbl{font-size:11.5px; color:var(--ink3); margin-bottom:10px}
-.ed-titlebar{padding:0 14px 6px; background:var(--bg); border-bottom:1px solid var(--line)}
+.ed-titlebar{padding:12px 14px 8px; background:var(--bg); border-bottom:1px solid var(--line)}
 .ed-title{width:100%; border:0; background:transparent; color:var(--ink); font-family:var(--font-quote);
   font-size:21px; line-height:1.6; padding:6px 2px; text-align:right}
 .ed-title::placeholder{color:var(--ink3); font-family:inherit; font-size:15px}
@@ -138,7 +138,7 @@
 .about-l{font-size:13px; line-height:1.9; color:var(--ink2)}
 
 /* اقتباس قرآني: خط المصحف نفسه، والحركات في مكانها */
-.crd.rtl-body.quran-quote .crd-body{font-family:'RafiqQuran',serif; font-size:22px; line-height:2.1; letter-spacing:0}
+.crd.rtl-body.quran-quote .crd-body{font-family:'RafiqQuran',serif; font-size:22px; line-height:2.5; letter-spacing:0}
 .crd.quran-quote .crd-body p{margin:0 0 1em}
 </style>
 <style>
@@ -537,7 +537,7 @@ html[data-theme="night"] .quote-page{background-image:radial-gradient(rgba(231,2
 @keyframes fadeIn{from{opacity:0} to{opacity:1}}
 .sheet{
   position:absolute; inset-inline:0; bottom:0; max-height:88dvh; overflow-y:auto;
-  background:var(--card); border-radius:22px 22px 0 0; padding:10px 20px calc(24px + env(safe-area-inset-bottom));
+  background:var(--card); border-radius:22px 22px 0 0; padding:10px 20px calc(34px + env(safe-area-inset-bottom));
   box-shadow:0 -8px 40px -20px rgba(40,38,34,.4); animation:slideUp .26s var(--ease);
 }
 @keyframes slideUp{from{transform:translateY(24px); opacity:.6} to{transform:none; opacity:1}}
@@ -662,6 +662,13 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .hl-float{position:fixed; z-index:96; background:var(--ink); color:var(--bg); padding:9px 18px; border-radius:999px; font-size:13px; box-shadow:0 8px 24px -12px rgba(0,0,0,.5); display:none}
 .hl-float.on{display:block; animation:fadeUp .16s var(--ease)}
 
+/* زرار حفظ المقطع: بيظهر بس لما يكون في تظليل جوه حديث */
+.ry-selbar{position:fixed; left:50%; bottom:104px; z-index:95; display:none; align-items:center; gap:8px;
+  padding:11px 18px; border:0; border-radius:99px; background:var(--accent); color:#fff; font-family:inherit;
+  font-size:13.5px; box-shadow:0 10px 26px rgba(60,45,30,.28); opacity:0; transform:translateX(-50%) translateY(12px);
+  transition:opacity .16s ease, transform .16s ease}
+.ry-selbar.on{display:inline-flex; opacity:1; transform:translateX(-50%)}
+.ry-selbar .ry-selbar-s{font-size:11px; opacity:.85}
 /* ---------- اقتباساتي ---------- */
 .hl-item{padding:15px 2px; border-bottom:1px solid var(--line); width:100%; text-align:right}
 .hl-text{font-family:var(--font-quote); font-size:16.5px; line-height:1.95; color:var(--ink); word-break:break-word}
@@ -1221,7 +1228,7 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
 .mf-sura-name{font-family:var(--font-display); font-size:23px; color:var(--ink)}
 .mf-sura-meta{font-size:11.5px; color:var(--ink3); margin-top:5px}
 .mf-bism{font-family:'RafiqNum','Amiri Quran','Amiri',serif; font-size:21px; text-align:center; color:var(--ink2); margin:6px 0 16px; line-height:1.95}
-.mf-text{font-family:'RafiqNum','RafiqQuran',serif; font-size:23px; line-height:2.35; color:var(--ink); text-align:right; direction:rtl; padding:0 2px}
+.mf-text{font-family:'RafiqNum','RafiqQuran',serif; font-size:23px; line-height:2.62; color:var(--ink); text-align:right; direction:rtl; padding:0 2px}
 .mf-aya{cursor:pointer; border-radius:9px; padding:1px 2px; transition:background .18s var(--ease)}
 .mf-aya.mark{box-shadow:inset 0 -3px 0 var(--accent-soft); border-radius:0}
 .mf-aya-n{font-family:'RafiqNum','Amiri Quran','Amiri',serif; font-size:19px; color:var(--accent-ink); margin:0 3px; white-space:nowrap}
@@ -5292,7 +5299,7 @@ function renderQuotes() {
   });
 
   var hadithZone = zoneBlock({
-    title: 'اقتباسات حديثية',
+    title: 'اقتباسات من السنة',
     sub: (S.hSaves || []).length ? ar(S.hSaves.length) + ' حديث' : 'لسه فاضي',
     build: function (body) {
       var list = (S.hSaves || []).slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
@@ -5305,7 +5312,7 @@ function renderQuotes() {
         body.appendChild(objectCard({
           num: v.n || '',
           title: (e ? e.title : 'رياض الصالحين') + (v.n ? ' · حديث ' + v.n : ''),
-          sub: String(v.t || '').slice(0, 90),
+          sub: (v.part ? 'مقطع: ' : '') + String(v.t || '').slice(0, 90),
           onOpen: function () { if (e) openCard(e, null); }
         }));
       });
@@ -7365,12 +7372,16 @@ function openCard(entry, fromEl) {
       Array.prototype.forEach.call(body.querySelectorAll('p.ry-hadith'), function (pp) {
         pp.addEventListener('click', function (ev) {
           ev.stopPropagation();
+          /* لو في كلام متظلّل: الزرار بيحفظ المقطع، والضغطة العادية بتحفظ الحديث كله */
+          var sel = window.getSelection();
+          if (sel && String(sel).trim().length > 3) return;
           var txt = pp.textContent || '';
           var m = txt.match(/^([\u0660-\u0669]+)\s*\u00b7\s*/);
           var num = m ? m[1] : '';
           riyadHadithTap(entry, num, m ? txt.slice(m[0].length) : txt);
         });
       });
+      rySelBind();
     }
   } else {
     body.dir = 'ltr'; body.lang = 'en';
@@ -7505,6 +7516,7 @@ function crdClose() {
     crdEl.classList.remove('on');
     crdState.open = false;
     document.body.style.overflow = '';
+    try { if (typeof rySelHide === 'function') rySelHide(); } catch (e) {}
     const snap = crdState.libSnap; crdState.libSnap = null;
     crdLibRestore(snap);
     page.style.transition = ''; page.style.transform = ''; page.style.opacity = '';
@@ -7537,6 +7549,64 @@ function bindCardFs() {
   const dn = document.querySelector('#crdFsDown'), up = document.querySelector('#crdFsUp');
   if (dn && !dn.__b) { dn.__b = 1; dn.addEventListener('click', function (e) { e.stopPropagation(); bumpCardFs(-1); }); }
   if (up && !up.__b) { up.__b = 1; up.addEventListener('click', function (e) { e.stopPropagation(); bumpCardFs(1); }); }
+}
+
+/* ===== حفظ مقطع من حديث: تظليل جوه الحديث، وزرار واحد بيحفظ المقطع ===== */
+var RY_SEL = { entry: null, num: '', text: '' };
+function rySelBar() {
+  var b = document.getElementById('rySelBar');
+  if (b) return b;
+  b = document.createElement('button');
+  b.id = 'rySelBar';
+  b.type = 'button';
+  b.className = 'ry-selbar';
+  b.innerHTML = '<span class="ry-selbar-t">احفظ المقطع</span><span class="ry-selbar-s"></span>';
+  b.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); rySelSave(); });
+  document.body.appendChild(b);
+  return b;
+}
+function rySelHide() { var b = document.getElementById('rySelBar'); if (b) b.classList.remove('on'); }
+function rySelSave() {
+  var e = RY_SEL.entry, txt = RY_SEL.text;
+  if (!e || !txt) return;
+  var num = RY_SEL.num || '';
+  var key = e.id + '#' + num + '@' + txt.length + '-' + txt.slice(0, 24);
+  var list = riyadSavedHadiths(), at = -1;
+  for (var k = 0; k < list.length; k++) if (list[k].id === key) at = k;
+  if (at >= 0) list.splice(at, 1);
+  else list.push({ id: key, b: e.id, n: num, t: txt, part: true, at: Date.now() });
+  try { if (typeof save === 'function') save(); else if (typeof saveNow === 'function') saveNow(); } catch (err) {}
+  if (typeof toast === 'function') toast(at >= 0 ? 'المقطع اتشال' : 'المقطع اتحفظ · هتلاقيه في اقتباسات من السنة');
+  var sel = window.getSelection(); if (sel) { try { sel.removeAllRanges(); } catch (err) {} }
+  RY_SEL.text = '';
+  rySelHide();
+}
+function rySelCheck() {
+  var card = document.getElementById('crd');
+  if (!card || !card.classList.contains('on')) { rySelHide(); return; }
+  var sel = window.getSelection();
+  var txt = sel ? String(sel).trim() : '';
+  if (txt.length < 4) { rySelHide(); return; }
+  var node = sel.anchorNode;
+  while (node && node.nodeType === 3) node = node.parentNode;
+  var pp = (node && node.closest) ? node.closest('p.ry-hadith') : null;
+  var bodyEl = document.getElementById('crdBody');
+  if (!pp || !bodyEl || !bodyEl.contains(pp)) { rySelHide(); return; }
+  var full = pp.textContent || '';
+  var m = full.match(/^([\u0660-\u0669]+)\s*\u00b7\s*/);
+  RY_SEL.entry = crdState.entry;
+  RY_SEL.num = m ? m[1] : '';
+  RY_SEL.text = txt;
+  var bar = rySelBar();
+  var sub = bar.querySelector('.ry-selbar-s');
+  if (sub) sub.textContent = (RY_SEL.num ? 'حديث ' + RY_SEL.num : '');
+  bar.classList.add('on');
+}
+function rySelBind() {
+  if (document.__rySelBound) return;
+  document.__rySelBound = 1;
+  document.addEventListener('selectionchange', function () { setTimeout(rySelCheck, 0); });
+  document.addEventListener('touchend', function () { setTimeout(rySelCheck, 80); });
 }
 
 /* ================= قلم واستيكة على الاقتباس المفتوح ================= */
