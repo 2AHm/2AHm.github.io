@@ -1410,10 +1410,11 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
 /* سطر «وصلت هنا» فوق عنوان الكتاب */
 /* زر العلامة في الشريط السفلي — نفس وزن ✓ و★ */
 body.here-on .crd-scroll{bottom:0}
-.crd-bm{pointer-events:auto; width:34px; height:34px; display:inline-flex; align-items:center; justify-content:center;
-  background:none; border:0; padding:0; color:var(--ink3); cursor:pointer; font-family:inherit}
-.crd-bm svg{width:19px; height:19px}
-.crd-bm:active{color:var(--accent)}
+.crd-bm{pointer-events:auto; flex:none; box-sizing:border-box; width:44px; height:44px; border-radius:50%;
+  border:1.5px solid var(--line2); background:transparent; color:var(--ink3); opacity:.55;
+  display:flex; align-items:center; justify-content:center; padding:0; margin-inline:10px; cursor:pointer}
+.crd-bm svg{width:18px; height:18px; stroke-width:1.5}
+.crd-bm:active{opacity:1; color:var(--accent); border-color:var(--accent)}
 .crd-here{display:flex; align-items:center; gap:8px; margin:16px 0 18px;
   padding:6px 2px; border-top:1px solid rgba(140,120,90,.22); border-bottom:1px solid rgba(140,120,90,.22);
   background:none}
@@ -1424,7 +1425,7 @@ body.here-on .crd-scroll{bottom:0}
 body.warm-read .crd-here{border-color:#3A2E24}
 body.warm-read .crd-here-k{color:#B8A78F}
 body.warm-read .crd-here-t{color:#B8A78F}
-.crd-bar #crdQStar, .crd-bar #crdQRead{pointer-events:auto; display:flex; align-items:center; justify-content:center}
+.crd-bar #crdQStar, .crd-bar #crdQRead{pointer-events:auto; display:flex; align-items:center; justify-content:center; gap:10px}
 .crd-zoom{display:flex; gap:5px; align-items:center}
 .crd-zoom .crd-fsb{min-width:30px; height:30px; padding:0 6px; font-size:11.5px; border-radius:9px; opacity:.85}
 .rd-scrub{position:relative; padding:10px 18px 2px; touch-action:none}
