@@ -1970,7 +1970,7 @@ body.warm-read .crd-here-t{color:#B8A78F}
 
         <div class="set-group">
       <h3>حول التطبيق</h3>
-      <button class="set-row" id="aboutRow"><span class="sr-l">حول التطبيق</span><span class="sr-r"><span>1.12</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></span></button>
+      <button class="set-row" id="aboutRow"><span class="sr-l">حول التطبيق</span><span class="sr-r"><span id="aboutVerRow">1.2</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></span></button>
     </div>
 
     <div class="foot">رفيق · نسخة أولى<br>كل حاجة محفوظة على جهازك لوحده</div>
@@ -2264,6 +2264,7 @@ body.warm-read .crd-here-t{color:#B8A78F}
 /* ================= أدوات صغيرة ================= */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
+const APP_VER = '1.2';  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = n => String(n).replace(/[0-9]/g, d => AR[+d]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -13562,8 +13563,8 @@ function settingsExtras() {
     '<div class="set-h">تنبيه الأذكار</div>' +
     '<div class="set-line"><button class="set-btn" id="azOnBtn" type="button">التنبيه</button>' +
     '<span class="set-val" id="azOnVal">مقفول</span></div>' +
-    '<div class="set-line"><span class="set-val">الصباح</span><button class="set-time" id="azMorning" type="button">' + esc(azTimeText(azSettings().morning)) + '</button></div>' +
-    '<div class="set-line"><span class="set-val">المساء</span><button class="set-time" id="azEvening" type="button">' + esc(azTimeText(azSettings().evening)) + '</button></div>' +
+    '<div class="set-line"><span class="set-val">الصباح</span><button class="set-time" id="azMorning" type="button" dir="ltr">' + esc(azTimeText(azSettings().morning)) + '</button></div>' +
+    '<div class="set-line"><span class="set-val">المساء</span><button class="set-time" id="azEvening" type="button" dir="ltr">' + esc(azTimeText(azSettings().evening)) + '</button></div>' +
     '<div class="set-h">المؤثرات</div>' +
     '<div class="set-line" id="fxRow">' +
       '<button class="set-btn' + (fxLevel() === 'calm' ? ' on' : '') + '" data-fx="calm" type="button">هادية</button>' +
@@ -14578,7 +14579,7 @@ function aboutVersionText() {
       else { __aboutInfo = info; setAboutVer(info); }
     }
   } catch (e) {}
-  return 'نسخة الويب';
+  return 'النسخة ' + APP_VER;
 }
 function setAboutVer(info) {
   try {
@@ -14655,6 +14656,8 @@ whenDomReady(oriInit);
 whenDomReady(function aboutBind() {
   var row = document.getElementById('aboutRow');
   if (!row) return;
+  var vrow = document.getElementById('aboutVerRow');
+  if (vrow) vrow.textContent = APP_VER;
   row.addEventListener('click', function () {
     openSheet(
       sheetHead('حول التطبيق', 'رفيق — تطبيق شخصي قريب من النفس') +
