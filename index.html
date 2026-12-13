@@ -9150,6 +9150,7 @@ function rmLoad(sh) {
     return rmSend('list', {});
   }).then(l => {
     rmState.items = (l && l.items) || [];
+    try { if (typeof ntReconcile === 'function') ntReconcile(rmState.items); } catch (e) {}
     rmRender(sh);
   }).catch(e => {
     rmState.note = rmExplain(e.code);
@@ -15765,6 +15766,291 @@ function offSettingsRow() {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
   window.addEventListener('load', function () { try { offSettingsRow(); } catch (e) {} });
+})();
+/* ============================================================
+   التنبيهات: قايمة واحدة في الصفحة هي المصدر الوحيد،
+   ونداء واحد بيبعت القايمة كلها للجسر (التطبيق) عشان يجدولها،
+   فيوصل التنبيه والتطبيق مقفول.
+
+   عقد الجسر (اللي التطبيق بيستقبله):
+     window.RafiqNotify.pushAll(JSON)  ←  { v:1, at:<ms>, items:[ {id, at, title, body, repeat, days?, intervalMinutes?} ] }
+   ولو الجسر مش موجود، الشاشة بتشتغل بالمؤقت الداخلي زي الأول.
+   ============================================================ */
+var NT = { lastSync: 0, lastItems: 0, tick: null, native: null, status: null };
+
+function ntList() { if (!Array.isArray(S.reminders)) S.reminders = []; return S.reminders; }
+function ntSave() { try { if (typeof saveNow === 'function') saveNow(); else save(); } catch (e) {} }
+
+/* الجسر: إما واجهة مباشرة من التطبيق، أو قناة الرسايل بتاعة 9e */
+function ntDirect() {
+  var n = NT.native;
+  return (n && (typeof n.pushAll === 'function' || typeof n.schedule === 'function')) ? n : null;
+}
+/* لو التطبيق حط جسره بعد ما الصفحة قامت، بنلفّه هنا عشان يفضل هو المصدر */
+function ntAdopt() {
+  var cur = window.RafiqNotify;
+  if (!cur || cur === NT.api) return;
+  if (typeof cur.pushAll !== 'function' && typeof cur.schedule !== 'function') return;
+  ntWrap(cur);
+}
+function ntMsg() {
+  try { return (typeof rmAvailable === 'function' && rmAvailable()) ? true : false; } catch (e) { return false; }
+}
+function ntAvailable() { return !!(ntDirect() || ntMsg()); }
+
+/* الوقت اللي الجسر بيفهمه: ميلي‌ثانية. لو التنبيه وقته «٠٦:٣٠» (يومي)،
+   بنحسب أقرب مرة جاية ونبعت الساعة نفسها في hm كمان */
+function ntAt(r) {
+  if (!r) return 0;
+  if (typeof r.at === 'number' && isFinite(r.at)) return r.at;
+  var s = String(r.at || r.hm || '');
+  var m = /^(\d{1,2}):(\d{2})$/.exec(s);
+  if (!m) return 0;
+  var h = +m[1] % 24, mi = +m[2] % 60;
+  var d = new Date();
+  d.setHours(h, mi, 0, 0);
+  if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+function ntHm(r) {
+  if (!r) return null;
+  if (typeof r.at === 'string' && /^\d{1,2}:\d{2}$/.test(r.at)) return r.at;
+  return r.hm || null;
+}
+
+function ntPayload() {
+  var items = ntList().map(function (r) {
+    return {
+      id: r.id, at: ntAt(r), hm: ntHm(r), title: r.title || 'رفيق', body: r.body || '',
+      repeat: r.repeat || '', days: r.days || null, intervalMinutes: r.intervalMinutes || null
+    };
+  });
+  return { v: 1, at: Date.now(), items: items };
+}
+
+/* النداء الواحد: القايمة كلها مرة واحدة */
+function ntSync() {
+  ntAdopt();
+  var p = ntPayload();
+  NT.lastItems = p.items.length;
+  var d = ntDirect();
+  if (d) {
+    try {
+      if (typeof d.pushAll === 'function') { d.pushAll(JSON.stringify(p)); NT.lastSync = Date.now(); ntStatusPaint(); return true; }
+    } catch (e) {}
+  }
+  if (ntMsg()) {
+    try { rmSend('syncAll', p).catch(function () {}); NT.lastSync = Date.now(); ntStatusPaint(); return true; } catch (e) {}
+  }
+  ntArm();
+  ntStatusPaint();
+  return false;
+}
+
+/* ---- القايمة: إضافة/تعديل/حذف ---- */
+function ntUpsert(item) {
+  if (!item || !item.id) return;
+  var list = ntList();
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].id === item.id) {
+      list[i] = Object.assign({}, list[i], item);
+      ntSave(); ntSync(); return;
+    }
+  }
+  list.push({
+    id: item.id, at: item.at, title: item.title || 'رفيق', body: item.body || '',
+    repeat: item.repeat || '', days: item.days || null, intervalMinutes: item.intervalMinutes || null,
+    src: item.src || 'app'
+  });
+  ntSave(); ntSync();
+}
+function ntRemove(id) {
+  var list = ntList(), before = list.length;
+  S.reminders = list.filter(function (r) { return r.id !== id; });
+  if (S.reminders.length !== before) { ntSave(); ntSync(); }
+}
+
+/* التطبيق رجّع قايمته: بنخلي قايمتنا هي نفسها (مصدر واحد، مفيش نسختين) */
+function ntReconcile(items) {
+  if (!Array.isArray(items)) return;
+  var list = ntList(), ids = {}, added = 0, changed = false;
+  items.forEach(function (it) {
+    if (!it || !it.id || !it.at) return;
+    ids[it.id] = 1;
+    var have = null;
+    for (var i = 0; i < list.length; i++) if (list[i].id === it.id) { have = list[i]; break; }
+    if (!have) {
+      list.push({ id: it.id, at: it.at, hm: it.hm || null, title: it.title || 'تنبيه', body: it.body || '', repeat: it.repeat || '', src: 'shell' });
+      added++;
+    } else if (have.at !== it.at) { have.at = it.at; changed = true; }
+  });
+  var keep = list.filter(function (r) { return !(r.src === 'shell' && !ids[r.id]); });
+  if (keep.length !== list.length) { S.reminders = keep; changed = true; }
+  if (added || changed) { ntSave(); ntSync(); }
+  else ntStatusPaint();
+}
+
+/* ---- البديل الداخلي: التطبيق مفتوح والجسر مش موجود ---- */
+function ntArm() {
+  if (NT.tick) clearInterval(NT.tick);
+  NT.tick = setInterval(function () {
+    if (ntAvailable()) { clearInterval(NT.tick); NT.tick = null; return; }
+    var now = Date.now(), list = ntList();
+    list.forEach(function (r) {
+      var at = ntAt(r);
+      if (!at || at > now || at < now - 60000) return;
+      if (r.__shown === r.at) return;
+      r.__shown = r.at;
+      try { if (typeof toast === 'function') toast('⏰ ' + (r.title || 'تنبيه')); } catch (e) {}
+      if (r.repeat === 'daily') { r.at = r.at + 86400000; ntSave(); }
+    });
+  }, 15000);
+}
+
+/* ---- واجهة موحّدة: أي حد بينادي window.RafiqNotify يعدّي من هنا ---- */
+function ntWrap(nat) {
+  var api = {};
+  if (nat) for (var k in nat) { try { api[k] = nat[k]; } catch (e) {} }
+  api.schedule = function (item) {
+    ntUpsert(item);
+    if (nat && typeof nat.schedule === 'function') { try { nat.schedule(item); } catch (e) {} }
+    return true;
+  };
+  api.cancel = function (id) {
+    ntRemove(id);
+    if (nat && typeof nat.cancel === 'function') { try { nat.cancel(id); } catch (e) {} }
+    return true;
+  };
+  api.pushAll = function (json) {
+    if (nat && typeof nat.pushAll === 'function') { try { return nat.pushAll(json); } catch (e) {} }
+    return false;
+  };
+  api.list = function () { return ntPayload(); };
+  api.available = ntAvailable;
+  window.RafiqNotify = api;
+  NT.native = nat || null;
+  NT.api = api;
+}
+ntWrap(window.RafiqNotify || null);
+
+/* ---- شيت التنبيهات القديم بيكلم الجسر بالرسايل: بنمسك النداء ده ----
+   عشان أي تنبيه بيتجدول من الشاشة يدخل القايمة، والقايمة تتبعت كلها في نداء واحد */
+(function () {
+  if (typeof rmSend !== 'function') return;
+  var inner = rmSend;
+  rmSend = function (action, payload, opts) {
+    var pr = inner(action, payload, opts);
+    try {
+      if (pr && typeof pr.then === 'function') {
+        pr.then(function (r) {
+          try {
+            if (action === 'schedule' && payload && payload.id) {
+              ntUpsert({
+                id: payload.id, at: (r && r.at) || payload.at, title: payload.title, body: payload.body,
+                repeat: payload.repeat || '', days: payload.days || null, intervalMinutes: payload.intervalMinutes || null, src: 'sheet'
+              });
+            } else if (action === 'cancel' && payload && payload.id) {
+              ntRemove(payload.id);
+            }
+          } catch (e) {}
+          return r;
+        }).catch(function () {});
+      }
+    } catch (e) {}
+    return pr;
+  };
+})();
+
+/* ---- سطر في الإعدادات تحت «المحتوى على الجهاز» ---- */
+function ntSettingsRow() {
+  var host = document.getElementById('s-settings');
+  if (!host || document.getElementById('ntRow')) return;
+  var row = el('button', 'set-row');
+  row.id = 'ntRow';
+  row.type = 'button';
+  row.innerHTML = '<span class="sr-l">تنبيهات والتطبيق مقفول</span>' +
+    '<span class="sr-r"><span id="ntRowSub">' + (ntAvailable() ? 'بتوصل' : 'المتصفح ماينبّهش') + '</span></span>';
+  row.addEventListener('click', function () {
+    var d = ntDirect();
+    var st = (d && typeof d.status === 'function') ? (function () { try { return d.status(); } catch (e) { return null; } })() : null;
+    if (st && st.batteryOptimized === false && d && typeof d.openBatterySettings === 'function') {
+      openSheet(
+        '<h2>تنبيهات في الخلفية</h2>' +
+        '<div class="sh-sub">الموبايل بيمنع التطبيق من التنبيه في الخلفية لحد ما تسمح له. خطوة واحدة.</div>' +
+        '<div class="sheet-actions">' +
+          '<button class="btn" id="ntBatt">افتح إعداد البطارية</button>' +
+          '<button class="btn ghost" id="ntRem">شوف التنبيهات</button>' +
+        '</div>',
+        function () {
+          var a = document.getElementById('ntBatt');
+          if (a) a.addEventListener('click', function () { try { d.openBatterySettings(); } catch (e) {} closeSheet(); });
+          var r2 = document.getElementById('ntRem');
+          if (r2) r2.addEventListener('click', function () { closeSheet(); if (typeof openReminders === 'function') openReminders(); });
+        }
+      );
+      return;
+    }
+    if (typeof openReminders === 'function') { openReminders(); return; }
+  });
+  var anchor = document.getElementById('offSetRow');
+  if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(row, anchor.nextSibling);
+  else host.appendChild(row);
+  ntStatusPaint();
+}
+
+function ntStatusPaint() {
+  var sub = document.getElementById('ntRowSub');
+  if (!sub) return;
+  if (!ntAvailable()) { sub.textContent = 'المتصفح ماينبّهش والتطبيق مقفول'; return; }
+  var n = ntList().length;
+  sub.textContent = n ? (ar(n) + ' تنبيه متجدول · شغالة') : 'مفيش تنبيه متجدول دلوقتي';
+  var d = ntDirect();
+  var st = (d && typeof d.status === 'function') ? (function () { try { return d.status(); } catch (e) { return null; } })() : NT.status;
+  if (st && typeof st === 'object') {
+    if (st.notifications === 'denied') sub.textContent = 'الإشعارات مقفولة من الموبايل';
+    else if (st.batteryOptimized === false) sub.textContent = 'محتاج تسمح بالتنبيه في الخلفية';
+  }
+}
+
+/* ---- البداية: زامن القايمة مع التطبيق أول ما نفتح، وبعد كل تغيير ---- */
+(function () {
+  function boot() {
+    try { ntSettingsRow(); } catch (e) {}
+    try { ntSync(); } catch (e) {}
+    /* لو التطبيق عنده تنبيهات من قبل، بتتضم للقايمة عشان يبقى فيه مصدر واحد */
+    if (!ntDirect() && ntMsg() && typeof rmSend === 'function') {
+      try {
+        rmSend('status', {}).then(function (st) {
+          NT.status = st || null;
+          ntStatusPaint();
+        }).catch(function () {});
+      } catch (e) {}
+    }
+    if (ntMsg() && typeof rmSend === 'function') {
+      try {
+        rmSend('list', {}).then(function (l) {
+          var items = (l && l.items) || [];
+          var added = 0;
+          items.forEach(function (it) {
+            if (!it || !it.id || !it.at) return;
+            var have = ntList().some(function (r) { return r.id === it.id; });
+            if (have) return;
+            S.reminders.push({ id: it.id, at: it.at, title: it.title || 'تنبيه', body: it.body || '', repeat: it.repeat || '', src: 'shell' });
+            added++;
+          });
+          if (added) { ntSave(); ntSync(); }
+          ntStatusPaint();
+        }).catch(function () {});
+      } catch (e) {}
+    }
+    setTimeout(function () { try { ntSync(); ntStatusPaint(); } catch (e) {} }, 2500);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+  window.addEventListener('load', function () { try { ntSettingsRow(); } catch (e) {} try { ntSync(); } catch (e) {} });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') { try { ntSync(); } catch (e) {} }
+  });
 })();
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
