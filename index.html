@@ -676,7 +676,8 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
   width:36px; height:36px; border-radius:50%; display:grid; place-items:center;
   background:rgba(0,0,0,.42); color:#fff; backdrop-filter:blur(4px)}
 .rd-exit svg{width:18px; height:18px; stroke-width:1.9}
-.rd-page.rot{will-change:transform}
+.rd-rotwrap{position:relative; display:flex; flex:none; justify-content:center; align-items:flex-start}
+.rd-page.rot{transform-origin:center center; will-change:transform}
 .rd-inkcount{grid-column:1/-1; justify-self:start; font-size:10.5px; color:var(--ink3); padding:2px 2px 0; white-space:nowrap}
 .rd-inkcount:empty{display:none}
 #rdInk{position:absolute; inset:0; z-index:3; pointer-events:none; touch-action:none; display:block}
@@ -1674,11 +1675,13 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
     
   </div>
   <div class="rd-stage" id="rdStage">
+    <div class="rd-rotwrap" id="rdRotWrap">
     <div class="rd-page" id="rdPage">
       <canvas id="rdCanvas"></canvas>
       <div class="rd-text" id="rdText"></div>
       <canvas id="rdInk"></canvas>
       <div id="rdCropLayer"><div id="rdCropBox"></div></div>
+    </div>
     </div>
   </div>
   <div class="rd-scrub" id="rdScrub">
@@ -4206,6 +4209,8 @@ async function openReader(bookId, page) {
   try { await initPdfEngine(); } catch (e) { toast('قارئ PDF مش محمّل'); return; }
   await annLoad(bookId);
   openBook = b;
+  /* نتذكر جاي من فين، ونرجعله بالظبط لما يقفل */
+  try { rdFromScreen = (document.querySelector('.screen.on') || {}).id || 's-read'; } catch (e) { rdFromScreen = 's-read'; }
   $('#reader').classList.add('on');
   $('#reader').setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';
@@ -4238,6 +4243,7 @@ function rdRefit() {
 window.addEventListener('resize', rdRefit);
 window.addEventListener('orientationchange', rdRefit);
 
+var rdFromScreen = 's-read';
 function closeReader() {
   $('#reader').classList.remove('on');
   $('#reader').setAttribute('aria-hidden', 'true');
@@ -4249,6 +4255,10 @@ function closeReader() {
     save();
   }
   renderShelf();
+  /* الرجوع لمكانه: نفس الشاشة اللي جاي منها، مش البداية */
+  var back = rdFromScreen || 's-read';
+  if (back.indexOf('s-') === 0) back = back.slice(2);
+  showScreen(back);
 }
 
 /* --- رسم الصفحة + طبقة النص --- */
@@ -4294,6 +4304,7 @@ async function renderPage(n) {
     renderHighlights();
     $('#rdCount').textContent = ar(rdPageNum) + ' / ' + ar(total);
     $('#rdZoomLbl').textContent = ar(Math.round(rdScale * 100)) + '٪';
+    if (typeof rdApplyRot === 'function') { try { rdApplyRot(); } catch (e) {} }
     $('#rdPrev').disabled = rdPageNum <= 1;
     $('#rdNext').disabled = rdPageNum >= total;
     const b = booksList().filter(x => x.id === openBook.id)[0];
@@ -5545,6 +5556,22 @@ function todayState() {
 }
 const T_BLOCKS = { wird: 'الوِرد', en: 'الإنجليزي', quote: 'قليل اليوم' };
 
+/* رجّع اللي شلته: بيبان بس لو فيه حاجة مش النهاردة، وبيختفي لو مفيش */
+function restoreAllQuiet() {
+  const t = todayState();
+  const btn = el('button', 't-quiet', 'رجّع اللي شلته');
+  if (!t.hidden || !t.hidden.length) { btn.style.display = 'none'; return btn; }
+  btn.addEventListener('click', () => {
+    const tt = todayState();
+    const first = tt.hidden[0] || 'wird';
+    tt.hidden = [];
+    tt.main = first;
+    saveNow(); renderToday();
+    noteSaved('رجعت كل حاجة لمكانها', true);
+  });
+  return btn;
+}
+
 function todayQuiet(box) {
   const q = el('button', 't-quiet', '\u0645\u0634 \u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0629');
   q.addEventListener('click', () => {
@@ -5556,6 +5583,7 @@ function todayQuiet(box) {
     noteSaved('\u0628\u0643\u0631\u0629 \u064a\u0631\u062c\u0639 \u0644\u0648\u062d\u062f\u0647', true);
   });
   box.appendChild(q);
+  box.appendChild(restoreAllQuiet());
 }
 /* ملاحظة المجموعة: تظهر مرة واحدة فوق الاقتباس، مش مكرّرة على كل واحد */
 var QUOTE_GROUP_NOTES = { 'من أقلام الكبار': "العبارات الإنجليزية هنا من الأعمال نفسها (وعبارة تولستوي من ترجمة كونستانس غارنيت)، أما الترجمة العربية فمن صياغتي." };
@@ -6640,7 +6668,11 @@ function renderToday() {
 
   const shown = ['wird', 'en', 'quote'].filter(k => t.hidden.indexOf(k) === -1);
   if (!shown.length) {
-    host.appendChild(el('div', 'tblock', '<div class="t-title">خلاص للنهاردة</div><div class="t-empty">بكرة يرجعوا لوحدهم.</div>'));
+    const empty = el('div', 'tblock');
+    empty.appendChild(el('div', 't-title', 'خلاص للنهاردة'));
+    empty.appendChild(el('div', 't-empty', 'بكرة يرجعوا لوحدهم.'));
+    empty.appendChild(restoreAllQuiet());
+    host.appendChild(empty);
     if (qp) qp.style.display = 'none';
     return;
   }
@@ -8082,25 +8114,35 @@ function rdFullToggle() {
 
 function rdRotateToggle() {
   const pg = document.querySelector('#rdPage');
-  const stage = document.querySelector('#rdStage');
-  if (!pg || !stage) return;
-  const on = pg.classList.toggle('rot');
   const b = document.querySelector('#rdRot');
-  if (!on) {
+  if (!pg) return;
+  rdRot = !rdRot;
+  pg.classList.toggle('rot', rdRot);
+  if (b) b.classList.toggle('on', rdRot);
+  rdApplyRot();
+  toast(rdRot ? 'الصفحة بقت بالعرض' : 'الصفحة رجعت زي ما كانت');
+}
+
+/* الدوران بيتطبّق بعد كل رسم، والتكبير بيكبّر الصفحة جوه إطار مقلوب بيسكرول عادي */
+var rdRot = false;
+function rdApplyRot() {
+  const pg = document.querySelector('#rdPage');
+  const stage = document.querySelector('#rdStage');
+  if (!pg) return;
+  if (!rdRot) {
+    pg.classList.remove('rot');
     pg.style.transform = '';
-    if (b) b.classList.remove('on');
-    toast('الصفحة رجعت زي ما كانت');
     return;
   }
-  const w = parseFloat(pg.style.width) || pg.getBoundingClientRect().width;
-  const h = parseFloat(pg.style.height) || pg.getBoundingClientRect().height;
-  const sw = Math.max(120, stage.clientWidth - 8);
-  const sh = Math.max(120, stage.clientHeight - 8);
-  const k = Math.min(sh / w, sw / h, 1);
+  pg.classList.add('rot');
+  if (!stage) return;
+  /* المقاس قبل التحويل، فالتكبير بيتحسب صح مش بيتلغي */
+  const w1 = Math.max(1, pg.offsetWidth / (rdScale || 1));
+  const h1 = Math.max(1, pg.offsetHeight / (rdScale || 1));
+  const fit = Math.min((stage.clientHeight - 16) / w1, (stage.clientWidth - 16) / h1);
+  const k = Math.max(0.05, fit * (rdScale || 1));
   pg.style.transformOrigin = 'center center';
   pg.style.transform = 'rotate(90deg) scale(' + k.toFixed(4) + ')';
-  if (b) b.classList.add('on');
-  toast('الصفحة بقت بالعرض');
 }
 
 function rdThemeFor(bookId) {
