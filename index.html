@@ -1145,6 +1145,12 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
 
 .t-quiet{padding:7px 4px; min-height:34px; display:inline-flex; align-items:center}
 .range-row .chip, .t-actions .chip{min-height:34px}
+.pages-read{margin-top:20px; padding-top:14px; border-top:1px solid var(--rule2)}
+.pages-read .pr-eyebrow{font-size:11px; color:var(--ink3); letter-spacing:.02em; margin-bottom:8px}
+.pages-read .pr-num{font-family:var(--font-display); font-size:29px; font-weight:600; color:var(--ink); line-height:1.15}
+.pages-read .pr-sub{font-size:11.5px; color:var(--ink3); margin-top:7px; line-height:1.7}
+.pages-read .pr-empty{font-size:12px; color:var(--ink3); line-height:1.8}
+.pages-read .pr-block+.pr-block{margin-top:18px; padding-top:16px; border-top:1px solid var(--rule2)}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1298,6 +1304,7 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
       <div class="bars" id="statBars"></div>
       <div class="stat-list-head" id="statListHead"></div>
       <div class="stat-list" id="statList"></div>
+      <div class="pages-read" id="pagesRead"></div>
     </div>
   </section>
 
@@ -3215,7 +3222,164 @@ function renderDone() {
 }
 
 /* ================= الإحصاءات ================= */
-let statsDays = 7;
+/* الصفحات اللي قريتها: ٣٠٠ كلمة = صفحة.
+   الرقم ده وسيط عدد كلمات الصفحة، مقاس على 1,989 كتاب.
+   الحساب مبني على العلامة: أي حاجة علّم عليها بالدايرة بتتحسب مرة واحدة،
+   وكل حاجة في لغتها: العربي في العدّاد العربي، والإنجليزي في عدّاد الإنجليزي،
+   والبطاقة اللي فيها اللغتين بتتحسب في لغتها الأصلية بس، مش مرتين. */
+var WORDS_PER_PAGE = 300;
+var SHIPPED_IDS = null;
+
+/* الحاجات اللي جوه التطبيق من الأول: بنقفل عليها مرة واحدة قبل أي إضافة */
+function shippedIds() {
+  if (SHIPPED_IDS) return SHIPPED_IDS;
+  SHIPPED_IDS = {};
+  ((typeof EN_LIB !== 'undefined' && EN_LIB.entries) || []).forEach(function (e) {
+    if (e && e.id) SHIPPED_IDS[e.id] = 1;
+  });
+  return SHIPPED_IDS;
+}
+/* مين اللي جاب الحاجة: التطبيق ولا هو اللي ضافها */
+function entryOrigin(e) {
+  if (!e) return 'app';
+  if (e.origin === 'user' || e.mine) return 'user';
+  if (e.origin === 'app') return 'app';
+  return shippedIds()[e.id] ? 'app' : 'user';
+}
+/* الكتاب اللي بيوصل من «أضف كتاب» من ملفاته هو اللي برّه الحساب.
+   أما كتاب إحنا اللي جبناه ورتّبناه، زي «أحلام فترة النقاهة»، فبيتحسب
+   بنفس طريقة الاقتباس: بكلماته، ٣٠٠ كلمة = صفحة، وفي لغته. */
+function isUserBook(e) {
+  if (!e) return true;
+  var bs = (typeof S !== 'undefined' && S.books) || [];
+  for (var i = 0; i < bs.length; i++) if (bs[i] && bs[i].id === e.id) return true;
+  if (entryOrigin(e) === 'app') return false;
+  return !!(e.book === true || e.kind === 'book');
+}
+/* اللي بيتحسب: اللي التطبيق جابه ورتّبه، ونصوصه هو. اللي ضافه بنفسه من ملفاته لأ */
+function countsTowardReading(e) {
+  if (!e || isUserBook(e)) return false;
+  if (entryOrigin(e) === 'app') return true;
+  return !!e.mine || e.zone === 'نصوصي';
+}
+
+function wordsIn(t) {
+  return String(t || '').replace(/[«»"'()\[\]{}،.:؛؟!…*_\-–—]/g, ' ').split(/\s+/)
+    .filter(function (w) { return /[\u0600-\u06FF0-9A-Za-z]/.test(w); }).length;
+}
+function hasArabic(t) { return /[\u0600-\u06FF]/.test(String(t || '')); }
+function hasLatin(t) { return /[A-Za-z]/.test(String(t || '')); }
+/* لغة البطاقة الأصلية: العربي بتاعها في عدّاد العربي، والإنجليزي في عدّاد الإنجليزي */
+function entryLang(e) {
+  var ar = (e.ar || []).join(' '), en = (e.en || []).join(' ');
+  if (hasLatin(en) && !e.rtl) return 'en';
+  if (hasArabic(ar)) return 'ar';
+  if (hasLatin(en)) return 'en';
+  return 'ar';
+}
+function quoteLang(q) {
+  var t = String((q && q.text) || '');
+  return (hasLatin(t) && !hasArabic(t)) ? 'en' : 'ar';
+}
+function allCardEntries() {
+  var out = ((typeof EN_LIB !== 'undefined' && EN_LIB.entries) || []).slice();
+  try {
+    if (typeof myTextsAsEntries === 'function') out = out.concat(myTextsAsEntries() || []);
+  } catch (err) {}
+  return out;
+}
+function emptyTally() { return { words: 0, quotes: 0, stories: 0, mine: 0, lib: 0 }; }
+function readPagesStats() {
+  var res = { ar: emptyTally(), en: emptyTally() };
+  var byId = {};
+  allCardEntries().forEach(function (e) { if (e && e.id) byId[e.id] = e; });
+  var seen = (S.seen && typeof S.seen === 'object') ? S.seen : {};
+  Object.keys(seen).forEach(function (kind) {
+    var m = seen[kind];
+    if (!m || typeof m !== 'object') return;
+    Object.keys(m).forEach(function (k) {
+      if (kind === 'quote') {
+        var q = QUOTE_BANK.filter(function (x) { return quoteKey(x) === k; })[0];
+        if (!q) return;
+        var w = wordsIn(q.text);
+        if (!w) return;
+        var lg = quoteLang(q);
+        res[lg].words += w; res[lg].quotes += 1;
+        return;
+      }
+      var e = byId[k];
+      if (!countsTowardReading(e)) return;
+      var l2 = entryLang(e);
+      var w2 = wordsIn((l2 === 'ar' ? (e.ar || []) : (e.en || [])).join(' '));
+      if (!w2) return;
+      res[l2].words += w2;
+      if (e.mine || e.zone === 'نصوصي') res[l2].mine += 1;
+      else if (e.zone === 'القصص') res[l2].stories += 1;
+      else res[l2].lib += 1;
+    });
+  });
+  return res;
+}
+/* بنقص مش بنزوّد: العدد ما يقولش إنه قرا أكتر من اللي قراه */
+function pagesValue(words) {
+  if (!words) return 0;
+  return Math.floor((words / WORDS_PER_PAGE) * 10) / 10;
+}
+/* «٠٫٦ صفحة» — الصفر العربي نفسه نقطة، فبيبان في السطر الصغير أحسن منه في الكبير */
+function tenthLabel(p) {
+  var whole = Math.floor(p), tenth = Math.round((p - whole) * 10);
+  return (whole ? ar(whole) : '٠') + (tenth ? '٫' + ar(tenth) : '') + ' صفحة';
+}
+function pagesLabel(words) {
+  var p = pagesValue(words);
+  if (!p || p < 1) return '';
+  if (p === 1) return 'صفحة واحدة';
+  if (p === 2) return 'صفحتان';
+  if (p === Math.floor(p) && p >= 3 && p <= 10) return ar(p) + ' صفحات';
+  return tenthLabel(p);
+}
+function countedWords(n, one, two, few, many) {
+  if (n === 1) return one;
+  if (n === 2) return two;
+  return ar(n) + ' ' + (n >= 3 && n <= 10 ? few : many);
+}
+function pagesSubLine(t) {
+  var bits = [];
+  if (t.quotes) bits.push(countedWords(t.quotes, 'اقتباس واحد', 'اقتباسين', 'اقتباسات', 'اقتباسًا'));
+  if (t.stories) bits.push(countedWords(t.stories, 'قصة واحدة', 'قصتين', 'قصص', 'قصة'));
+  if (t.lib) bits.push(countedWords(t.lib, 'نص واحد من المكتبة', 'نصين من المكتبة', 'نصوص من المكتبة', 'نصًا من المكتبة'));
+  if (t.mine) bits.push(countedWords(t.mine, 'نص واحد من عندك', 'نصين من عندك', 'نصوص من عندك', 'نصًا من عندك'));
+  return 'من ' + ar(t.words) + ' كلمة في ' + bits.join(' و');
+}
+function pagesBlock(label, tally, emptyMsg) {
+  var box = el('div', 'pr-block');
+  box.appendChild(el('div', 'pr-eyebrow', label));
+  if (!tally.words) {
+    box.appendChild(el('div', 'pr-empty', emptyMsg));
+    return box;
+  }
+  var p = pagesValue(tally.words);
+  var sub = pagesSubLine(tally);
+  if (p < 1) {
+    /* أقل من صفحة: الكبير بالكلام، والكسر تحت في السطر الصغير */
+    box.appendChild(el('div', 'pr-num', 'أقل من صفحة'));
+    box.appendChild(el('div', 'pr-sub', tenthLabel(p) + ' · ' + sub));
+    return box;
+  }
+  box.appendChild(el('div', 'pr-num', pagesLabel(tally.words)));
+  box.appendChild(el('div', 'pr-sub', sub));
+  return box;
+}
+function renderPagesRead() {
+  var host = $('#pagesRead');
+  if (!host) return;
+  var st = readPagesStats();
+  host.innerHTML = '';
+  host.appendChild(pagesBlock('صفحات قريتها · عربي', st.ar,
+    'لسه مفيش حاجة بالعربي. علّم بالدايرة على اقتباس أو قصة أو نص، و٣٠٠ كلمة = صفحة.'));
+  host.appendChild(pagesBlock('صفحات قريتها · إنجليزي', st.en,
+    'لسه مفيش حاجة بالإنجليزي. علّم بالدايرة على قصة أو نص إنجليزي، و٣٠٠ كلمة = صفحة.'));
+}
 
 function renderStats() {
   const today = startOfDay().getTime();
@@ -3264,6 +3428,8 @@ function renderStats() {
       });
     }
   }
+
+  renderPagesRead();
 
   const bars = $('#statBars');
   bars.innerHTML = '';
@@ -3867,7 +4033,8 @@ async function addPdf(file) {
     await putBlob('pdf:' + id, buf);
     booksList().unshift({
       id: id, name: (file.name || 'كتاب').replace(/\.pdf$/i, ''), pages: doc.numPages,
-      lastPage: 1, cover: cover, size: file.size, addedAt: Date.now()
+      lastPage: 1, cover: cover, size: file.size, addedAt: Date.now(),
+      origin: 'user', book: true
     });
     save();
     renderShelf();
@@ -5327,6 +5494,8 @@ function readCircle(kind, key, after, side) {
     if (m[key]) { delete m[key]; } else { m[key] = Date.now(); }
     saveSoon();
     paint(!!m[key]);
+    /* عداد الصفحات بيتحدّث لوحده مع الدايرة */
+    if (typeof renderPagesRead === 'function') { try { renderPagesRead(); } catch (e) {} }
     if (after) after(!!m[key]);
   });
   return rd;
@@ -5827,7 +5996,7 @@ function openTextEditor(edit) {
 function myTextsAsEntries() {
   return coll().texts.map((x) => ({
     id: x.id, title: x.title, by: x.by || '', zone: 'نصوصي', rtl: true,
-    ar: [x.body], en: [], kind: 'text', mine: true
+    ar: [x.body], en: [], kind: 'text', mine: true, origin: 'user'
   }));
 }
 
