@@ -5163,13 +5163,43 @@ function todayGroups() {
   if (!t.groups) t.groups = bankGroups();
   return t.groups;
 }
+/* اللي شافه بيتأخر: بنختار من اللي لسه ماشافهوش، ولما يخلصوا نبدأ دورة جديدة */
+function seenMap(kind) {
+  if (!S.seen || typeof S.seen !== 'object') S.seen = {};
+  if (!S.seen[kind] || typeof S.seen[kind] !== 'object') S.seen[kind] = {};
+  return S.seen[kind];
+}
+function markSeen(kind, key) {
+  if (!key) return;
+  seenMap(kind)[key] = Date.now();
+  saveSoon();
+}
+function isSeen(kind, key) { return !!seenMap(kind)[key]; }
+function unseenOnly(kind, all, keyOf) {
+  const m = seenMap(kind);
+  let pool = all.filter(x => !m[keyOf(x)]);
+  if (!pool.length && all.length) { S.seen[kind] = {}; pool = all.slice(); }
+  return pool;
+}
+function quoteKey(q) { return (q.group || '') + '|' + (q.text || '').slice(0, 40); }
+
 function pickBankQuote() {
+  const t = todayState();
   const on = todayGroups();
   const pool = QUOTE_BANK.filter(x => on.indexOf(x.group) > -1);
   if (!pool.length) return null;
+  if (t.quotePick) {
+    const pinned = pool.filter(x => quoteKey(x) === t.quotePick)[0];
+    if (pinned) return pinned;
+  }
+  const unseen = unseenOnly('quote', pool, quoteKey);
   const d = new Date();
-  const seed = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate();
-  return pool[seed % pool.length];
+  const seed = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate() + (t.qShift || 0);
+  const q = unseen[seed % unseen.length];
+  t.quotePick = quoteKey(q);
+  markSeen('quote', t.quotePick);
+  saveSoon();
+  return q;
 }
 function renderBankQuote() {
   const host = $('#todayBank');
@@ -5203,14 +5233,8 @@ function renderBankQuote() {
     const acts = el('div', 't-actions');
     acts.appendChild(quietLine('اقتباس آخر', () => {
       t.qShift = (t.qShift || 0) + 1;
-      const on = todayGroups();
-      const pool = QUOTE_BANK.filter(x => on.indexOf(x.group) > -1);
-      if (pool.length) {
-        const cur = pickBankQuote();
-        const i0 = pool.indexOf(cur);
-        const nxt = pool[(i0 + (t.qShift || 1)) % pool.length];
-        t.qPick = nxt.text.slice(0, 24);
-      }
+      t.quotePick = null;
+      t.qPick = null;
       saveNow(); renderToday();
     }));
     acts.appendChild(quietLine('المجموعات', () => openGroupsSheet()));
@@ -5246,9 +5270,15 @@ function pickPassage() {
     const chosen = use.filter(e => e.id === t.enPick)[0];
     if (chosen) return chosen;
   }
+  /* قطعة ماشافهاش، وبتثبت للنهاردة كله عشان ماتتغيرش مع كل رسم */
+  const unseen = unseenOnly('en', use, e => e.id);
   const d = new Date();
   const seed = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate() + (t.enShift || 0);
-  return use[seed % use.length];
+  const chosen = unseen[seed % unseen.length];
+  t.enPick = chosen.id;
+  markSeen('en', chosen.id);
+  saveSoon();
+  return chosen;
 }
 
 /* المكتبة: الأقسام مقفولة، بيفتح اللي هو عايزه */
@@ -5695,6 +5725,7 @@ function crdBodyHtml(entry) {
 }
 
 function openQuoteCard(q) {
+  try { markSeen('quote', quoteKey(q)); } catch (e) {}
   if (!q) return;
   const by = [q.author, q.source].filter(Boolean).join(' · ');
   openCard({
@@ -5729,7 +5760,12 @@ function crdFit() {
 
 function openCard(entry, fromEl) {
   rdBuild();
-  if (entry.zone) { const t = todayState(); t.enPick = entry.id; t.enShift = 0; saveNow(); }
+  /* اللي اتقرأ بيتعلم مقروء ومايرجعش للمقدمة،
+     والتثبيت للنهاردة بيحصل بس لو القطعة اتفتحت من المدخل نفسه */
+  if (entry.id) markSeen('en', entry.id);
+  if (entry.zone && fromEl && fromEl.classList && fromEl.classList.contains('home-page')) {
+    const t = todayState(); t.enPick = entry.id; t.enShift = 0; saveNow();
+  }
   crdState.entry = entry;
   const body = $('#crdBody', crdEl), title = $('#crdTitle', crdEl), by = $('#crdBy', crdEl);
   const note = $('#crdNote', crdEl), notes = $('#crdNotes', crdEl), sec = $('#crdSec', crdEl);
