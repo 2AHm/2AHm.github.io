@@ -157,6 +157,11 @@
 #undoBar.on{transform:none; pointer-events:auto}
 #undoBar span{flex:1; min-width:0}
 #undoBar button{margin-inline-start:auto; background:none; border:0; color:#f0c98a; font-family:inherit; font-size:14px; font-weight:600; padding:4px 2px}
+
+/* لو تفسير السعدي طلع فاضي: رسالة واضحة وزرار محاولة، مش صفحة بيضا */
+.taf-empty{display:flex; flex-direction:column; align-items:center; gap:14px; padding:48px 10px; text-align:center;
+  font-size:15px; line-height:2; color:var(--ink2)}
+.taf-empty .chip{font-size:13px; padding:8px 16px}
 </style>
 <style>
 /* ============ رفيق — كل التنسيق مضمّن هنا ============ */
@@ -1536,6 +1541,11 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
     <button class="mf-entry" id="openRiyad">
       <span class="mf-entry-t">رياض الصالحين</span>
       <span class="mf-entry-s">٣٧٢ باب · ١٨٩٦ حديث</span>
+    </button>
+
+    <button class="mf-entry" id="openTafsirBook">
+      <span class="mf-entry-t">تفسير السعدي</span>
+      <span class="mf-entry-s" id="tafEntrySub">١١٤ سورة · الآية وتحتها تفسيرها</span>
     </button>
 
     <div class="shelf" id="shelf"></div>
@@ -6065,7 +6075,7 @@ function pickPassage() {
 function cardList(host, items) {
   items.forEach(e => {
     const card = el('button', 'lib-card');
-    const paras = (e.en && e.en.length) ? e.en.length : (e.ar || []).length;
+    const paras = e.paras || ((e.en && e.en.length) ? e.en.length : (e.ar || []).length);
     const mins = readingMinutes(e);
     const kindTxt = e.kind === 'story' ? 'قصة' : (e.kind === 'poem' ? 'قصيدة' : '');
     const numTxt = e.number ? ar(e.number) : '';
@@ -7158,6 +7168,7 @@ function pluralAr(n, one, two, few) {
 }
 
 function readingMinutes(entry) {
+  if (entry && entry.mins) return entry.mins;
   const src = (entry.en && entry.en.length) ? entry.en : (entry.ar || []);
   const words = src.join(' ').split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.round(words / 190));
@@ -7566,7 +7577,9 @@ function openCard(entry, fromEl) {
   crdState.open = true;
   const scR = $('#crdScroll', crdEl);
   if (scR) {
-    const posR = (S.crdPos || {})[entry.id] || 0;
+    let posR = (S.crdPos || {})[entry.id] || 0;
+    /* مكان قديم محفوظ ممكن يكون أطول من النص الحالي، فمايخفيهوش */
+    if (posR < 0 || posR > scR.scrollHeight) posR = 0;
     scR.scrollTop = posR;
     requestAnimationFrame(function () { if (posR) scR.scrollTop = posR; });
   }
@@ -9671,6 +9684,27 @@ function tafAr(s) {
   return { ar: out, arKind: kinds, arNum: nums };
 }
 
+/* عدد الفقرات ودقايق القراءة من غير ما نبني نص السورة كله:
+   الفهرس فيه ١١٤ سورة، وبناء نصهم عشان رقم = تقل على الموبايل */
+var TAF_META = null;
+function tafMeta() {
+  if (TAF_META) return TAF_META;
+  if (!tafLoad()) return {};
+  var out = {};
+  for (var s = 1; s <= 114; s++) {
+    var bl = TAF_BY[s] || [];
+    if (!bl.length) continue;
+    var words = 0, paras = 0;
+    bl.forEach(function (b) {
+      words += String(b.t || '').split(/\s+/).filter(Boolean).length;
+      paras += Math.max(1, (b.to - b.from + 1)) * 2;
+    });
+    out[s] = { paras: paras, mins: Math.max(1, Math.round(words / 190)) };
+  }
+  TAF_META = out;
+  return out;
+}
+
 function tafEntries() {
   if (!tafLoad()) return [];
   var out = [];
@@ -9682,6 +9716,8 @@ function tafEntries() {
         title: 'سورة ' + quranSurahName(sn),
         section: TAF_ZONE
       };
+      var tm = tafMeta()[sn];
+      if (tm) { e.paras = tm.paras; e.mins = tm.mins; }
       var built = null;
       Object.defineProperty(e, 'ar', { get: function () { if (!built) built = tafAr(sn); return built.ar; }, configurable: true });
       Object.defineProperty(e, 'arKind', { get: function () { if (!built) built = tafAr(sn); return built.arKind; }, configurable: true });
@@ -9709,14 +9745,42 @@ function tafInstall() {
 function tafEntryFor(s) {
   return (EN_LIB.entries || []).filter(function (e) { return e && e.id === 'tf-' + s; })[0] || null;
 }
+/* لو الصفحة طلعت فاضية لأي سبب، بنقولها بمصري بدل ما تفضل بيضا،
+   وبنعرض «جرّب تاني» اللي بيعيد تحميل النص من الأول. */
+function tafGuard(entry, s, a) {
+  var body = document.getElementById('crdBody');
+  if (!body) return;
+  if (body.textContent.replace(/\s+/g, '').length > 0) {
+    if (a) {
+      var p = body.querySelector('p.tf-para[data-a="' + a + '"]');
+      if (p && p.scrollIntoView) p.scrollIntoView({ block: 'center' });
+    }
+    return;
+  }
+  body.innerHTML = '<div class="taf-empty"><span>النص مش ظاهر هنا.</span>' +
+    '<button class="chip" id="tafRetry" type="button">جرّب تاني</button></div>';
+  var r = document.getElementById('tafRetry');
+  if (r) r.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    TAF = null; TAF_BY = null;
+    var fresh = null;
+    try { tafInstall(); fresh = tafEntries().filter(function (x) { return x.id === entry.id; })[0]; } catch (e2) { fresh = null; }
+    if (fresh) { openCard(fresh, null); setTimeout(function () { tafGuard(fresh, s, a); }, 500); }
+    else { body.innerHTML = '<div class="taf-empty"><span>النص مش موجود في النسخة اللي على الجهاز. اقفل التطبيق وافتحه تاني.</span></div>'; }
+  });
+}
+
 function openTafsir(s, a) {
   var e = tafEntryFor(s);
+  if (!e) {
+    /* يمكن النص لسه ما اتحمّلش: بنجرّب تاني قبل ما نسيب الشاشة */
+    TAF = null; TAF_BY = null;
+    try { tafInstall(); } catch (e0) {}
+    e = tafEntryFor(s);
+  }
   if (!e) return;
   openCard(e, null);
-  if (a) setTimeout(function () {
-    var p = document.querySelector('#crdBody p.tf-para[data-a="' + a + '"]');
-    if (p && p.scrollIntoView) p.scrollIntoView({ block: 'center' });
-  }, 220);
+  setTimeout(function () { tafGuard(e, s, a); }, 500);
 }
 
 /* حفظ اقتباس تفسيري: السورة ورقم الآية بيفضلوا معاه */
@@ -9731,12 +9795,43 @@ function tafSaveQuote(s, a, text, part) {
   return true;
 }
 
+/* الفهرس: نفس المكتبة، بس بيفتح على باب «تفسير السعدي» */
+function openTafsirIndex() {
+  if (typeof openLibrary !== 'function') return;
+  openLibrary();
+  var tries = 0;
+  (function pick() {
+    var secs = document.querySelectorAll('.lib-sec');
+    for (var i = 0; i < secs.length; i++) {
+      var h = secs[i].querySelector('.lib-head');
+      if (h && h.textContent.indexOf(TAF_ZONE) >= 0) {
+        if (!secs[i].classList.contains('open')) h.click();
+        try { secs[i].scrollIntoView({ block: 'start' }); } catch (e) {}
+        return;
+      }
+    }
+    if (tries++ < 20) setTimeout(pick, 120);
+  })();
+}
+
 /* التركيب */
 (function () {
   function boot() {
     tafInstall();
     var b = document.getElementById('openTafsir');
     if (b && !b._wired) { b._wired = 1; b.addEventListener('click', function () { openTafsir(1, 1); }); }
+    var bk = document.getElementById('openTafsirBook');
+    if (bk && !bk._wired) {
+      bk._wired = 1;
+      bk.addEventListener('click', openTafsirIndex);
+      var sub = document.getElementById('tafEntrySub');
+      if (sub) {
+        try {
+          var n = 0; for (var s2 = 1; s2 <= 114; s2++) if ((tafMeta()[s2] || {}).paras) n++;
+          if (n) sub.textContent = ar(n) + ' \u0633\u0648\u0631\u0629 \u00b7 \u0627\u0644\u0622\u064a\u0629 \u0648\u062a\u062d\u062a\u0647\u0627 \u062a\u0641\u0633\u064a\u0631\u0647\u0627';
+        } catch (e) {}
+      }
+    }
   }
   boot();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
