@@ -236,6 +236,10 @@
 .ses-bar-s{position:absolute; top:0; bottom:0; background:var(--accent); opacity:.75; border-radius:3px}
 
 .mf-juz-btn{margin-bottom:10px}
+
+/* ===== الخاطرة والمهمة ===== */
+.note-to-task{font-size:11.5px; padding:5px 12px; margin:8px 0 4px; background:var(--paper); border:1px solid var(--line); color:var(--ink2)}
+.tk-note{font-size:10.5px; color:var(--accent-ink); background:transparent; border:0; padding:0; font-family:inherit; text-decoration:underline; text-underline-offset:3px}
 </style>
 <style>
 /* ============ رفيق — كل التنسيق مضمّن هنا ============ */
@@ -11548,6 +11552,75 @@ function mfJuzSheet() {
     if (list) host.insertBefore(b, list);
     else host.appendChild(b);
   };
+})();
+/* ============================================================
+   الخاطرة والمهمة مربوطين في الاتجاهين:
+   من الخاطرة «حوّلها لمهمة»، ومن المهمة «افتح الخاطرة».
+   ============================================================ */
+
+function noteTitleOf(en) {
+  if (!en) return 'خاطرة';
+  var t = '';
+  try { t = (typeof entryTitle === 'function') ? entryTitle(en) : ''; } catch (e) {}
+  if (!t) t = String(en.plain || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  return t || 'خاطرة';
+}
+
+function noteToTask() {
+  var id = (typeof ed !== 'undefined' && ed) ? ed.id : null;
+  var en = (S.entries || []).filter(function (x) { return x.id === id; })[0];
+  if (!en) { toast('افتح الخاطرة الأول'); return; }
+  var typed = '';
+  try { var ti = document.getElementById('edTitle'); typed = (ti && ti.value || '').trim(); } catch (e) {}
+  var title = typed || noteTitleOf(en);
+  addTask(title);
+  var task = (S.tasks || [])[0];
+  if (task && task.text === title) {
+    task.noteId = en.id;
+    try { saveNow(); } catch (e) {}
+    if (typeof renderTasks === 'function') renderTasks();
+    toast('بقت مهمة · «افتح الخاطرة» جواها');
+  } else {
+    toast('اتضافت في مهامي');
+  }
+}
+
+(function () {
+  if (typeof openEditor === 'function') {
+    var _oe = openEditor;
+    openEditor = function () {
+      _oe.apply(this, arguments);
+      setTimeout(function () {
+        var title = document.getElementById('edTitle');
+        if (!title || document.getElementById('noteToTask')) return;
+        var b = el('button', 'chip note-to-task', 'حوّلها لمهمة');
+        b.id = 'noteToTask';
+        b.type = 'button';
+        b.addEventListener('click', function (ev) { ev.stopPropagation(); noteToTask(); });
+        if (title.parentNode) title.parentNode.insertBefore(b, title.nextSibling);
+      }, 80);
+    };
+  }
+
+  if (typeof taskCardEl === 'function') {
+    var _card = taskCardEl;
+    taskCardEl = function (t, isDone, opts) {
+      var c = _card.apply(this, arguments);
+      if (!t || !t.noteId || !c) return c;
+      try {
+        var meta = c.querySelector('.tk-meta');
+        var b = el('button', 'tk-note', 'افتح الخاطرة');
+        b.type = 'button';
+        b.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          if (typeof openEditor === 'function') openEditor(t.noteId);
+        });
+        if (meta) meta.appendChild(b);
+        else c.appendChild(b);
+      } catch (e) {}
+      return c;
+    };
+  }
 })();
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
