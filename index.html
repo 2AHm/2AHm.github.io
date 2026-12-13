@@ -1407,6 +1407,23 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
 .about-credit .ac-en{text-align:left; font-size:11px; color:var(--ink3); margin:6px 0; line-height:1.7}
 .about-credit a{color:var(--accent-ink); text-decoration:none; border-bottom:1px solid var(--accent-soft)}
 .crd-bar-mid{display:flex; gap:8px; pointer-events:auto}
+/* سطر «وصلت هنا» فوق عنوان الكتاب */
+/* زر العلامة في الشريط السفلي — نفس وزن ✓ و★ */
+body.here-on .crd-scroll{bottom:0}
+.crd-bm{pointer-events:auto; width:34px; height:34px; display:inline-flex; align-items:center; justify-content:center;
+  background:none; border:0; padding:0; color:var(--ink3); cursor:pointer; font-family:inherit}
+.crd-bm svg{width:19px; height:19px}
+.crd-bm:active{color:var(--accent)}
+.crd-here{display:flex; align-items:center; gap:8px; margin:16px 0 18px;
+  padding:6px 2px; border-top:1px solid rgba(140,120,90,.22); border-bottom:1px solid rgba(140,120,90,.22);
+  background:none}
+.crd-here-k{font-size:12px; color:var(--ink3); letter-spacing:.02em}
+.crd-here-d{font-size:12px; color:var(--ink3); opacity:.6}
+.crd-here-top{margin-inline-start:auto; background:none; border:0; font-family:inherit; font-size:12px;
+  color:var(--accent); padding:2px 0; cursor:pointer}
+body.warm-read .crd-here{border-color:#3A2E24}
+body.warm-read .crd-here-k{color:#B8A78F}
+body.warm-read .crd-here-t{color:#B8A78F}
 .crd-bar #crdQStar, .crd-bar #crdQRead{pointer-events:auto; display:flex; align-items:center; justify-content:center}
 .crd-zoom{display:flex; gap:5px; align-items:center}
 .crd-zoom .crd-fsb{min-width:30px; height:30px; padding:0 6px; font-size:11.5px; border-radius:9px; opacity:.85}
@@ -7718,7 +7735,10 @@ function openCard(entry, fromEl) {
     scR.scrollTop = posR;
     requestAnimationFrame(function () { if (posR) scR.scrollTop = posR; });
   }
-  const sc = $('#crdScroll', crdEl); sc.scrollTop = 0;
+  /* بنرجع لمكان الوقفة المحفوظ بدل أول الكتاب */
+  const sc = $('#crdScroll', crdEl);
+  const pos0 = (S.crdPos || {})[entry.id] || 0;
+  sc.scrollTop = (pos0 > 0 && pos0 <= sc.scrollHeight) ? pos0 : 0;
   crdFit();
   crdFolio();
 
@@ -9389,7 +9409,7 @@ function renderMushafIndex() {
   host.innerHTML = '';
   var p = mushafPlace();
   if (p.s) {
-    var cont = el('button', 'mf-continue', 'تكمل من: سورة ' + esc(quranSurahName(p.s)) + ' · آية ' + mfNum(p.a));
+    var cont = el('button', 'mf-continue', 'وصلت هنا · سورة ' + esc(quranSurahName(p.s)) + ' · آية ' + mfNum(p.a));
     cont.addEventListener('click', function () { openSurah(p.s, p.a); });
     host.appendChild(cont);
   }
@@ -9473,7 +9493,7 @@ function refreshMushafEntry() {
   var s = $('#mfEntrySub'); if (!s) return;
   var p = mushafPlace();
   s.textContent = p.s
-    ? 'تكمل من: سورة ' + quranSurahName(p.s) + ' · آية ' + mfNum(p.a)
+    ? 'وصلت هنا · سورة ' + quranSurahName(p.s) + ' · آية ' + mfNum(p.a)
     : '١١٤ سورة · الرسم العثماني';
 }
 
@@ -12088,6 +12108,179 @@ function printEntry() {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   window.addEventListener('load', boot);
+})();
+/* ============================================================
+   «وصلت هنا» — علامة الوقفة في الكتاب
+   رياض الصالحين والسعدي بيتفتحوا من المكتبة كشيت طويل، فالمكان
+   اللي وقف عنده أحمد بيتحفظ (القطعة + البُعد عن أولها)، والشيت
+   بيرجع لنفس المكان، وفيه خط رفيع في النص بيقول: وصلت هنا.
+   المصحف عنده موضعه (سورة + آية) في 9h.
+   ============================================================ */
+
+function hereSpot() {
+  if (!S.here || typeof S.here !== 'object') S.here = { id: '', y: 0, at: 0 };
+  return S.here;
+}
+
+function hereEntry() {
+  var h = hereSpot();
+  if (!h.id) return null;
+  var list = (S.entries || []);
+  for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === h.id) return list[i];
+  try {
+    var en = (typeof EN_LIB !== 'undefined' && EN_LIB && EN_LIB.entries) || [];
+    for (var j = 0; j < en.length; j++) if (en[j] && en[j].id === h.id) return en[j];
+  } catch (e) {}
+  return null;
+}
+
+function hereTitle(en) {
+  if (!en) return '';
+  var t = '';
+  try { t = (typeof entryTitle === 'function' && entryTitle(en)) || ''; } catch (e) {}
+  if (!t) t = en.title || '';
+  return String(t).trim();
+}
+
+/* المكان اللي في الشيت دلوقتي */
+function hereMark() {
+  var en = (typeof crdState !== 'undefined' && crdState) ? crdState.entry : null;
+  if (!en) { toast('افتح كتاب الأول'); return; }
+  var sc = document.getElementById('crdScroll');
+  var y = sc ? Math.round(sc.scrollTop || 0) : 0;
+  var h = hereSpot();
+  h.id = en.id; h.y = y; h.at = Date.now();
+  S.crdPos = S.crdPos || {};
+  S.crdPos[en.id] = y;
+  try { save(); } catch (e) { try { saveNow(); } catch (e2) {} }
+  herePaint({ scroll: true });
+  toast('وصلت هنا');
+}
+
+/* خط رفيع في النص عند الفقرة اللي وقف عندها */
+function herePaint(opts) {
+  opts = opts || {};
+  var en = (typeof crdState !== 'undefined' && crdState) ? crdState.entry : null;
+  var body = document.getElementById('crdBody');
+  if (!body) return;
+  var old = document.getElementById('crdHere');
+  if (old) old.remove();
+  var h = hereSpot();
+  if (!en || !h.id || h.id !== en.id) return;
+  var kids = Array.prototype.slice.call(body.children).filter(function (k) { return k.offsetHeight > 0; });
+  if (!kids.length) return;
+  var y = h.y || 0;
+  var target = kids[0];
+  for (var i = 0; i < kids.length; i++) {
+    if (kids[i].offsetTop >= y) { target = kids[i]; break; }
+    target = kids[i];
+  }
+  var line = el('div', 'crd-here');
+  line.id = 'crdHere';
+  line.innerHTML = '<span class="crd-here-k">وصلت هنا</span>' +
+    '<button class="crd-here-top" id="crdHereTop" type="button">من الأول</button>';
+  target.parentNode.insertBefore(line, target);
+  var b = document.getElementById('crdHereTop');
+  if (b) b.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    var sc = document.getElementById('crdScroll');
+    if (sc) sc.scrollTop = 0;
+    var hh = hereSpot(); hh.id = ''; hh.y = 0; hh.at = Date.now();
+    if (en && S.crdPos) delete S.crdPos[en.id];
+    try { save(); } catch (e) { try { saveNow(); } catch (e2) {} }
+    herePaint();
+    toast('من الأول');
+  });
+  if (opts.scroll) {
+    var sc2 = document.getElementById('crdScroll');
+    if (sc2) {
+      var place = function () {
+        var hd = document.querySelector('.crd-head');
+        var hh2 = hd ? Math.round(hd.getBoundingClientRect().height) : 0;
+        var sr = sc2.getBoundingClientRect(), lr = line.getBoundingClientRect();
+        var top = Math.round(sc2.scrollTop + (lr.top - sr.top) - hh2 - 18);
+        sc2.scrollTop = Math.max(0, top);
+      };
+      place();
+      requestAnimationFrame(place);
+      setTimeout(place, 220);
+      setTimeout(place, 620);
+    }
+  }
+}
+
+/* زر العلامة في الشريط السفلي جنب ★ — أيقونة علامة، من غير كلام */
+function hereBoot() {
+  var b = document.getElementById('crdHereBtn');
+  if (!b) {
+    b = el('button', 'crd-bm');
+    b.id = 'crdHereBtn';
+    b.type = 'button';
+    b.setAttribute('aria-label', 'علّم هنا');
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21z"></path></svg>';
+    b.addEventListener('click', function (ev) { ev.stopPropagation(); hereMark(); });
+    var read = document.getElementById('crdQRead');
+    var bar = document.querySelector('.crd-bar');
+    if (read) read.insertBefore(b, read.firstChild);
+    else if (bar) bar.appendChild(b);
+    else document.body.appendChild(b);
+  }
+  var en = (typeof crdState !== 'undefined' && crdState) ? crdState.entry : null;
+  var isBook = !!(en && en.zone && en.rtl && en.kind !== 'quote');
+  b.style.display = isBook ? '' : 'none';
+  herePaint({ scroll: true });
+}
+
+(function () {
+  if (typeof openCard === 'function') {
+    var _open = openCard;
+    openCard = function () {
+      var r = _open.apply(this, arguments);
+      setTimeout(function () { try { hereBoot(); } catch (e) {} }, 80);
+      setTimeout(function () { try { herePaint({ scroll: true }); } catch (e) {} }, 950);
+      return r;
+    };
+  }
+
+  /* شيب المكتبة: «وصلت هنا · العنوان» فوق الأقسام، بيفتح الكتاب على وقفته */
+  function libBoot() {
+    var feed = document.getElementById('libFeed');
+    if (!feed) return;
+    var row = feed.parentNode;
+    if (!row || document.getElementById('libHere')) return;
+    var en = hereEntry();
+    if (!en) return;
+    var b = el('button', 'chip lib-here', 'وصلت هنا · ' + esc(hereTitle(en)));
+    b.id = 'libHere';
+    b.type = 'button';
+    b.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      try { closeSheet(); } catch (e) {}
+      setTimeout(function () { openCard(en, null); }, 120);
+    });
+    row.insertBefore(b, row.firstChild);
+  }
+  if (typeof openLibrary === 'function') {
+    var _lib = openLibrary;
+    openLibrary = function () {
+      var r = _lib.apply(this, arguments);
+      setTimeout(function () { try { libBoot(); } catch (e) {} }, 90);
+      return r;
+    };
+  }
+
+  /* شبكة أمان: لو الشيت اتفتح من مسار تاني، بنجهّز الزر برضه */
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    var card = t && t.closest ? t.closest('.lib-card') : null;
+    if (!card) return;
+    setTimeout(function () { try { hereBoot(); } catch (e) {} }, 450);
+    setTimeout(function () { try { herePaint({ scroll: true }); } catch (e) {} }, 950);
+  }, true);
+
+  window.addEventListener('load', function () {
+    setTimeout(function () { try { libBoot(); } catch (e) {} }, 300);
+  });
 })();
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
