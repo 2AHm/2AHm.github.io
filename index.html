@@ -5187,6 +5187,32 @@ function unseenOnly(kind, all, keyOf) {
   if (!pool.length && all.length) { S.seen[kind] = {}; pool = all.slice(); }
   return pool;
 }
+/* دايرة واحدة لكل حاجة: قصة، اقتباس، حلم، أي نص. الضغط عليها يعني خلصته،
+   والضغط تاني بيرجّعها. اللي عليها علامة مايجيش في المقدمة تاني. */
+function readCircle(kind, key, after) {
+  const rd = el('span', 'lib-read', '\u2713');
+  const paint = (on) => {
+    rd.style.cssText = 'position:absolute; top:10px; left:10px; width:27px; height:27px; border-radius:50%;' +
+      'display:flex; align-items:center; justify-content:center; font-size:14px; line-height:1;' +
+      'border:1.5px solid ' + (on ? 'var(--accent)' : 'var(--line)') + ';' +
+      'background:' + (on ? 'var(--accent)' : 'transparent') + ';' +
+      'color:' + (on ? '#fff' : 'transparent') + ';';
+  };
+  paint(isSeen(kind, key));
+  rd.setAttribute('role', 'button');
+  rd.setAttribute('aria-label', '\u062a\u0645\u062a \u0627\u0644\u0642\u0631\u0627\u0621\u0629');
+  rd.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const m = seenMap(kind);
+    if (m[key]) { delete m[key]; } else { m[key] = Date.now(); }
+    saveSoon();
+    paint(!!m[key]);
+    if (after) after(!!m[key]);
+  });
+  return rd;
+}
+
 function quoteKey(q) { return (q.group || '') + '|' + (q.text || '').slice(0, 40); }
 
 function pickBankQuote() {
@@ -5196,14 +5222,14 @@ function pickBankQuote() {
   if (!pool.length) return null;
   if (t.quotePick) {
     const pinned = pool.filter(x => quoteKey(x) === t.quotePick)[0];
-    if (pinned) return pinned;
+    if (pinned && !isSeen('quote', quoteKey(pinned))) return pinned;
+    t.quotePick = null;
   }
   const unseen = unseenOnly('quote', pool, quoteKey);
   const d = new Date();
   const seed = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate() + (t.qShift || 0);
   const q = unseen[seed % unseen.length];
   t.quotePick = quoteKey(q);
-  markSeen('quote', t.quotePick);
   saveSoon();
   return q;
 }
@@ -5216,7 +5242,18 @@ function renderBankQuote() {
   if (!q) {
     box.appendChild(el('div', 't-empty', 'مفيش مجموعة مفتوحة. افتح واحدة من تحت.'));
   } else {
-    box.appendChild(el('div', 't-eyebrow', 'قليل اليوم'));
+    const qrow = el('div', '');
+    qrow.style.cssText = 'position:relative; display:flex; align-items:center; justify-content:space-between; gap:10px';
+    qrow.appendChild(el('div', 't-eyebrow', 'قليل اليوم'));
+    qrow.appendChild(readCircle('quote', quoteKey(q), (on) => {
+      if (!on) return;
+      const tq = todayState();
+      tq.qShift = (tq.qShift || 0) + 1;
+      tq.quotePick = null;
+      saveNow();
+      renderToday();
+    }));
+    box.appendChild(qrow);
     const gnote = QUOTE_GROUP_NOTES[q.group];
     if (gnote) box.appendChild(el('div', 'q-note', esc(gnote)));
     const arabicQuote = /[\u0600-\u06FF]/.test(q.text || '');
@@ -5304,32 +5341,13 @@ function cardList(host, items) {
         '<i></i><span>' + ar(mins) + ' ' + pluralAr(mins, 'دقيقة', 'دقيقتان', 'دقائق') + '</span>' +
         ((e.vocab || []).length ? '<i></i><span>مفردات</span>' : '') +
       '</div>';
-    const rd = el('span', 'lib-read', '\u2713');
-    const paintRd = (on) => {
-      rd.style.cssText = 'position:absolute; top:10px; left:10px; width:27px; height:27px; border-radius:50%;' +
-        'display:flex; align-items:center; justify-content:center; font-size:14px; line-height:1;' +
-        'border:1.5px solid ' + (on ? 'var(--accent)' : 'var(--line)') + ';' +
-        'background:' + (on ? 'var(--accent)' : 'transparent') + ';' +
-        'color:' + (on ? '#fff' : 'transparent') + ';';
-    };
-    paintRd(isSeen('en', e.id));
-    rd.setAttribute('role', 'button');
-    rd.setAttribute('aria-label', '\u062a\u0645\u062a \u0627\u0644\u0642\u0631\u0627\u0621\u0629');
-    rd.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const m = seenMap('en');
-      if (m[e.id]) { delete m[e.id]; } else { m[e.id] = Date.now(); }
-      saveSoon();
-      paintRd(!!m[e.id]);
-      if (m[e.id]) {
-        const t2 = todayState();
-        if (t2.enPick === e.id) t2.enPick = null;
-        saveSoon();
-        renderToday();
-      }
-    });
-    card.appendChild(rd);
+    card.appendChild(readCircle('en', e.id, (on) => {
+      if (!on) return;
+      const tc = todayState();
+      if (tc.enPick === e.id) tc.enPick = null;
+      saveNow();
+      renderToday();
+    }));
     card.addEventListener('click', () => { closeSheet(); openCard(e, card); });
     host.appendChild(card);
   });
@@ -5581,6 +5599,15 @@ function renderToday() {
       page.appendChild(el('div', 'hp-foot', 'افتح الصفحة'));
       page.addEventListener('click', () => openCard(pass, page));
       box.appendChild(page);
+      box.style.position = 'relative';
+      box.appendChild(readCircle('en', pass.id, (on) => {
+        if (!on) return;
+        const te = todayState();
+        te.enPick = null;
+        te.enShift = (te.enShift || 0) + 1;
+        saveNow();
+        renderToday();
+      }));
       const acts = el('div', 't-actions');
       acts.appendChild(quietLine('اختار قصة', () => openLibrary()));
       acts.appendChild(quietLine('المكتبة', () => openLibrary()));
@@ -5762,7 +5789,6 @@ function crdBodyHtml(entry) {
 }
 
 function openQuoteCard(q) {
-  try { markSeen('quote', quoteKey(q)); } catch (e) {}
   if (!q) return;
   const by = [q.author, q.source].filter(Boolean).join(' · ');
   openCard({
