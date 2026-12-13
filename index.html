@@ -663,6 +663,11 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .hl-float{position:fixed; z-index:96; background:var(--ink); color:var(--bg); padding:9px 18px; border-radius:999px; font-size:13px; box-shadow:0 8px 24px -12px rgba(0,0,0,.5); display:none}
 .hl-float.on{display:block; animation:fadeUp .16s var(--ease)}
 
+/* تفسير السعدي: الآية بسطرها والتفسير تحتها */
+.crd.rtl-body .crd-body p.tf-aya-line{font-family:'RafiqQuran',serif; font-size:20px; line-height:2.5;
+  text-align:right; color:var(--ink); margin:0 0 6px}
+.crd.rtl-body .crd-body p.tf-para{font-family:'RafiqNum','Amiri',serif; font-size:18.5px; line-height:2.05;
+  text-align:justify; color:var(--ink2); margin:0 0 20px; padding:0 2px}
 /* زرار حفظ المقطع: بيظهر بس لما يكون في تظليل جوه حديث */
 .ry-selbar{position:fixed; left:50%; bottom:104px; z-index:95; display:none; align-items:center; gap:8px;
   padding:11px 18px; border:0; border-radius:99px; background:var(--accent); color:#fff; font-family:inherit;
@@ -5328,7 +5333,27 @@ function renderQuotes() {
     }
   });
 
-  var made = [quranZone, hadithZone, mine, bank];
+  var tafZone = zoneBlock({
+    title: 'اقتباسات تفسيرية',
+    sub: (S.tSaves || []).length ? ar(S.tSaves.length) + ' اقتباس' : 'لسه فاضي',
+    build: function (body) {
+      var list = (S.tSaves || []).slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+      if (!list.length) {
+        body.appendChild(el('div', 'lib-empty', '<span class="em-title">لسه مفيش تفسير محفوظ</span>افتح تفسير السعدي من مكتبتك، واضغط على الفقرة تحفظها، أو ظلّل جملة تحفظها لوحدها.'));
+        return;
+      }
+      list.forEach(function (v) {
+        body.appendChild(objectCard({
+          num: ar(v.a),
+          title: 'سورة ' + quranSurahName(v.s) + ' · آية ' + ar(v.a),
+          sub: (v.part ? 'مقطع: ' : '') + String(v.t || '').slice(0, 90),
+          onOpen: function () { if (typeof openTafsir === 'function') openTafsir(v.s, v.a); }
+        }));
+      });
+    }
+  });
+
+  var made = [quranZone, hadithZone, tafZone, mine, bank];
   made.forEach(function (z) {
     z.querySelector('.lib-head').addEventListener('click', function () {
       var was = z.classList.contains('open');
@@ -5338,6 +5363,7 @@ function renderQuotes() {
   });
   box.appendChild(quranZone);
   box.appendChild(hadithZone);
+  box.appendChild(tafZone);
   box.appendChild(mine);
   box.appendChild(bank);
 }
@@ -7373,8 +7399,11 @@ function openCard(entry, fromEl) {
     body.innerHTML = (entry.ar || []).map((p, i) => {
       const k = entry.arKind ? entry.arKind[i] : null;
       const n = entry.arNum ? entry.arNum[i] : '';
+      if (k === 2) return '<p class="tf-aya-line">' + esc(p) + '</p>';
       if (k === 1) return '<p class="ry-hadith"' + (n ? ' data-n="' + esc(String(n)) + '"' : '') + '>' + esc(p) + '</p>';
-      if (k === 0) return '<p class="ry-text">' + esc(p) + '</p>';
+      if (k === 0) return entry.tf
+        ? '<p class="tf-para"' + (n ? ' data-a="' + esc(String(n)) + '"' : '') + '>' + esc(p) + '</p>'
+        : '<p class="ry-text">' + esc(p) + '</p>';
       return '<p>' + esc(p) + '</p>';
     }).join('');
     if (entry.arKind && typeof riyadHadithTap === 'function') {
@@ -7388,6 +7417,19 @@ function openCard(entry, fromEl) {
           var m = txt.match(/^([\u0660-\u0669]+)\s*\u00b7\s*/);
           var num = m ? m[1] : '';
           riyadHadithTap(entry, num, m ? txt.slice(m[0].length) : txt);
+        });
+      });
+      rySelBind();
+    }
+    if (entry.tf) {
+      Array.prototype.forEach.call(body.querySelectorAll('p.tf-para'), function (pp) {
+        pp.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var sel = window.getSelection();
+          if (sel && String(sel).trim().length > 3) return;
+          var a = parseInt(pp.getAttribute('data-a'), 10) || 0;
+          var added = tafSaveQuote(entry.s, a, pp.textContent || '', false);
+          if (typeof toast === 'function') toast(added ? 'التفسير اتحفظ · هتلاقيه في اقتباسات تفسيرية' : 'التفسير اتشال');
         });
       });
       rySelBind();
@@ -7578,6 +7620,14 @@ function rySelHide() { var b = document.getElementById('rySelBar'); if (b) b.cla
 function rySelSave() {
   var e = RY_SEL.entry, txt = RY_SEL.text;
   if (!e || !txt) return;
+  if (RY_SEL.kind === 'taf') {
+    var addedT = tafSaveQuote(e.s, parseInt(RY_SEL.num, 10) || 0, txt, true);
+    if (typeof toast === 'function') toast(addedT ? 'المقطع اتحفظ · اقتباسات تفسيرية' : 'المقطع اتشال');
+    var s2 = window.getSelection(); if (s2) { try { s2.removeAllRanges(); } catch (err) {} }
+    RY_SEL.text = '';
+    rySelHide();
+    return;
+  }
   var num = RY_SEL.num || '';
   var key = e.id + '#' + num + '@' + txt.length + '-' + txt.slice(0, 24);
   var list = riyadSavedHadiths(), at = -1;
@@ -7598,17 +7648,20 @@ function rySelCheck() {
   if (txt.length < 4) { rySelHide(); return; }
   var node = sel.anchorNode;
   while (node && node.nodeType === 3) node = node.parentNode;
-  var pp = (node && node.closest) ? node.closest('p.ry-hadith') : null;
+  var pp = (node && node.closest) ? node.closest('p.ry-hadith, p.tf-para') : null;
   var bodyEl = document.getElementById('crdBody');
   if (!pp || !bodyEl || !bodyEl.contains(pp)) { rySelHide(); return; }
   var full = pp.textContent || '';
   var m = full.match(/^([\u0660-\u0669]+)\s*\u00b7\s*/);
+  RY_SEL.kind = pp.classList.contains('tf-para') ? 'taf' : 'hadith';
   RY_SEL.entry = crdState.entry;
-  RY_SEL.num = m ? m[1] : '';
+  RY_SEL.num = RY_SEL.kind === 'taf' ? (pp.getAttribute('data-a') || '') : (m ? m[1] : '');
   RY_SEL.text = txt;
   var bar = rySelBar();
   var sub = bar.querySelector('.ry-selbar-s');
-  if (sub) sub.textContent = (RY_SEL.num ? 'حديث ' + RY_SEL.num : '');
+  if (sub) sub.textContent = RY_SEL.kind === 'taf'
+    ? (RY_SEL.num ? 'آية ' + mfNum(parseInt(RY_SEL.num, 10) || 0) : '')
+    : (RY_SEL.num ? 'حديث ' + RY_SEL.num : '');
   bar.classList.add('on');
 }
 function rySelBind() {
@@ -9252,7 +9305,13 @@ function wirdQuranBlock(r, opts) {
   });
   box.appendChild(body);
   var tf = tafWirdBlock(r.s, r.from, r.to);
-  if (tf) box.appendChild(tf);
+  if (tf) {
+    box.appendChild(tf);
+    /* من الورد للكتاب: نفس النص، بس بفهرس وقراءة كاملة */
+    var tgo = el('button', 'wird-open', 'افتح تفسير السعدي');
+    tgo.addEventListener('click', function () { if (typeof openTafsir === 'function') openTafsir(r.s, r.from); });
+    box.appendChild(tgo);
+  }
   var go = el('button', 'wird-open', 'افتح في المصحف');
   go.addEventListener('click', function () { openMushaf(r); });
   box.appendChild(go);
@@ -9531,6 +9590,104 @@ function riyadHintLine(entry) {
     riyadInstall();
     var b = document.getElementById('openRiyad');
     if (b && !b._wired) { b._wired = 1; b.addEventListener('click', openRiyad); }
+  }
+  boot();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  window.addEventListener('load', boot);
+})();
+/* ================= تفسير السعدي — كتاب في المكتبة =================
+   نفس النص اللي جوه المصحف (9j)، بس هنا كتاب كامل: فهرس بالسور،
+   وقارئ بيحط الآية وتحتها تفسيرها، ومكان للحفظ في «اقتباسات تفسيرية». */
+var TAF_ZONE = 'تفسير السعدي';
+
+function tafAr(s) {
+  if (!tafLoad()) return { ar: [], arKind: [], arNum: [] };
+  var blocks = TAF_BY[s] || [], out = [], kinds = [], nums = [];
+  blocks.forEach(function (b) {
+    var segs = tafSegments(b.t), byN = {}, intro = '';
+    segs.forEach(function (sg) { if (sg.n === 0) intro = sg.t; else byN[sg.n] = sg.t; });
+    var ayas = [];
+    try { ayas = quranAyahs(s, b.from, b.to); } catch (e) { ayas = []; }
+    if (!ayas.length) {
+      if (intro) { out.push(intro); kinds.push(0); nums.push(b.from); }
+      return;
+    }
+    ayas.forEach(function (x) {
+      out.push(x.t + ' \uFD3F' + mfNum(x.a) + '\uFD3E');
+      kinds.push(2); nums.push(x.a);
+      var t = byN[x.a] || (x.a === b.from ? intro : '') || '';
+      if (t) { out.push(t); kinds.push(0); nums.push(x.a); }
+    });
+  });
+  return { ar: out, arKind: kinds, arNum: nums };
+}
+
+function tafEntries() {
+  if (!tafLoad()) return [];
+  var out = [];
+  for (var s = 1; s <= 114; s++) {
+    if (!(TAF_BY[s] || []).length) continue;
+    (function (sn) {
+      var e = {
+        id: 'tf-' + sn, zone: TAF_ZONE, kind: 'book', rtl: true, origin: 'app', tf: true, s: sn,
+        title: 'سورة ' + quranSurahName(sn),
+        section: TAF_ZONE
+      };
+      var built = null;
+      Object.defineProperty(e, 'ar', { get: function () { if (!built) built = tafAr(sn); return built.ar; }, configurable: true });
+      Object.defineProperty(e, 'arKind', { get: function () { if (!built) built = tafAr(sn); return built.arKind; }, configurable: true });
+      Object.defineProperty(e, 'arNum', { get: function () { if (!built) built = tafAr(sn); return built.arNum; }, configurable: true });
+      out.push(e);
+    })(s);
+  }
+  return out;
+}
+
+function tafInstall() {
+  if (typeof EN_LIB === 'undefined' || !EN_LIB.entries) return false;
+  var have = {};
+  EN_LIB.entries.forEach(function (e) { if (e && e.id) have[e.id] = 1; });
+  var add = tafEntries().filter(function (e) { return !have[e.id]; });
+  if (!add.length) return true;
+  EN_LIB.entries = EN_LIB.entries.concat(add);
+  if (!EN_LIB.zones) EN_LIB.zones = [];
+  var found = false;
+  EN_LIB.zones.forEach(function (z) { if (z && z.name === TAF_ZONE) found = true; });
+  if (!found) EN_LIB.zones.splice(1, 0, { name: TAF_ZONE, subs: [] });
+  return true;
+}
+
+function tafEntryFor(s) {
+  return (EN_LIB.entries || []).filter(function (e) { return e && e.id === 'tf-' + s; })[0] || null;
+}
+function openTafsir(s, a) {
+  var e = tafEntryFor(s);
+  if (!e) return;
+  openCard(e, null);
+  if (a) setTimeout(function () {
+    var p = document.querySelector('#crdBody p.tf-para[data-a="' + a + '"]');
+    if (p && p.scrollIntoView) p.scrollIntoView({ block: 'center' });
+  }, 220);
+}
+
+/* حفظ اقتباس تفسيري: السورة ورقم الآية بيفضلوا معاه */
+function tafSaveQuote(s, a, text, part) {
+  if (!S.tSaves) S.tSaves = [];
+  var key = 'tf-' + s + '#' + a + (part ? '@' + text.length + '-' + text.slice(0, 20) : '');
+  for (var i = 0; i < S.tSaves.length; i++) {
+    if (S.tSaves[i].id === key) { S.tSaves.splice(i, 1); try { saveNow(); } catch (e) {} return false; }
+  }
+  S.tSaves.push({ id: key, s: s, a: a, t: text || '', part: !!part, at: Date.now() });
+  try { saveNow(); } catch (e) {}
+  return true;
+}
+
+/* التركيب */
+(function () {
+  function boot() {
+    tafInstall();
+    var b = document.getElementById('openTafsir');
+    if (b && !b._wired) { b._wired = 1; b.addEventListener('click', function () { openTafsir(1, 1); }); }
   }
   boot();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
