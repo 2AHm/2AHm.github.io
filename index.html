@@ -927,6 +927,15 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
   opacity:.8; cursor:pointer; text-align:start; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .az-src-full{font-size:14px; line-height:1.9; color:var(--ink2); direction:rtl}
 /* أقسام زيادة تحت الصباح والمساء: سطور هادية، مش كنترول تاني */
+.lib-where{display:block; font-size:11px; color:var(--ink3); margin-top:3px}
+.toc-resume{margin:2px 0 6px}
+.toc-grp{font-size:11.5px; color:var(--ink3); margin:16px 2px 4px; padding-bottom:6px; border-bottom:1px solid var(--line)}
+.toc-list{max-height:none}
+.toc-row{display:flex; align-items:baseline; gap:10px; width:100%; background:none; border:0; border-bottom:1px solid var(--line);
+  padding:11px 2px; font-family:inherit; font-size:14px; color:var(--ink); text-align:start; cursor:pointer}
+.toc-n{font-size:11px; color:var(--ink3); min-width:22px}
+.toc-t{flex:1}
+.toc-p{font-size:11px; color:var(--ink3); white-space:nowrap}
 .lib-cnt{font-size:11.5px; color:var(--ink3); margin-inline-start:8px}
 .lib-group{font-size:11.5px; color:var(--ink3); letter-spacing:.02em; margin:16px 2px 2px; padding-bottom:6px; border-bottom:1px solid var(--line)}
 .lib-group:first-child{margin-top:2px}
@@ -1575,6 +1584,9 @@ body.warm-read .crd-here{border-color:#3A2E24}
 body.warm-read .crd-here-k{color:#B8A78F}
 body.warm-read .crd-here-t{color:#B8A78F}
 .crd-bar #crdQStar, .crd-bar #crdQRead{pointer-events:auto; display:flex; align-items:center; justify-content:center; gap:10px}
+.crd-posb{display:inline-flex; align-items:center; gap:5px; background:none; border:1px solid var(--line);
+  border-radius:999px; padding:4px 10px; font-family:inherit; font-size:11.5px; color:var(--ink3); cursor:pointer}
+.crd-posb svg{width:13px; height:13px}
 .crd-zoom{display:flex; gap:5px; align-items:center}
 .crd-zoom .crd-fsb{min-width:30px; height:30px; padding:0 6px; font-size:11.5px; border-radius:9px; opacity:.85}
 .rd-scrub{position:relative; padding:10px 18px 2px; touch-action:none}
@@ -1850,6 +1862,11 @@ body.warm-read .crd-here-t{color:#B8A78F}
     <button class="mf-entry" id="openHayat">
       <span class="mf-entry-t">حياة الصحابة</span>
       <span class="mf-entry-s">٨٤٧ بابًا · أربعة مجلدات</span>
+    </button>
+
+    <button class="mf-entry" id="openRaheeq">
+      <span class="mf-entry-t">الرحيق المختوم</span>
+      <span class="mf-entry-s">٤٢٤ بابًا · السيرة النبوية · دار الفكر ٢٠٠٢م</span>
     </button>
 
     <button class="mf-entry" id="openJawahir">
@@ -7201,6 +7218,7 @@ function openLibrary() {
           if (!wasOpen) { ensure(); wrap.classList.add('open'); }
         });
         wrap.appendChild(head); wrap.appendChild(body); list.appendChild(wrap);
+        return wrap;
       };
       /* قسم فيه مئات الأبواب (رياض الصالحين ٣٧٢، السعدي ١١٤) كان بيتبني كله
          في نفس اللحظة. بنبنيه على دفعات صغيرة عشان مفيش تعليقة وقت الفتح. */
@@ -7242,13 +7260,24 @@ function openLibrary() {
         return en >= ar2 && en > 0 ? 'en' : 'ar';
       };
       /* مجموعتين بلغتهم: الإنجليزي لوحده، والكتب العربية لوحدها */
-      const mkZone = (z) => addZone(libZoneLabel(z.name), body => {
-        if (z.subs.length) {
-          addSubs(body, z.subs, z.name);
-        } else {
-          cardListChunked(body, EN_LIB.entries.filter(e => e.zone === z.name));
-        }
-      });
+      const mkZone = (z) => {
+        const wrap = addZone(libZoneLabel(z.name), body => {
+          if (z.subs.length) {
+            addSubs(body, z.subs, z.name);
+          } else {
+            cardListChunked(body, EN_LIB.entries.filter(e => e.zone === z.name));
+          }
+        });
+        try {
+          const pos = (typeof bookPosGet === 'function') ? bookPosGet(z.name) : null;
+          if (wrap && pos && pos.t) {
+            const h = wrap.querySelector('.lib-head');
+            const line = el('span', 'lib-where', 'وقفت عند: ' + pos.t + (pos.r ? ' · ' + ar(Math.max(1, Math.round(pos.r * 100))) + '٪' : ''));
+            if (h) h.appendChild(line);
+          }
+        } catch (e) {}
+        return wrap;
+      };
       [['en', 'إنجليزي'], ['ar', 'عربي']].forEach(([lg, label]) => {
         const zs = EN_LIB.zones.filter(z => zoneLang(z.name) === lg);
         if (!zs.length) return;
@@ -7634,6 +7663,7 @@ function rdBuild() {
       '<div class="crd-head">' +
         '<button class="rd-x" id="crdClose" aria-label="رجوع"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg>رجوع</button>' +
         '<span class="crd-sec" id="crdSec"></span>' +
+        '<button class="crd-posb" id="crdPos" type="button" style="display:none" aria-label="روح لمكاني في الكتاب"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-4.2L6 20z"></path></svg><span id="crdPosT">مكاني</span></button>' +
         '<span class="crd-zoom"><button class="crd-fsb" id="crdFsDown" aria-label="تصغير الخط" dir="ltr">ح−</button><button class="crd-fsb" id="crdFsUp" aria-label="تكبير الخط" dir="ltr">ح+</button>' +
           '<button class="crd-fsb crd-inkb" id="crdPen" aria-label="قلم على الاقتباس" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg></button>' +
           '<button class="crd-fsb crd-inkb" id="crdHl" aria-label="هايلايتر على الاقتباس" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17l7-7 3 3-7 7H7z"></path><path d="M13 5l6 6"></path><path d="M4 21h16"></path></svg></button>' +
@@ -8034,6 +8064,12 @@ function openCard(entry, fromEl) {
 
   bindCardFs();
   applyCardFs();
+  /* موضع الكتاب: بيتسجل أول ما الفصل يفتح، ويتحدّث مع التمرير */
+  try {
+    if (entry && entry.zone) bookPosSet(entry.zone, { id: entry.id, t: entry.title || '' });
+    paintPosBtn();
+    bindCardPos();
+  } catch (e) {}
   rdSheet(false);
   crdEl.classList.add('on');
   document.body.style.overflow = 'hidden';
@@ -8122,6 +8158,78 @@ function crdClose() {
   page.style.transform = 'scale(.985)';
   page.style.opacity = '.7';
   setTimeout(done, 200);
+}
+
+/* ================= موضع القراءة في كل كتاب =================
+   كل كتاب (كل قسم في المكتبة) بيفتكر مكانه لوحده: أي فصل، وقد إيه جوّاه.
+   الزرار في شريط القارئ بيرجّعه لنفس السطر، وسطر المكتبة بيقوله هو فين. */
+function bookPosAll() {
+  if (!S.bookPos || typeof S.bookPos !== 'object') S.bookPos = {};
+  return S.bookPos;
+}
+function bookPosGet(zone) {
+  if (!zone) return null;
+  var p = bookPosAll()[zone];
+  return (p && p.id) ? p : null;
+}
+function bookPosSet(zone, obj) {
+  if (!zone) return;
+  var all = bookPosAll();
+  var cur = all[zone] || {};
+  for (var k in obj) if (Object.prototype.hasOwnProperty.call(obj, k)) cur[k] = obj[k];
+  cur.at = Date.now();
+  all[zone] = cur;
+  try { saveSoon(); } catch (e) {}
+}
+function crdScrollEl() { return document.getElementById('crdScroll'); }
+function crdRatio() {
+  var sc = crdScrollEl();
+  if (!sc) return 0;
+  var max = sc.scrollHeight - sc.clientHeight;
+  if (max < 40) return 0;
+  return Math.max(0, Math.min(1, sc.scrollTop / max));
+}
+function saveCardPos() {
+  var e = crdState && crdState.entry;
+  if (!e || !e.zone) return;
+  bookPosSet(e.zone, { id: e.id, t: e.title || '', r: Math.round(crdRatio() * 100) / 100 });
+  try { paintPosBtn(); } catch (err) {}
+}
+function paintPosBtn() {
+  var b = document.getElementById('crdPos');
+  if (!b) return;
+  var e = crdState && crdState.entry;
+  var p = e && e.zone ? bookPosGet(e.zone) : null;
+  var same = !!(p && e && p.id === e.id && (p.r || 0) > 0.02);
+  b.style.display = same ? '' : 'none';
+  if (same) {
+    var t = document.getElementById('crdPosT');
+    if (t) t.textContent = 'مكاني ' + ar(Math.max(1, Math.round((p.r || 0) * 100))) + '٪';
+  }
+}
+function bindCardPos() {
+  var b = document.getElementById('crdPos');
+  if (b && !b.__b) {
+    b.__b = 1;
+    b.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var e = crdState && crdState.entry;
+      var p = e && e.zone ? bookPosGet(e.zone) : null;
+      var sc = crdScrollEl();
+      if (!p || !sc) return;
+      var max = sc.scrollHeight - sc.clientHeight;
+      sc.scrollTop = Math.round((p.r || 0) * Math.max(0, max));
+      toast('رجعت لمكانك · ' + ar(Math.max(1, Math.round((p.r || 0) * 100))) + '٪ من الفصل');
+    });
+  }
+  var sc = crdScrollEl();
+  if (sc && !sc.__pb) {
+    sc.__pb = 1;
+    sc.addEventListener('scroll', function () {
+      if (sc.__pt) clearTimeout(sc.__pt);
+      sc.__pt = setTimeout(saveCardPos, 450);
+    }, { passive: true });
+  }
 }
 
 /* ================= حجم خط القراءة ================= */
@@ -14495,7 +14603,8 @@ function openRiyad() {
    ============================================================ */
 var BOOK_DEFS = [
   { key: 'hayat', zone: 'حياة الصحابة', raw: '__HAYATRAW_JSON', pfx: 'hp' },
-  { key: 'jawahir', zone: 'جواهر الأدب', raw: '__JAWRAW_JSON', pfx: 'jw' }
+  { key: 'jawahir', zone: 'جواهر الأدب', raw: '__JAWRAW_JSON', pfx: 'jw' },
+  { key: 'raheeq', zone: 'الرحيق المختوم', raw: '__RAHEEQRAW_JSON', pfx: 'rq' }
   /* الجامع بين الصحيحين: مكانه هنا لما النص يبقى سليم */
 ];
 var BOOK_DATA = {};
@@ -14611,12 +14720,79 @@ function bookOpen(def) {
   });
 }
 
+/* ===== الرحيق المختوم: فهرس الأبواب والفصول =====
+   زرار واحد في «اقرأ» بيفتح الفهرس، ومنه يدخل على أي باب بلمسة. */
+function bookDefByKey(key) {
+  for (var i = 0; i < BOOK_DEFS.length; i++) if (BOOK_DEFS[i].key === key) return BOOK_DEFS[i];
+  return null;
+}
+
+function openBookToc(key, title, subline) {
+  var def = bookDefByKey(key);
+  if (!def) return;
+  bookEnsure(def, function (ok) {
+    if (!ok) { __corpusSorry(); return; }
+    var all = bookEntries(def);
+    var groups = [], byName = {};
+    all.forEach(function (e) {
+      var g = (e.sub || e.zone || '');
+      if (!byName[g]) { byName[g] = { name: g, items: [] }; groups.push(byName[g]); }
+      byName[g].items.push(e);
+    });
+    var pos = (typeof bookPosGet === 'function') ? bookPosGet(def.zone) : null;
+    var head = '<h2 id="tocTitle">' + esc(title) + '</h2>' +
+      '<div class="sh-sub">' + esc(subline || '') + '</div>' +
+      (pos && pos.t ? '<button class="chip toc-resume" id="tocResume" type="button">كمّل من حيث وقفت · ' + esc(pos.t) + '</button>' : '') +
+      '<input class="sheet-ta" id="tocSearch" type="search" dir="auto" placeholder="دوّر على باب…" style="min-height:0;height:46px;margin:10px 0 6px">' +
+      '<div class="toc-list" id="tocList"></div>';
+    openSheet(head, function (sh) {
+      var list = $('#tocList', sh);
+      var paint = function (q) {
+        list.innerHTML = '';
+        var ql = (q || '').trim();
+        groups.forEach(function (gr) {
+          var items = gr.items.filter(function (e) { return !ql || (e.title || '').indexOf(ql) > -1; });
+          if (!items.length) return;
+          list.appendChild(el('div', 'toc-grp', esc(gr.name)));
+          items.forEach(function (e, ix) {
+            var b = el('button', 'toc-row');
+            b.type = 'button';
+            b.innerHTML = '<span class="toc-n">' + ar(ix + 1) + '</span>' +
+              '<span class="toc-t">' + esc(e.title || '') + '</span>' +
+              (e.bkPage ? '<span class="toc-p">ص ' + ar(e.bkPage) + '</span>' : '');
+            b.addEventListener('click', function () { closeSheet(); openCard(e, null); });
+            list.appendChild(b);
+          });
+        });
+        if (!list.children.length) list.appendChild(el('div', 'area-note', 'مفيش باب بالاسم ده.'));
+      };
+      paint('');
+      var inp = $('#tocSearch', sh);
+      if (inp) inp.addEventListener('input', function () { paint(inp.value); });
+      var rs = $('#tocResume', sh);
+      if (rs) rs.addEventListener('click', function () {
+        var p2 = bookPosGet(def.zone);
+        var e2 = null;
+        all.forEach(function (x) { if (x.id === (p2 && p2.id)) e2 = x; });
+        closeSheet();
+        if (e2) openCard(e2, null);
+      });
+    });
+  });
+}
+
 /* الأزرار في شاشة اقرأ */
 (function () {
   function boot() {
     BOOK_DEFS.forEach(function (def) {
       var b = document.getElementById('open' + def.key.charAt(0).toUpperCase() + def.key.slice(1));
-      if (b && !b._wired) { b._wired = 1; b.addEventListener('click', function () { bookOpen(def); }); }
+      if (b && !b._wired) {
+        b._wired = 1;
+        b.addEventListener('click', function () {
+          if (def.key === 'raheeq') { openBookToc('raheeq', 'الرحيق المختوم', 'فهرس الأبواب والفصول · طبعة دار الفكر ٢٠٠٢م'); return; }
+          bookOpen(def);
+        });
+      }
     });
   }
   boot();
