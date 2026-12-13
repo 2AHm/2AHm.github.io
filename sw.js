@@ -41,6 +41,10 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  /* ملف تحميل زي rafiq.apk: لازم يروح للشبكة على طول. من غير السطر ده
+     التنقل ليه بيتحسب navigation فبيرجع الصفحة من الكاش بدل ما ينزّل الملف. */
+  if (req.mode === 'navigate' && /\.(apk|zip|pdf)$/i.test(url.pathname)) return;
+
   /* الصفحة: من الكاش على طول، ولو مفيش كاش (أول مرة) من الشبكة */
   if (req.mode === 'navigate') {
     e.respondWith(
