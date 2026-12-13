@@ -1,14 +1,18 @@
 /* رفيق — service worker
-   القاعدة: الصفحة نفسها دايمًا من الشبكة لو موجودة، والكاش بس لو مفيش نت. */
+   القاعدة: الصفحة بتتقدم من الكاش على طول، عشان الفتح يبقى فوري ومفيش تحميل
+   تاني لكل حاجة في كل مرة. النسخة الجديدة بتوصل لوحدها لما المتصفح يلاقي
+   الـ sw.js اتغير: بيعمل كاش جديد باسم البيلد الجديد ويجهّز فيه الصفحة.
+   الملفات التقيلة (النص، التفسير، رياض، الاقتباسات، الخطوط) ليها كاش ثابت
+   مش بيتمسح مع كل بيلد، وبتتحدث في الخلفية بهدوء. */
 const CACHE = 'rafiq-9b177e2b';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './icon-180.png'];
+const DATA = 'rafiq-data-1';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './icon-180.png'];
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
-  /* التحميل الأول لازم يتخطى كاش المتصفح، وإلا الكاش الجديد بيتعمر من index.html قديم */
   e.waitUntil(
     caches.open(CACHE)
-      .then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
+      .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
       .catch(() => {})
   );
 });
@@ -16,10 +20,16 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys
+        .filter((k) => k !== CACHE && k !== DATA)
+        .map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
+
+function isData(url) {
+  return url.pathname.indexOf('/data/') > -1 || url.pathname.indexOf('/fonts/') > -1;
+}
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
@@ -27,18 +37,43 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  /* الصفحة: من الكاش على طول، ولو مفيش كاش (أول مرة) من الشبكة */
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req, { cache: 'reload' })
-        .then((res) => { caches.open(CACHE).then((c) => c.put(req, res.clone())); return res; })
-        .catch(() => caches.match(req).then((m) => m || caches.match('./index.html')))
+      caches.open(CACHE).then((c) =>
+        c.match(req).then((m) => m || c.match('./index.html')).then((m) => {
+          if (m) return m;
+          return fetch(req, { cache: 'reload' }).then((res) => {
+            if (res && res.ok) c.put(req, res.clone());
+            return res;
+          });
+        })
+      ).catch(() => fetch(req))
     );
     return;
   }
 
+  /* نص المصحف والتفسير والاقتباسات والخطوط: كاش ثابت + تحديث في الخلفية */
+  if (isData(url)) {
+    e.respondWith(
+      caches.open(DATA).then((c) =>
+        c.match(req).then((m) => {
+          const net = fetch(req).then((res) => {
+            if (res && res.ok) c.put(req, res.clone());
+            return res;
+          }).catch(() => null);
+          if (m) { e.waitUntil(net); return m; }
+          return net.then((res) => res || new Response('', { status: 504 }));
+        })
+      )
+    );
+    return;
+  }
+
+  /* الباقي: كاش، ولو مفيش نجيب من الشبكة ونحفظ */
   e.respondWith(
     caches.match(req).then((m) => m || fetch(req).then((res) => {
-      caches.open(CACHE).then((c) => c.put(req, res.clone()));
+      if (res && res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()));
       return res;
     }).catch(() => m))
   );
