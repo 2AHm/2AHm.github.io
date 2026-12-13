@@ -5307,10 +5307,11 @@ function unseenOnly(kind, all, keyOf) {
 }
 /* دايرة واحدة لكل حاجة: قصة، اقتباس، حلم، أي نص. الضغط عليها يعني خلصته،
    والضغط تاني بيرجّعها. اللي عليها علامة مايجيش في المقدمة تاني. */
-function readCircle(kind, key, after) {
+function readCircle(kind, key, after, side) {
   const rd = el('span', 'lib-read', '\u2713');
   const paint = (on) => {
-    rd.style.cssText = 'position:absolute; top:8px; left:8px; width:34px; height:34px; border-radius:50%;' +
+    rd.style.cssText = (side === 'inline' ? 'position:relative; flex:none; ' : 'position:absolute; top:8px; left:8px; ') +
+      'width:34px; height:34px; border-radius:50%;' +
       'display:flex; align-items:center; justify-content:center; font-size:14px; line-height:1;' +
       'border:1.5px solid ' + (on ? 'var(--accent)' : 'var(--line)') + ';' +
       'background:' + (on ? 'var(--accent)' : 'transparent') + ';' +
@@ -6500,7 +6501,7 @@ function rdBuild() {
     '</div></div>' +
     '<div class="crd-bar"><button class="chip" id="crdTr">الترجمة</button>' +
       '<button class="chip" id="crdQNext" style="display:none">اقتباس آخر</button>' +
-      '<span id="crdQStar" style="display:none"></span></div>' +
+      '<span id="crdQStar" style="display:none"></span><span id="crdQRead" style="display:none"></span></div>' +
     '<div class="crd-folio" id="crdFolio"></div>';
   document.body.appendChild(wrap);
   const back = document.createElement('div'); back.className = 'crd-back'; back.id = 'crdBack';
@@ -6700,16 +6701,24 @@ function openCard(entry, fromEl) {
   const arFull = !!(entry.arFull || ((entry.en || []).length && (entry.ar || []).length === (entry.en || []).length));
   tr.innerHTML = (entry.full && !arFull ? '<div class="crd-tr-lbl">ملخص بالعربية</div>' : '') +
     (entry.ar || []).map((p) => '<p>' + esc(p) + '</p>').join('');
-  const qNext = $('#crdQNext', crdEl), qStar = $('#crdQStar', crdEl);
+  const qNext = $('#crdQNext', crdEl), qStar = $('#crdQStar', crdEl), qRead = $('#crdQRead', crdEl);
   if (entry.kind === 'quote') {
     qNext.style.display = '';
     qStar.style.display = '';
     qStar.innerHTML = '';
+    if (qRead) { qRead.style.display = ''; qRead.innerHTML = ''; }
     const curQ = QUOTE_BANK.filter((x) => quoteKey(x) === crdState.quoteKey)[0];
-    if (curQ) qStar.appendChild(favStar('quote', quoteKey(curQ), null, 'inline'));
+    if (curQ) {
+      qStar.appendChild(favStar('quote', quoteKey(curQ), null, 'inline'));
+      /* الدايرة جوه الاقتباس نفسه: بتتعلم مقروء بإيده، والفتح لوحده مش قراءة */
+      if (qRead) qRead.appendChild(readCircle('quote', quoteKey(curQ), function () {
+        if (typeof renderToday === 'function') { try { renderToday(); } catch (e) {} }
+      }, 'inline'));
+    }
   } else {
     qNext.style.display = 'none';
     qStar.style.display = 'none';
+    if (qRead) qRead.style.display = 'none';
   }
   const trBtn = $('#crdTr', crdEl);
   trBtn.style.display = (!rtlBody && (entry.ar || []).length) ? '' : 'none';
