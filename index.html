@@ -1130,6 +1130,12 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAABCGlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGA8wQAELAYMDLl5JUVB7k4KEZFRCuwPGBiBEAwSk4sLGHADoKpv1yBqL+viUYcLcKakFicD6Q9ArFIEtBxopAiQLZIOYWuA2EkQtg2IXV5SUAJkB4DYRSFBzkB2CpCtkY7ETkJiJxcUgdT3ANk2uTmlyQh3M/Ck5oUGA2kOIJZhKGYIYnBncAL5H6IkfxEDg8VXBgbmCQixpJkMDNtbGRgkbiHEVBYwMPC3MDBsO48QQ4RJQWJRIliIBYiZ0tIYGD4tZ2DgjWRgEL7AwMAVDQsIHG5TALvNnSEfCNMZchhSgSKeDHkMyQx6QJYRgwGDIYMZAKbWPz9HbOBQAAADrElEQVR42u2V3W8UVRTAz73zcXc+dnd2dquGhMhDs/qgMbZsfbBg+AOs1ZCIJCpRQkyg4D+gUeMDgbZuSwvB+GIiJkQhNApvWmppIPVhl8XEVhu3UCKV3e12P2Z2Z+fOvT5Ms6xtqUTlwaTncW7u73fOvefOQdV8Fh5mYHjIsSnYFPzHAs455/zf4NYScOuaIAiSJDHG/hmdMSZJkiAIrQ7cpBNC6vX63bs5RVHuVwfnjHN2v9wVRcnl8rVajQRIk4D9NVmWFxZu73vz7Z4Xey9cGNOCuud5qwgAIMmKRBSf17rmeZ6m6xcvXurpefmN1/dls/OyLPsO7Jcmq+rE5Yl0Ks0YGxxI/nFnkRDSclYcYQEhdOfmzO/ZnwEhLAi+splfPp8b6P+Eum4m89P3343LqupvxwCAEKL1ekdnhxk1CSGFQqH/+CBR1ZYbQ4x5U5e+GD93+vL5T6e+/Zx6FKGV6hljAV0fHEguLi4qihKJGIlEJ3UchNCKAGNs2/YzHc/u3v1KPl8wTXNs7JuTJ0ZDsRgAUOpKJHD71xs3Z1MkoJGAduuXzK3ZtCQHKKWc81Bb7LNTp899fT4ajebz+d7elzq7ErZlYYwBQFy5Coxr1erBvoPXrk3Pzc2ZZmQoOew4zuEjh4Bz6nG7WuYcmgdvV8uMM03TsIBH+pMjI6OGYZRK5Xg8fvjdvppl+/R7XYQQopQGdf1Y/9FwOGxZlmEYJ0dP7X/rQCp1XZbFp7Y//+iWrZw64DVij215OrGDyHImc+PA/neGhobD4XCtVtM09djxo4Zh0EbDPx8AQK0Dx/O8YCiUTqX7Dh3J5XKmaZaWS4IoJro6X9i16xEzuLQwA5ybW5/ML9sT4+PT0z+6rmsYRnGpGDEjwyeSia7t5VJZEIQmE62aaJ7nBYPB7Pz8++99cHXqqh7UCSGWZTUcR1E1VdcBwLasmm1JkqzpqttwK+VK13OJjz7+sL29vVL+C30dge9QFIUxdvbsV2fOfJn9LYsxJoRghPymQggxzh3HYYw9vm3b3r179rz2qiSKtm2voq8v8F8GxlgLBYuFpckfrkxOXpmdmS0UCo7jAIAsy9FY9Il4vHtH986d3WZbm1Uu+1vWotAGQ9/zPEmSFE0FDpVKZblYtCwbAFRViUQiwVAIENQs23XdtYk/kKD5jgBAFEVRFDAW/PoopZRSv7+bDbNuiBv/IBFCfnac80bD5dwFAITuff/bEB/8b4zQxrluzuRNwf9W8CcIZN7KY3lu/QAAAABJRU5ErkJggg==">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+
+.lib-read{position:absolute; top:11px; left:11px; width:26px; height:26px; border-radius:50%;
+  border:1.5px solid var(--line); display:flex; align-items:center; justify-content:center;
+  font-size:14px; line-height:1; color:transparent; background:transparent;
+  transition:background .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease)}
+.lib-read.on{background:var(--accent); border-color:var(--accent); color:#fff}
 </style>
 </head>
 
@@ -5268,7 +5274,8 @@ function pickPassage() {
   const use = EN_LIB.entries;            // ترتيب أحمد: القصص الأول، بعدها الأقسام بأرقامها
   if (t.enPick) {
     const chosen = use.filter(e => e.id === t.enPick)[0];
-    if (chosen) return chosen;
+    if (chosen && !isSeen('en', chosen.id)) return chosen;
+    t.enPick = null;
   }
   /* قطعة ماشافهاش، وبتثبت للنهاردة كله عشان ماتتغيرش مع كل رسم */
   const unseen = unseenOnly('en', use, e => e.id);
@@ -5276,7 +5283,6 @@ function pickPassage() {
   const seed = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate() + (t.enShift || 0);
   const chosen = unseen[seed % unseen.length];
   t.enPick = chosen.id;
-  markSeen('en', chosen.id);
   saveSoon();
   return chosen;
 }
@@ -5298,6 +5304,32 @@ function cardList(host, items) {
         '<i></i><span>' + ar(mins) + ' ' + pluralAr(mins, 'دقيقة', 'دقيقتان', 'دقائق') + '</span>' +
         ((e.vocab || []).length ? '<i></i><span>مفردات</span>' : '') +
       '</div>';
+    const rd = el('span', 'lib-read', '\u2713');
+    const paintRd = (on) => {
+      rd.style.cssText = 'position:absolute; top:10px; left:10px; width:27px; height:27px; border-radius:50%;' +
+        'display:flex; align-items:center; justify-content:center; font-size:14px; line-height:1;' +
+        'border:1.5px solid ' + (on ? 'var(--accent)' : 'var(--line)') + ';' +
+        'background:' + (on ? 'var(--accent)' : 'transparent') + ';' +
+        'color:' + (on ? '#fff' : 'transparent') + ';';
+    };
+    paintRd(isSeen('en', e.id));
+    rd.setAttribute('role', 'button');
+    rd.setAttribute('aria-label', '\u062a\u0645\u062a \u0627\u0644\u0642\u0631\u0627\u0621\u0629');
+    rd.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const m = seenMap('en');
+      if (m[e.id]) { delete m[e.id]; } else { m[e.id] = Date.now(); }
+      saveSoon();
+      paintRd(!!m[e.id]);
+      if (m[e.id]) {
+        const t2 = todayState();
+        if (t2.enPick === e.id) t2.enPick = null;
+        saveSoon();
+        renderToday();
+      }
+    });
+    card.appendChild(rd);
     card.addEventListener('click', () => { closeSheet(); openCard(e, card); });
     host.appendChild(card);
   });
@@ -5767,7 +5799,7 @@ function openCard(entry, fromEl) {
   rdBuild();
   /* اللي اتقرأ بيتعلم مقروء ومايرجعش للمقدمة،
      والتثبيت للنهاردة بيحصل بس لو القطعة اتفتحت من المدخل نفسه */
-  if (entry.id) markSeen('en', entry.id);
+  /* الفتح مش قراءة: العلامة بيد أحمد بنفسه من المكتبة */
   if (entry.zone && fromEl && fromEl.classList && fromEl.classList.contains('home-page')) {
     const t = todayState(); t.enPick = entry.id; t.enShift = 0; saveNow();
   }
