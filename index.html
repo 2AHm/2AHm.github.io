@@ -7343,7 +7343,7 @@ function openLibrary() {
             all.addEventListener('click', function (ev) {
               ev.stopPropagation();
               closeSheet();
-              openBookToc(def.key, libZoneLabel(z.name), 'كل الأبواب والفصول · ' + ar(nIn) + ' بابًا');
+              openBookToc(def.key, libZoneLabel(z.name), 'كل الأبواب والفصول');
             });
             body.appendChild(all);
           }
@@ -14957,17 +14957,18 @@ function openBookToc(key, title, subline) {
     if (!ok) { __corpusSorry(); return; }
     var all = bookEntries(def);
     var groups = [], byName = {};
-    all.forEach(function (e) {
+    all.forEach(function (e, i) {
+      /* رقم الباب في الكتاب كله، مش في مجموعته: آخر سطر لازم يساوي عدد الأبواب */
+      e.__n = i + 1;
       var g = (e.sub || e.zone || '');
       if (!byName[g]) { byName[g] = { name: g, items: [] }; groups.push(byName[g]); }
       byName[g].items.push(e);
     });
-    /* رياض = ٣٧٢ باب كل واحد لوحده، فالتجميع بيطلع ٣٧٢ عنوان على الفاضي.
-       لو المجموعات كتير كده، بنعرض القايمة مسطّحة بأرقام متسلسلة. */
-    if (groups.length > 40) groups = [{ name: '', items: all }];
     var pos = (typeof bookPosGet === 'function') ? bookPosGet(def.zone) : null;
+    /* العدد في العنوان هو عدد السطور اللي في القايمة نفسها */
+    var subTxt = (subline ? subline + ' · ' : '') + ar(all.length) + ' بابًا';
     var head = '<h2 id="tocTitle">' + esc(title) + '</h2>' +
-      '<div class="sh-sub">' + esc(subline || '') + '</div>' +
+      '<div class="sh-sub">' + esc(subTxt) + '</div>' +
       (pos && pos.t ? '<button class="chip toc-resume" id="tocResume" type="button">كمّل من حيث وقفت · ' + esc(pos.t) + '</button>' : '') +
       '<input class="sheet-ta" id="tocSearch" type="search" dir="auto" placeholder="دوّر على باب…" style="min-height:0;height:46px;margin:10px 0 6px">' +
       '<div class="toc-list" id="tocList"></div>';
@@ -14981,10 +14982,12 @@ function openBookToc(key, title, subline) {
         groups.forEach(function (gr) {
           var items = gr.items.filter(function (e) { return !ql || (e.title || '').indexOf(ql) > -1; });
           if (!items.length) return;
-          if (gr.name) rows.push({ grp: gr.name });
-          items.forEach(function (e, ix) {
+          /* عنوان القسم بيفضل لافتة جوّه القايمة، مش السطر الوحيد:
+             مجموعات من سطر واحد (زي رياض) مش بتاخد لافتة أصلاً */
+          if (gr.name && gr.items.length > 1) rows.push({ grp: gr.name });
+          items.forEach(function (e) {
             var hasText = !!e.lazy || (e.paras || 0) > 0 || ((e.ar || []).length + (e.en || []).length) > 0;
-            rows.push(hasText ? { e: e, ix: ix } : { grp: e.title, sub: 1 });
+            rows.push(hasText ? { e: e } : { grp: e.title, sub: 1 });
           });
         });
         if (!rows.length) { list.appendChild(el('div', 'area-note', 'مفيش باب بالاسم ده.')); return; }
@@ -14998,7 +15001,7 @@ function openBookToc(key, title, subline) {
             let e = row.e;
             var b = el('button', 'toc-row');
             b.type = 'button';
-            b.innerHTML = '<span class="toc-n">' + ar(row.ix + 1) + '</span>' +
+            b.innerHTML = '<span class="toc-n">' + ar(e.__n || 0) + '</span>' +
               '<span class="toc-t">' + esc(e.title || '') + '</span>' +
               (e.bkPage ? '<span class="toc-p">ص ' + ar(e.bkPage) + '</span>' : '');
             b.addEventListener('click', function () { closeSheet(); openCard(e, null); });
