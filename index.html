@@ -893,6 +893,60 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .toast.on{opacity:.94; transform:translate(-50%,0)}
 
 
+/* ---------- أذكار ---------- */
+.az-seg{display:flex; gap:18px; margin:4px 2px 10px}
+.az-segb{background:none; border:0; font-family:inherit; font-size:14px; color:var(--ink3);
+  padding:6px 0 8px; position:relative; cursor:pointer}
+.az-segb.on{color:var(--ink)}
+.az-segb.on::after{content:''; position:absolute; inset-inline:0; bottom:0; height:1.5px; background:var(--accent); border-radius:2px}
+.az-progress{margin:2px 0 14px}
+.az-progress-bar{height:1.5px; background:rgba(140,120,90,.18); border-radius:2px; overflow:hidden}
+.az-progress-fill{display:block; height:100%; background:var(--accent); border-radius:2px; transition:width .3s var(--ease)}
+.az-list{padding-bottom:40px}
+.az-card{border-top:1px solid var(--line); padding:16px 2px 18px}
+.az-card:last-child{border-bottom:1px solid var(--line)}
+.az-card.done .az-text{opacity:.45}
+.az-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:8px}
+.az-num{font-size:11.5px; color:var(--ink3); letter-spacing:.02em}
+.az-tick{width:26px; height:26px; border-radius:50%; border:1.4px solid var(--line2); background:transparent;
+  color:transparent; display:flex; align-items:center; justify-content:center; padding:0; cursor:pointer; transition:.18s var(--ease)}
+.az-tick svg{width:15px; height:15px}
+.az-tick.on{border-color:var(--accent); background:var(--accent); color:#fff}
+.az-text{font-family:'RafiqQuran','Amiri',serif; font-size:19px; line-height:2.05; color:var(--ink); white-space:pre-wrap}
+.az-foot{display:flex; align-items:center; gap:12px; margin-top:12px; flex-wrap:wrap}
+.az-mis{display:inline-flex; align-items:center; gap:8px; background:none; border:0; padding:0; cursor:pointer; font-family:inherit}
+.az-mis-ring{width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  position:relative}
+.az-mis-ring::after{content:''; position:absolute; inset:3px; border-radius:50%; background:var(--paper)}
+.az-mis-face{position:relative; z-index:1; font-size:13px; color:var(--ink)}
+.az-mis-tot{font-size:11.5px; color:var(--ink3)}
+.az-once{font-size:11.5px; color:var(--ink3)}
+.az-src{background:none; border:0; padding:0; font-family:inherit; font-size:11.5px; color:var(--ink3);
+  opacity:.8; cursor:pointer; text-align:start; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.az-src-full{font-size:14px; line-height:1.9; color:var(--ink2); direction:rtl}
+.az-fadl{font-size:13.5px; line-height:1.9; color:var(--ink3); margin-top:12px; padding-top:12px; border-top:1px solid var(--line)}
+body.warm-read .az-text{color:#E3D2B8}
+body.warm-read .az-mis-ring::after{background:#241C16}
+
+/* ---------- إضافات الإعدادات + بانر الأذكار ---------- */
+.set-block{margin:18px 2px 8px; padding-top:14px; border-top:1px solid var(--line)}
+.set-h{font-size:12px; color:var(--ink3); margin:14px 0 8px}
+.set-h:first-child{margin-top:0}
+.set-line{display:flex; align-items:center; gap:10px; padding:7px 0}
+.set-btn{background:none; border:1px solid var(--line2); border-radius:999px; font-family:inherit;
+  font-size:13px; color:var(--ink2); padding:7px 14px; cursor:pointer}
+.set-btn.on{border-color:var(--accent); color:var(--accent)}
+.set-btn.quiet{border-color:transparent; color:var(--ink3)}
+.set-val{font-size:12.5px; color:var(--ink3)}
+.set-time{border:1px solid var(--line2); border-radius:10px; background:transparent; font-family:inherit;
+  font-size:13px; color:var(--ink); padding:6px 10px; margin-inline-start:auto}
+.set-note{font-size:11.5px; color:var(--ink3); line-height:1.7; margin-top:8px}
+.az-banner{position:fixed; inset-inline:14px; bottom:calc(74px + env(safe-area-inset-bottom)); z-index:60;
+  background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:13px 16px;
+  font-family:inherit; font-size:13.5px; color:var(--ink); text-align:center; cursor:pointer;
+  box-shadow:0 10px 30px -18px rgba(0,0,0,.4)}
+body.has-bg{background-attachment:fixed}
+
 /* ---------- الطباعة / PDF ---------- */
 #printArea{display:none}
 @media print{
@@ -1729,6 +1783,21 @@ body.warm-read .crd-here-t{color:#B8A78F}
     <div class="shelf" id="shelf"></div>
   </section>
 
+  <!-- ================= الأذكار ================= -->
+  <section class="screen" id="s-azkar">
+    <header class="top">
+      <div>
+        <div class="screen-title">أذكار</div>
+        <div class="screen-sub" id="azSub">الصباح والمساء</div>
+      </div>
+    </header>
+    <div class="az-seg" id="azSeg">
+      <button class="az-segb on" data-az="morning" type="button">الصباح</button>
+      <button class="az-segb" data-az="evening" type="button">المساء</button>
+    </div>
+    <div class="az-list" id="azList"></div>
+  </section>
+
 
   <!-- ================= المصحف ================= -->
   <section class="screen" id="s-mushaf">
@@ -2050,6 +2119,10 @@ body.warm-read .crd-here-t{color:#B8A78F}
   <button class="tab" data-tab="read">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"></path><path d="M19 18v3H6.5A2.5 2.5 0 0 1 4 18.5"></path></svg>
     <span>اقرأ</span>
+  </button>
+  <button class="tab" data-tab="azkar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 14.5a7.5 7.5 0 0 1 15 0"></path><circle cx="4.5" cy="15.5" r="1.7"></circle><circle cx="12" cy="5.2" r="1.7"></circle><circle cx="19.5" cy="15.5" r="1.7"></circle><path d="M12 16.5v3.5"></path></svg>
+    <span>أذكار</span>
   </button>
   <button class="tab" data-tab="tasks">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M8.5 12.4l2.4 2.4 4.6-5.2"></path></svg>
@@ -2575,6 +2648,7 @@ function showScreen(name) {
   if (name === 'tasks') { renderTasks(); renderStats(); }
   if (name === 'plans') renderAreas();
   if (name === 'read') renderShelf();
+  if (name === 'azkar') renderAzkar();
   if (name === 'quotes') renderQuotes();
   if (name === 'settings') renderSettings();
   if (name === 'mushaf') mushafHome();
@@ -6250,6 +6324,20 @@ function pickPassage() {
 }
 
 /* المكتبة: الأقسام مقفولة، بيفتح اللي هو عايزه */
+/* رسم الكروت على دفعات: قسم فيه ٣٧٢ باب مش بيتقفل الشاشة مرة واحدة */
+function cardListChunked(host, items) {
+  let i = 0;
+  const step = function () {
+    const t0 = (window.performance && performance.now) ? performance.now() : Date.now();
+    while (i < items.length && (((window.performance && performance.now) ? performance.now() : Date.now()) - t0) < 8) {
+      cardList(host, [items[i]]);
+      i++;
+    }
+    if (i < items.length) requestAnimationFrame(step);
+  };
+  step();
+}
+
 function cardList(host, items) {
   items.forEach(e => {
     const card = el('button', 'lib-card');
@@ -7002,11 +7090,13 @@ function openLibrary() {
         const wrap = el('div', 'lib-sec');
         const head = el('button', 'lib-head', '<span>' + esc(label) + '</span><span class="lib-car">›</span>');
         const body = el('div', 'lib-body');
-        build(body);
+        /* القسم مش بيتبني غير لما يتفتح — المكتبة كلها كانت بتتبني مع أول فتح */
+        let built = false;
+        const ensure = () => { if (built) return; built = true; build(body); };
         head.addEventListener('click', () => {
           const wasOpen = wrap.classList.contains('open');
           Array.prototype.forEach.call(list.querySelectorAll('.lib-sec'), x => x.classList.remove('open'));
-          if (!wasOpen) wrap.classList.add('open');
+          if (!wasOpen) { ensure(); wrap.classList.add('open'); }
         });
         wrap.appendChild(head); wrap.appendChild(body); list.appendChild(wrap);
       };
@@ -7017,17 +7107,18 @@ function openLibrary() {
               const sw = el('div', 'lib-sub');
               const sh2 = el('button', 'lib-subhead', '<span>' + esc(sub.name) + '</span><span class="lib-car">›</span>');
               const sb = el('div', 'lib-subbody');
-              cardList(sb, EN_LIB.entries.filter(e => e.zone === z.name && e.sub === sub.name));
+              let subBuilt = false;
+              const ensureSub = () => { if (subBuilt) return; subBuilt = true; cardListChunked(sb, EN_LIB.entries.filter(e => e.zone === z.name && e.sub === sub.name)); };
               sh2.addEventListener('click', (ev) => {
                 ev.stopPropagation();
                 const wasOpen = sw.classList.contains('open');
                 Array.prototype.forEach.call(body.querySelectorAll('.lib-sub'), x => x.classList.remove('open'));
-                if (!wasOpen) sw.classList.add('open');
+                if (!wasOpen) { ensureSub(); sw.classList.add('open'); }
               });
               sw.appendChild(sh2); sw.appendChild(sb); body.appendChild(sw);
             });
           } else {
-            cardList(body, EN_LIB.entries.filter(e => e.zone === z.name));
+            cardListChunked(body, EN_LIB.entries.filter(e => e.zone === z.name));
           }
         });
       });
@@ -7068,30 +7159,72 @@ function openLibrary() {
       const mg = $('#libManage', sh);
       if (mg) mg.addEventListener('click', openLibAdmin);
       const inp = $('#libSearch', sh), res = $('#libResults', sh);
-      let st = null;
-      inp.addEventListener('input', function () {
-        clearTimeout(st);
-        st = setTimeout(function () {
-          const q = (inp.value || '').trim().toLowerCase();
-          if (q.length < 2) {
-            res.innerHTML = '';
-            list.style.display = '';
-            if (mg) mg.style.display = '';
-            return;
+      /* البحث كان بيعمل نص واحد ضخم لكل قطعة مع كل حرف، فالصفحة كانت بتتعلّق.
+         بقى فيه فهرس بيتحسب مرة واحدة على دفعات صغيرة، والكتابة بتدور فيه بس. */
+      const azNorm = (t) => String(t || '')
+        .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+        .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+        .replace(/\u0649/g, '\u064A')
+        .replace(/\u0629/g, '\u0647')
+        .toLowerCase();
+      let libIdx = null, libBuilt = 0, libBuilding = false, libQ = '', libT = null;
+
+      function libIndexStart() {
+        if (libIdx || libBuilding) return;
+        const all = EN_LIB.entries || [];
+        libIdx = new Array(all.length);
+        libBuilding = true;
+        let i = 0;
+        const step = function () {
+          const t0 = (window.performance && performance.now) ? performance.now() : Date.now();
+          while (i < all.length && (((window.performance && performance.now) ? performance.now() : Date.now()) - t0) < 8) {
+            const e = all[i];
+            const body = (e.ar || []).join(' ').slice(0, 1500);
+            libIdx[i] = { e: e, hay: azNorm((e.title || '') + ' ' + (e.by || '') + ' ' + (e.section || '') + ' ' + body) };
+            i++;
           }
-          list.style.display = 'none';
-          if (mg) mg.style.display = 'none';
+          libBuilt = i;
+          if (i < all.length) setTimeout(step, 0);
+          else { libBuilding = false; if (libQ) libRun(libQ); }
+        };
+        step();
+      }
+
+      function libRun(q) {
+        libQ = q;
+        if (q.length < 2) {
           res.innerHTML = '';
-          const hits = EN_LIB.entries.filter(function (e) {
-            return ((e.title || '') + ' ' + (e.by || '') + ' ' + (e.section || '') + ' ' + (e.ar || []).join(' ')).toLowerCase().indexOf(q) > -1;
-          }).slice(0, 40);
-          if (!hits.length) {
-            res.appendChild(el('div', 'empty', '<span class="em-title">مفيش حاجة بالاسم ده</span>جرّب كلمة من العنوان أو اسم الكاتب.'));
+          list.style.display = '';
+          if (mg) mg.style.display = '';
+          return;
+        }
+        list.style.display = 'none';
+        if (mg) mg.style.display = 'none';
+        res.innerHTML = '';
+        const nq = azNorm(q);
+        const hits = [];
+        for (let i = 0; i < libBuilt && hits.length < 40; i++) {
+          const it = libIdx[i];
+          if (it && it.hay.indexOf(nq) > -1) hits.push(it.e);
+        }
+        if (!hits.length) {
+          if (libBuilding) {
+            res.appendChild(el('div', 'lib-num', 'بدور…'));
             return;
           }
-          res.appendChild(el('div', 'lib-num', ar(hits.length) + ' نتيجة'));
-          cardList(res, hits);
-        }, 180);
+          res.appendChild(el('div', 'empty', '<span class="em-title">مفيش حاجة بالاسم ده</span>جرّب كلمة من العنوان أو اسم الكاتب.'));
+          return;
+        }
+        res.appendChild(el('div', 'lib-num', ar(hits.length) + ' نتيجة'));
+        cardList(res, hits);
+      }
+
+      libIndexStart();
+      inp.addEventListener('input', function () {
+        clearTimeout(libT);
+        libT = setTimeout(function () {
+          libRun((inp.value || '').trim());
+        }, 150);
       });
     }
   );
@@ -12594,6 +12727,763 @@ function hereBoot() {
       var chips = bar.querySelectorAll('.chip');
       if (chips[1]) chips[1].addEventListener('click', function () { toggleRec(); }, true);
     }, 600);
+  });
+})();
+/* أذكار الصباح والمساء — النص والمصدر من قاعدة بيانات أذكار الصباح والمساء المفتوحة (Seen-Arabic/Morning-And-Evening-Adhkar-DB)، بترتيب حصن المسلم */
+var AZKAR = [
+{
+"o": 1,
+"t": 0,
+"c": 1,
+"x": "الْحَمْدُ لِلَّهِ وَحْدَهُ، وَالصَّلاَةُ وَالسَّلاَمُ عَلَى مَنْ لاَ نَبِيَّ بَعْدَهُ",
+"s": "عن أنس يرفعه: ((لأن أقعد مع قوم يذكرون اللَّه تعالى من صلاة الغداة حتى تطلع الشمس أحبُّ إليَّ من أن أُعتق أربعة من ولد إسماعيل، ولأن أقعد مع قوم يذكرون اللَّه من صلاة العصر إلى أن تغرب الشمس أحبّ إليَّ من أن أعتق أربعة)). أبو داود، برقم 3667، وحسنه الألباني، في صحيح أبي داود، 2/698 .",
+"f": "استحباب ابتداء الدعاء بالحمد لله -تعالى- والثناء، ثم الصلاة على رسول الله ﷺ"
+},
+{
+"o": 2,
+"t": 0,
+"c": 1,
+"x": "أَعُوذُ بِاللَّهِ مِنَ الشَّيطَانِ الرَّجِيمِ ﴿اللَّهُ لاَ إِلَهَ إِلاَّ هُوَ الْحَيُّ الْقَيُّومُ لاَ تَأْخُذُهُ سِنَةٌ وَلاَ نَوْمٌ لَّهُ مَا فِي السَّمَوَاتِ وَمَا فِي الأَرْضِ مَن ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلاَّ بِإِذْنِهِ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ وَلاَ يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلاَّ بِمَا شَاء وَسِعَ كُرْسِيُّهُ السَّمَوَاتِ وَالْأَرْضَ وَلاَ يَؤُودُهُ حِفْظُهُمَا وَهُوَ الْعَلِيُّ الْعَظِيمُ﴾",
+"s": "أخرجه الحاكم، 1/562، وصححه الألباني في صحيح الترغيب والترهيب، 1/273، وعزاه إلى النسائي، والطبراني، وقال: ((إسناد الطبراني جيد)).",
+"f": "[سورة البقرة، الآية: 255] من قالها حين يصبح أُجير من الجن حتى يمسي، ومن قالها حين يمسي أُجير منهم حتى يصبح"
+},
+{
+"o": 3,
+"t": 2,
+"c": 1,
+"x": "أَعُوذُ بِاللَّهِ مِنَ الشَّيطَانِ الرَّجِيمِ ﴿آمَنَ الرَّسُولُ بِمَا أُنزِلَ إِلَيْهِ مِن رَّبِّهِ وَالْمُؤْمِنُونَ كُلٌّ آمَنَ بِاللَّهِ وَمَلآئِكَتِهِ وَكُتُبِهِ وَرُسُلِهِ لاَ نُفَرِّقُ بَيْنَ أَحَدٍ مِّن رُّسُلِهِ وَقَالُواْ سَمِعْنَا وَأَطَعْنَا غُفْرَانَكَ رَبَّنَا وَإِلَيْكَ الْمَصِيرُ* لاَ يُكَلِّفُ اللَّهُ نَفْساً إِلاَّ وُسْعَهَا لَهَا مَا كَسَبَتْ وَعَلَيْهَا مَا اكْتَسَبَتْ رَبَّنَا لاَ تُؤَاخِذْنَا إِن نَّسِينَا أَوْ أَخْطَأْنَا رَبَّنَا وَلاَ تَحْمِلْ عَلَيْنَا إِصْراً كَمَا حَمَلْتَهُ عَلَى الَّذِينَ مِن قَبْلِنَا رَبَّنَا وَلاَ تُحَمِّلْنَا مَا لاَ طَاقَةَ لَنَا بِهِ وَاعْفُ عَنَّا وَاغْفِرْ لَنَا وَارْحَمْنَآ أَنتَ مَوْلاَنَا فَانصُرْنَا عَلَى الْقَوْمِ الْكَافِرِينَ﴾. [البقرة 285 - 286]",
+"s": "أخرجه البخاري (4008)، ومسلم (807).",
+"f": "من قرأ آيتين من آخر سورة البقرة في ليلة كفتاه."
+},
+{
+"o": 4,
+"t": 0,
+"c": 3,
+"x": "قُلْ هُوَ ٱللَّهُ أَحَدٌ، ٱللَّهُ ٱلصَّمَدُ، لَمْ يَلِدْ وَلَمْ يُولَدْ، وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ",
+"s": "أخرجه أبو داود، 4/ 322، برقم 5082، والترمذي، 5/ 567، برقم 3575، وانظر: صحيح الترمذي، 3/182.",
+"f": "من قالها ثلاث مرات حين يصبح وحين يمسي كفته من كل شيء"
+},
+{
+"o": 5,
+"t": 0,
+"c": 3,
+"x": "قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ، مِن شَرِّ مَا خَلَقَ، وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ، وَمِن شَرِّ ٱلنَّفَّٰثَٰتِ فِى ٱلْعُقَدِ، وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ",
+"s": "أخرجه أبو داود، 4/ 322، برقم 5082، والترمذي، 5/ 567، برقم 3575، وانظر: صحيح الترمذي، 3/182.",
+"f": "من قالها ثلاث مرات حين يصبح وحين يمسي كفته من كل شيء"
+},
+{
+"o": 6,
+"t": 0,
+"c": 3,
+"x": "قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ، مَلِكِ ٱلنَّاسِ، إِلَٰهِ ٱلنَّاسِ، مِن شَرِّ ٱلْوَسْوَاسِ ٱلْخَنَّاسِ، ٱلَّذِى يُوَسْوِسُ فِى صُدُورِ ٱلنَّاسِ، مِنَ ٱلْجِنَّةِ وَٱلنَّاسِ",
+"s": "أخرجه أبو داود، 4/ 322، برقم 5082، والترمذي، 5/ 567، برقم 3575، وانظر: صحيح الترمذي، 3/182.",
+"f": "من قالها ثلاث مرات حين يصبح وحين يمسي كفته من كل شيء"
+},
+{
+"o": 7,
+"t": 1,
+"c": 1,
+"x": "أَصْبَحْنَا وَأَصْبَحَ الْملْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لاَ إِلَهَ إلاَّ اللَّهُ وَحْدَهُ لاَ شَرِيكَ لَهُ، لَهُ الْملْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَذَا الْيَوْمِ وَخَيرَ مَا بَعْدَهُ، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَذَا الْيَوْمِ وَشَرِّ مَا بَعْدَهُ، رَبِّ أَعُوذُ بِكَ مِنَ الْكَسَلِ وَسُوءِ الْكِبَرِ، رَبِّ أَعُوذُ بِكَ مِنْ عَذَابٍ فِي النَّارِ وَعَذَابٍ فِي الْقَبْرِ",
+"s": "مسلم، 4/ 2088، برقم 2723.",
+"f": ""
+},
+{
+"o": 8,
+"t": 2,
+"c": 1,
+"x": "أمسينا وأمسى الملك للَّه، وَالْحَمْدُ لِلَّهِ، لاَ إِلَهَ إلاَّ اللَّهُ وَحْدَهُ لاَ شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، رب أسألك خير ما في هذه الليلة، وخير ما بعدها، وأعوذ بك من شر ما في هذه الليلة، وشر ما بعدها، رَبِّ أَعُوذُ بِكَ مِنَ الْكَسَلِ وَسُوءِ الْكِبَرِ، رَبِّ أَعُوذُ بِكَ مِنْ عَذَابٍ فِي النَّارِ وَعَذَابٍ فِي الْقَبْرِ",
+"s": "مسلم، 4/ 2088، برقم 2723.",
+"f": ""
+},
+{
+"o": 9,
+"t": 1,
+"c": 1,
+"x": "اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ وَإِلَيْكَ النُّشُورُ",
+"s": "الترمذي، 5/ 466، برقم 3391، وانظر: صحيح الترمذي 3/142.",
+"f": ""
+},
+{
+"o": 10,
+"t": 2,
+"c": 1,
+"x": "اللَّهمَّ بِكَ أمسَينا وبِكَ أصبَحنا وبِكَ نَحيا وبِكَ نموتُ، وإليكَ المصيرُ",
+"s": "الترمذي، 5/ 466، برقم 3391، وانظر: صحيح الترمذي 3/142.",
+"f": ""
+},
+{
+"o": 11,
+"t": 0,
+"c": 1,
+"x": "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلاَّ أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي فَإِنَّهُ لاَ يَغْفِرُ الذُّنوبَ إِلاَّ أَنْتَ",
+"s": "أخرجه البخاري، 7/ 150، برقم 6306.",
+"f": "وَمَنْ قَالَهَا مِنَ النَّهَارِ مُوقِنًا بِهَا، فَمَاتَ مِنْ يَوْمِهِ قَبْلَ أَنْ يُمْسِيَ، فَهُوَ مِنْ أَهْلِ الْجَنَّةِ، وَمَنْ قَالَهَا مِنَ اللَّيْلِ وَهُوَ مُوقِنٌ بِهَا، فَمَاتَ قَبْلَ أَنْ يُصْبِحَ، فَهُوَ مِنْ أَهْلِ الْجَنَّةِ"
+},
+{
+"o": 12,
+"t": 1,
+"c": 4,
+"x": "اللَّهُمَّ إِنِّي أَصْبَحْتُ أُشْهِدُكَ، وَأُشْهِدُ حَمَلَةَ عَرْشِكَ، وَمَلاَئِكَتَكَ، وَجَمِيعَ خَلْقِكَ، أَنَّكَ أَنْتَ اللَّهُ لَا إِلَهَ إِلاَّ أَنْتَ وَحْدَكَ لاَ شَرِيكَ لَكَ، وَأَنَّ مُحَمَّداً عَبْدُكَ وَرَسُولُكَ",
+"s": "أخرجه أبو داود، 4/ 317، برقم 5069، والبخاري في الأدب المفرد، برقم 1201، والنسائي في عمل اليوم والليلة، برقم 9، وابن السني، برقم 70، وحسّن سماحة الشيخ ابن باز ‘ إسناد النسائي، وأبي داود، في تحفة الأخيار، ص23.",
+"f": "من قالها حين يصبح، أو يمسي أربع مرات، أعتقه اللَّه من النار"
+},
+{
+"o": 13,
+"t": 2,
+"c": 4,
+"x": "اللَّهم إني أمسيت أُشْهِدُكَ، وَأُشْهِدُ حَمَلَةَ عَرْشِكَ، وَمَلاَئِكَتَكَ، وَجَمِيعَ خَلْقِكَ، أَنَّكَ أَنْتَ اللَّهُ لَا إِلَهَ إِلاَّ أَنْتَ وَحْدَكَ لاَ شَرِيكَ لَكَ، وَأَنَّ مُحَمَّداً عَبْدُكَ وَرَسُولُكَ",
+"s": "أخرجه أبو داود، 4/ 317، برقم 5069، والبخاري في الأدب المفرد، برقم 1201، والنسائي في عمل اليوم والليلة، برقم 9، وابن السني، برقم 70، وحسّن سماحة الشيخ ابن باز ‘ إسناد النسائي، وأبي داود، في تحفة الأخيار، ص23.",
+"f": "من قالها حين يصبح، أو يمسي أربع مرات، أعتقه اللَّه من النار"
+},
+{
+"o": 14,
+"t": 1,
+"c": 1,
+"x": "اللَّهُمَّ مَا أَصْبَحَ بِي مِنْ نِعْمَةٍ أَوْ بِأَحَدٍ مِنْ خَلْقِكَ فَمِنْكَ وَحْدَكَ لاَ شَرِيكَ لَكَ، فَلَكَ الْحَمْدُ وَلَكَ الشُّكْرُ",
+"s": "أخرجه أبو داود، 4/ 318، برقم 5073، والنسائي في عمل اليوم والليلة، برقم 7، وابن السني، برقم 41، وابن حبان، ((موارد)) برقم 2361، وحسّن ابن باز ‘ إسناده في تحفة الأخيار، ص24.",
+"f": "من قالها حين يصبح فقد أدَّى شكر يومه، ومن قالها حين يمسي فقد أدَّى شكر ليلته"
+},
+{
+"o": 15,
+"t": 2,
+"c": 1,
+"x": "اللَّهم ما أمسى بي مِنْ نِعْمَةٍ أَوْ بِأَحَدٍ مِنْ خَلْقِكَ فَمِنْكَ وَحْدَكَ لاَ شَرِيكَ لَكَ، فَلَكَ الْحَمْدُ وَلَكَ الشُّكْرُ",
+"s": "أخرجه أبو داود، 4/ 318، برقم 5073، والنسائي في عمل اليوم والليلة، برقم 7، وابن السني، برقم 41، وابن حبان، ((موارد)) برقم 2361، وحسّن ابن باز ‘ إسناده في تحفة الأخيار، ص24.",
+"f": "من قالها حين يصبح فقد أدَّى شكر يومه، ومن قالها حين يمسي فقد أدَّى شكر ليلته"
+},
+{
+"o": 16,
+"t": 0,
+"c": 3,
+"x": "اللَّهُمَّ عَافِنِي فِي بَدَنِي، اللَّهُمَّ عَافِنِي فِي سَمْعِي، اللَّهُمَّ عَافِنِي فِي بَصَرِي، لاَ إِلَهَ إِلاَّ أَنْتَ. اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْكُفْرِ، وَالفَقْرِ، وَأَعُوذُ بِكَ مِنْ عَذَابِ القَبْرِ، لاَ إِلَهَ إِلاَّ أَنْتَ",
+"s": "أبو داود، 4/ 324، برقم 5090، وأحمد، 5/ 42، برقم 20430، والنسائي في عمل اليوم والليلة، برقم 22، وابن السني، برقم 69، والبخاري في الأدب المفرد، برقم 701، وحسّن العلامة ابن باز ‘ إسناده في تحفة الأخيار، ص26.",
+"f": ""
+},
+{
+"o": 17,
+"t": 0,
+"c": 7,
+"x": "حَسْبِيَ اللَّهُ لاَ إِلَهَ إِلاَّ هُوَ عَلَيهِ تَوَكَّلتُ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ",
+"s": "أخرجه ابن السني، برقم 71 مرفوعاً، وأبو داود موقوفاً، 4/ 321، برقم 5081، وصحّح إسناده شعيب وعبدالقادر الأرناؤوط. انظر: زاد المعاد 2/376.",
+"f": "من قالها حين يصبح وحين يمسي سبع مرات كفاه اللَّه ما أهمّه من أمر الدنيا والآخرة"
+},
+{
+"o": 18,
+"t": 0,
+"c": 1,
+"x": "اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي الدُّنْيَا وَالآخِرَةِ، اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ: فِي دِينِي وَدُنْيَايَ وَأَهْلِي، وَمَالِي، اللَّهُمَّ اسْتُرْ عَوْرَاتِي، وَآمِنْ رَوْعَاتِي، اللَّهُمَّ احْفَظْنِي مِنْ بَينِ يَدَيَّ، وَمِنْ خَلْفِي، وَعَنْ يَمِينِي، وَعَنْ شِمَالِي، وَمِنْ فَوْقِي، وَأَعُوذُ بِعَظَمَتِكَ أَنْ أُغْتَالَ مِنْ تَحْتِي",
+"s": "أبو داود، برقم 5074، وابن ماجه، برقم 3871، وانظر: صحيح ابن ماجه، 2/332.",
+"f": ""
+},
+{
+"o": 19,
+"t": 0,
+"c": 1,
+"x": "اللَّهُمَّ عَالِمَ الغَيْبِ وَالشَّهَادَةِ فَاطِرَ السَّمَوَاتِ وَالْأَرْضِ، رَبَّ كُلِّ شَيْءٍ وَمَلِيكَهُ، أَشْهَدُ أَنْ لاَ إِلَهَ إِلاَّ أَنْتَ، أَعُوذُ بِكَ مِنْ شَرِّ نَفْسِي، وَمِنْ شَرِّ الشَّيْطانِ وَشَرَكِهِ، وَأَنْ أَقْتَرِفَ عَلَى نَفْسِي سُوءاً، أَوْ أَجُرَّهُ إِلَى مُسْلِمٍ",
+"s": "الترمذي، برقم 3392، وأبو داود، برقم 5067،. وانظر: صحيح الترمذي، 3/142.",
+"f": ""
+},
+{
+"o": 20,
+"t": 0,
+"c": 3,
+"x": "بِسْمِ اللَّهِ الَّذِي لاَ يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلاَ فِي السّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ",
+"s": "أخرجه أبو داود، 4/ 323، برقم، 5088، والترمذي، 5/ 465، برقم 3388، وابن ماجه، برقم 3869، وأحمد، برقم 446. وانظر: صحيح ابن ماجه، 2/332، وحسّن إسناده العلامة ابن باز ‘ في تحفة الأخيار، ص39.",
+"f": "من قالها ثلاثاً إذا أصبح، وثلاثاً إذا أمسى لم يضره شيء"
+},
+{
+"o": 21,
+"t": 0,
+"c": 3,
+"x": "رَضِيتُ بِاللَّهِ رَبَّاً، وَبِالْإِسْلاَمِ دِيناً، وَبِمُحَمَّدٍ ﷺ نَبِيًّا",
+"s": "أحمد، 4/ 337، برقم 18967، والنسائي في عمل اليوم والليلة، برقم 4، وابن السني، برقم 68، وأبو داود، 4/ 318، برقم 1531، والترمذي، 5/ 465، برقم، 3389، وحسّنه ابن باز ‘ في تحفة الأخيار ص39.",
+"f": "من قالها ثلاثاً حين يصبح وثلاثاً حين يمسي كان حقاً على اللَّه أن يرضيه يوم القيامة"
+},
+{
+"o": 22,
+"t": 0,
+"c": 1,
+"x": "يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغيثُ أَصْلِحْ لِي شَأْنِيَ كُلَّهُ وَلاَ تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ",
+"s": "الحاكم وصححه، ووافقه الذهبي، 1/545، وانظر: صحيح الترغيب والترهيب، 1/273.",
+"f": ""
+},
+{
+"o": 23,
+"t": 1,
+"c": 1,
+"x": "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ رَبِّ الْعَالَمِينَ، اللَّهُمَّ إِنِّي أَسْأَلُكَ خَيْرَ هَذَا الْيَوْمِ: فَتْحَهُ، وَنَصْرَهُ، وَنورَهُ، وَبَرَكَتَهُ، وَهُدَاهُ، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِيهِ وَشَرِّ مَا بَعْدَهُ",
+"s": "أبو داود، 4/ 322، برقم 5084، وحسن إسناده شعيب وعبد القادر الأرناؤوط في تحقيق زاد المعاد، 2/373.",
+"f": ""
+},
+{
+"o": 24,
+"t": 2,
+"c": 1,
+"x": "أَمْسَيْنا وَأَمْسَى الْمُلْكُ للهِ رَبِّ الْعَالَمَيْنِ، اللَّهُمَّ إِنَّي أسْأَلُكَ خَيْرَ هَذَه اللَّيْلَةِ فَتْحَهَا ونَصْرَهَا، ونُوْرَهَا وبَرَكَتهَا، وَهُدَاهَا، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فيهِا وَشَرَّ مَا بَعْدَهَا",
+"s": "أبو داود، 4/ 322، برقم 5084، وحسن إسناده شعيب وعبد القادر الأرناؤوط في تحقيق زاد المعاد، 2/373.",
+"f": ""
+},
+{
+"o": 25,
+"t": 1,
+"c": 1,
+"x": "أَصْبَحْنا عَلَى فِطْرَةِ الْإِسْلاَمِ، وَعَلَى كَلِمَةِ الْإِخْلاَصِ، وَعَلَى دِينِ نَبِيِّنَا مُحَمَّدٍ ﷺ، وَعَلَى مِلَّةِ أَبِينَا إِبْرَاهِيمَ، حَنِيفاً مُسْلِماً وَمَا كَانَ مِنَ الْمُشرِكِينَ",
+"s": "أحمد، 3/ 406، و407، برقم 15360، ورقم 15563، وابن السني في عمل اليوم والليلة، برقم 34، وانظر: صحيح الجامع، 4/209.",
+"f": ""
+},
+{
+"o": 26,
+"t": 2,
+"c": 1,
+"x": "أمسينا على فطرة الإسلام، وَعَلَى كَلِمَةِ الْإِخْلاَصِ، وَعَلَى دِينِ نَبِيِّنَا مُحَمَّدٍ ﷺ، وَعَلَى مِلَّةِ أَبِينَا إِبْرَاهِيمَ، حَنِيفاً مُسْلِماً وَمَا كَانَ مِنَ الْمُشرِكِينَ",
+"s": "أحمد، 3/ 406، و407، برقم 15360، ورقم 15563، وابن السني في عمل اليوم والليلة، برقم 34، وانظر: صحيح الجامع، 4/209.",
+"f": ""
+},
+{
+"o": 27,
+"t": 1,
+"c": 1,
+"x": "اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْماً نَافِعاً، وَرِزْقاً طَيِّباً، وَعَمَلاً مُتَقَبَّلاً",
+"s": "أخرجه ابن السني في ((عمل اليوم والليلة)) برقم (54)، وابن ماجة برقم (925)، وحسن إسناده عبدالقادر وشعيب الأرناؤوط، في تحقيق ((زاد المعاد)) (2/375).",
+"f": ""
+},
+{
+"o": 28,
+"t": 0,
+"c": 10,
+"x": "لاَ إِلَهَ إِلاَّ اللَّهُ، وَحْدَهُ لاَ شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
+"s": "صحيح البخاري: 6404، صحيح مسلم: 2693، النسائي في عمل اليوم والليلة، برقم 24، وانظر: صحيح الترغيب والترهيب، 1/272، وتحفة الأخيار لابن باز ‘، ص44، وانظر فضلها في: ص146، حديث، رقم 255 مرَّةً واحدةً عندَ الكَسَلِ: أبو داود، برقم 5077، وابن ماجه، برقم 3798، وأحمد، برقم 8719، وانظر: صحيح الترغيب والترهيب، 1/270، وصحيح أبي داود، 3/957، وصحيح ابن ماجه، 2/331، وزاد المعاد، 2/377.",
+"f": "عشرَ مرَّات أَوْ مرَّةً واحدةً عندَ الكَسَلِ، ومن قالها عَشْرَ مِرَارٍ كَانَ كَمَنْ أَعْتَقَ أَرْبَعَةَ أَنْفُسٍ مِنْ وَلَدِ إِسْمَاعِيلَ."
+},
+{
+"o": 29,
+"t": 0,
+"c": 10,
+"x": "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبَيِّنَا مُحَمَّدٍ",
+"s": "أخرجه الطبراني بإسنادين أحدهما جيد، انظر: مجمع الزوائد (10/120)، وصحيح الترغيب والترهيب (1/273) [برقم (656)]، وضعيف الترغيب والترهيب برقم: 396. وفي السلسلة الضعيفة برقم: 5788.",
+"f": "من صلّى عليَّ حين يصبح عشراً، وحين يمسي عشراً، أدركته شفاعتي يوم القيامة"
+},
+{
+"o": 30,
+"t": 2,
+"c": 3,
+"x": "أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ",
+"s": "، أخرجه أحمد، 2/ 290، برقم 7898، والنسائي في عمل اليوم والليلة، برقم 590، وابن السني، برقم 68، وانظر: صحيح الترمذي، 3/187، وصحيح ابن ماجه، 2/266، وتحفة الأخيار لابن باز، ص45.",
+"f": "من قالها حين يمسي ثلاث مرات لم تضرّه حُمَة تلك الليلة"
+},
+{
+"o": 31,
+"t": 1,
+"c": 3,
+"x": "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ: عَدَدَ خَلْقِهِ، وَرِضَا نَفْسِهِ، وَزِنَةَ عَرْشِهِ، وَمِدَادَ كَلِمَاتِهِ",
+"s": "مسلم، 4/ 2090، برقم 2726.",
+"f": ""
+},
+{
+"o": 32,
+"t": 1,
+"c": 100,
+"x": "لاَ إِلَهَ إِلاَّ اللَّهُ، وَحْدَهُ لاَ شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
+"s": "البخاري، 4/ 95، برقم 3293، ومسلم، 4/ 2071، برقم 2691\nعشرَ مرَّات: النسائي في عمل اليوم والليلة، برقم 24، وانظر: صحيح الترغيب والترهيب، 1/272، وتحفة الأخيار لابن باز ‘، ص44، وانظر فضلها في: ص146، حديث، رقم 255 مرَّةً واحدةً عندَ الكَسَلِ: أبو داود، برقم 5077، وابن ماجه، برقم 3798، وأحمد، برقم 8719، وانظر: صحيح الترغيب والترهيب، 1/270، وصحيح أبي داود، 3/957، وصحيح ابن ماجه، 2/331، وزاد المعاد، 2/377.",
+"f": "من قالها مائة مرة في يوم كانت له عدل عشر رقاب، وكُتِبَ له مائة حسنة، ومُحيت عنه مائة سيئة، وكانت له حرزاً من الشيطان يومه ذلك حتى يمسي، ولم يأت أحد بأفضل مما جاء به إلا أحد عمل أكثر من ذلك"
+},
+{
+"o": 33,
+"t": 1,
+"c": 100,
+"x": "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ",
+"s": "البخاري مع ((الفتح)) (11/101) [برقم (6307)]، ومسلم (4/2075) [برقم (2702)].",
+"f": ""
+},
+{
+"o": 34,
+"t": 0,
+"c": 100,
+"x": "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
+"s": "مسلم، 4/ 2071 برقم 2692.",
+"f": "من قالها مائة مرة حين يصبح وحين يمسي لم يأت أحد يوم القيامة بأفضل مما جاء به إلا أحد قال مثل ما قال أو زاد عليه"
+}
+];
+/* ============================================================
+   تاب الأذكار: صباح ومساء، كل ذكر بطاقة، تعليم صح للتمرير،
+   ومسبحة جوه البطاقة للأذكار اللي بتتكرر عدد.
+   العدّ والتعليم بيتصفّروا مع يوم جديد.
+   ============================================================ */
+
+function azToday() {
+  var d = new Date();
+  var m = String(d.getMonth() + 1), day = String(d.getDate());
+  if (m.length < 2) m = '0' + m;
+  if (day.length < 2) day = '0' + day;
+  return d.getFullYear() + '-' + m + '-' + day;
+}
+
+function azState() {
+  if (!S.azkar || typeof S.azkar !== 'object') S.azkar = {};
+  var a = S.azkar;
+  var t = azToday();
+  if (a.day !== t) {
+    a.day = t;
+    a.mode = a.mode === 'evening' ? 'evening' : 'morning';
+    a.m = {};
+    a.e = {};
+    a.doneM = {};
+    a.doneE = {};
+  }
+  if (!a.m) a.m = {};
+  if (!a.e) a.e = {};
+  if (!a.doneM) a.doneM = {};
+  if (!a.doneE) a.doneE = {};
+  if (a.mode !== 'evening') a.mode = 'morning';
+  return a;
+}
+
+function azItems(mode) {
+  var out = [];
+  (AZKAR || []).forEach(function (z) {
+    if (z.t === 0 || z.t === (mode === 'morning' ? 1 : 2)) out.push(z);
+  });
+  return out;
+}
+
+function azCounts(a, mode) { return mode === 'morning' ? a.m : a.e; }
+function azDone(a, mode) { return mode === 'morning' ? a.doneM : a.doneE; }
+
+function azSave() {
+  try { save(); } catch (e) { try { saveNow(); } catch (e2) {} }
+}
+
+function azPersistSoon() {
+  clearTimeout(azState().__t);
+  azState().__t = setTimeout(azSave, 350);
+}
+
+function renderAzkar() {
+  var host = $('#azList');
+  if (!host) return;
+  var a = azState();
+  var mode = a.mode;
+  var items = azItems(mode);
+  var counts = azCounts(a, mode);
+  var done = azDone(a, mode);
+  var sub = $('#azSub');
+  var seg = $('#azSeg');
+  if (seg) {
+    Array.prototype.forEach.call(seg.querySelectorAll('.az-segb'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-az') === mode);
+    });
+  }
+
+  var doneN = 0;
+  items.forEach(function (z) { if (done[z.o]) doneN++; });
+  if (sub) sub.textContent = (mode === 'morning' ? 'أذكار الصباح' : 'أذكار المساء') + ' · ' + ar(doneN) + ' من ' + ar(items.length);
+
+  host.innerHTML = '';
+
+  var top = el('div', 'az-progress');
+  var bar = el('div', 'az-progress-bar');
+  var fill = el('i', 'az-progress-fill');
+  fill.style.width = (items.length ? (doneN / items.length) * 100 : 0) + '%';
+  bar.appendChild(fill);
+  top.appendChild(bar);
+  host.appendChild(top);
+
+  items.forEach(function (z) {
+    var c = z.c || 1;
+    var isDone = !!done[z.o];
+    var n = Math.min(counts[z.o] || 0, c);
+    var card = el('article', 'az-card' + (isDone ? ' done' : ''));
+    card.setAttribute('data-o', String(z.o));
+
+    var head = el('div', 'az-head');
+    var num = el('span', 'az-num', ar(z.o));
+    var tick = el('button', 'az-tick');
+    tick.type = 'button';
+    tick.setAttribute('aria-label', isDone ? 'شيل العلامة' : 'علّم إنك خلصت');
+    tick.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 6.8"></path></svg>';
+    if (isDone) tick.classList.add('on');
+    tick.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var st = azState();
+      var dd = azDone(st, mode);
+      if (dd[z.o]) { delete dd[z.o]; } else { dd[z.o] = true; }
+      azSave();
+      renderAzkar();
+    });
+    head.appendChild(tick);
+    head.appendChild(num);
+    card.appendChild(head);
+
+    var txt = el('div', 'az-text');
+    txt.textContent = z.x;
+    card.appendChild(txt);
+
+    var foot = el('div', 'az-foot');
+    if (c > 1) {
+      var mis = el('button', 'az-mis');
+      mis.type = 'button';
+      mis.setAttribute('aria-label', 'مسبحة: ' + ar(n) + ' من ' + ar(c));
+      var ring = el('span', 'az-mis-ring');
+      var face = el('span', 'az-mis-face', ar(n));
+      ring.appendChild(face);
+      mis.appendChild(ring);
+      var tot = el('span', 'az-mis-tot', 'من ' + ar(c));
+      mis.appendChild(tot);
+      ring.style.background = 'conic-gradient(var(--accent) ' + ((n / c) * 360) + 'deg, rgba(140,120,90,.16) 0)';
+      mis.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var st = azState();
+        var cc = azCounts(st, mode);
+        var cur = Math.min(cc[z.o] || 0, c);
+        if (cur >= c) { cc[z.o] = 0; }
+        else {
+          cur++;
+          cc[z.o] = cur;
+          if (cur >= c) {
+            var dd2 = azDone(st, mode);
+            dd2[z.o] = true;
+          }
+        }
+        azSave();
+        renderAzkar();
+      });
+      foot.appendChild(mis);
+    } else {
+      foot.appendChild(el('span', 'az-once', 'مرة واحدة'));
+    }
+
+    if (z.s) {
+      var srcBtn = el('button', 'az-src');
+      srcBtn.type = 'button';
+      srcBtn.textContent = z.s.length > 70 ? z.s.slice(0, 70).replace(/\s+\S*$/, '') + '…' : z.s;
+      srcBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var body = '<div class="az-src-full">' + esc(z.s) + '</div>' +
+          (z.f ? '<div class="az-fadl">' + esc(z.f) + '</div>' : '');
+        openSheet(sheetHead('المصدر', 'الذكر رقم ' + ar(z.o)) + body, function () {});
+      });
+      foot.appendChild(srcBtn);
+    }
+    card.appendChild(foot);
+    host.appendChild(card);
+  });
+}
+
+(function () {
+  var seg = $('#azSeg');
+  if (seg) {
+    Array.prototype.forEach.call(seg.querySelectorAll('.az-segb'), function (b) {
+      b.addEventListener('click', function () {
+        var st = azState();
+        st.mode = b.getAttribute('data-az') === 'evening' ? 'evening' : 'morning';
+        azSave();
+        renderAzkar();
+      });
+    });
+  }
+})();
+/* ============================================================
+   دفعة تانية: التاريخ الهجري، تكة نهاية التركيز، خلفية من صوره،
+   وتنبيه أذكار الصباح والمساء.
+   كل حاجة محتاجة الـ APK بتشتغل لو الجسر موجود، وغير كده بتفضل
+   شغالة جوه التطبيق بس (والكلام ده مكتوب في التقرير).
+   ============================================================ */
+
+/* ---------- التاريخ الهجري ---------- */
+function hijriText(d) {
+  d = d || new Date();
+  var arz = function (s) { return String(s == null ? '' : s).replace(/[0-9]/g, function (x) { return '٠١٢٣٤٥٦٧٨٩'[+x]; }); };
+  try {
+    var f = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' });
+    if (f.formatToParts) {
+      var day = '', mon = '', yr = '';
+      f.formatToParts(d).forEach(function (p) {
+        if (p.type === 'day') day = p.value;
+        if (p.type === 'month') mon = p.value;
+        if (p.type === 'year') yr = p.value;
+      });
+      if (day && mon && yr) return arz(day) + ' ' + mon.replace(/هـ/g, '').trim() + ' ' + arz(yr) + ' هـ';
+    }
+    return f.format(d).replace(/هـ/g, 'هـ');
+  } catch (e) { return ''; }
+}
+
+/* ---------- تكة نهاية التركيز: نقرة واضحة مش نغمة هادية ---------- */
+function pomoTickOnce(at, gain) {
+  if (!_pomoAC) return;
+  try {
+    var dur = 0.05;
+    var buf = _pomoAC.createBuffer(1, Math.floor(_pomoAC.sampleRate * dur), _pomoAC.sampleRate);
+    var ch = buf.getChannelData(0);
+    for (var i = 0; i < ch.length; i++) {
+      var k = 1 - i / ch.length;
+      ch[i] = (Math.random() * 2 - 1) * k * k * k;
+    }
+    var src = _pomoAC.createBufferSource();
+    src.buffer = buf;
+    var bp = _pomoAC.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 2400;
+    bp.Q.value = 1.4;
+    var g = _pomoAC.createGain();
+    g.gain.setValueAtTime(gain, at);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    src.connect(bp); bp.connect(g); g.connect(_pomoAC.destination);
+    src.start(at);
+
+    /* دفعة واطية تحت النقرة عشان تتسمع من بره الأوضة */
+    var o = _pomoAC.createOscillator(), og = _pomoAC.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(190, at);
+    o.frequency.exponentialRampToValueAtTime(90, at + 0.12);
+    og.gain.setValueAtTime(gain * 0.9, at);
+    og.gain.exponentialRampToValueAtTime(0.0001, at + 0.13);
+    o.connect(og); og.connect(_pomoAC.destination);
+    o.start(at); o.stop(at + 0.14);
+  } catch (e) {}
+}
+
+pomoChime = function (kind) {
+  try { pomoAudioUnlock(); } catch (e) {}
+  try {
+    if (_pomoAC) {
+      var t0 = _pomoAC.currentTime + 0.02;
+      var gap = kind === 'focus' ? 0.2 : 0.26;
+      for (var i = 0; i < 4; i++) pomoTickOnce(t0 + i * gap, i === 0 ? 0.55 : 0.42);
+      setTimeout(function () {
+        try {
+          if (!_pomoAC) return;
+          var t1 = _pomoAC.currentTime + 0.02;
+          pomoTickOnce(t1, 0.5);
+          pomoTickOnce(t1 + 0.2, 0.5);
+        } catch (e) {}
+      }, kind === 'focus' ? 1400 : 1700);
+    }
+  } catch (e) {}
+  /* الـ APK: رنة النظام + إشعار، عشان تسمعها والتطبيق في الخلفية */
+  try {
+    if (window.RafiqAlarm && typeof window.RafiqAlarm.fire === 'function') {
+      window.RafiqAlarm.fire(kind === 'focus' ? 'focus-end' : 'break-end');
+    }
+  } catch (e) {}
+};
+
+/* ---------- إعدادات: خلفية من صوره + مواعيد الأذكار ---------- */
+function bgApply(url) {
+  var b = document.body;
+  if (!url) {
+    b.style.backgroundImage = '';
+    b.classList.remove('has-bg');
+    return;
+  }
+  b.style.backgroundImage = 'linear-gradient(rgba(250,248,242,.86), rgba(250,248,242,.92)), url("' + url + '")';
+  b.style.backgroundSize = 'cover, cover';
+  b.style.backgroundPosition = 'center, center';
+  b.style.backgroundAttachment = 'fixed, fixed';
+  b.classList.add('has-bg');
+}
+
+function bgLoad() {
+  try {
+    getBlob('bg:app').then(function (blob) {
+      if (!blob) { bgApply(null); return; }
+      bgApply(URL.createObjectURL(blob));
+    }).catch(function () {});
+  } catch (e) {}
+}
+
+function bgPick() {
+  var inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'image/*';
+  inp.style.display = 'none';
+  document.body.appendChild(inp);
+  inp.addEventListener('change', function () {
+    var f = inp.files && inp.files[0];
+    inp.remove();
+    if (!f) return;
+    var img = new Image();
+    var url = URL.createObjectURL(f);
+    img.onload = function () {
+      /* بنصغّر الصورة قبل الحفظ عشان ما تتقلش على الجهاز */
+      var max = 1600;
+      var w = img.naturalWidth, h = img.naturalHeight;
+      var sc = Math.min(1, max / Math.max(w, h));
+      var c = document.createElement('canvas');
+      c.width = Math.round(w * sc); c.height = Math.round(h * sc);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(function (blob) {
+        URL.revokeObjectURL(url);
+        if (!blob) { toast('مش عارف أقرا الصورة'); return; }
+        putBlob('bg:app', blob).then(function () {
+          bgApply(URL.createObjectURL(blob));
+          toast('الخلفية اتظبطت');
+        }).catch(function () { toast('مش عارف أحفظ الصورة'); });
+      }, 'image/jpeg', 0.82);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); toast('الصورة مش مقروءة'); };
+    img.src = url;
+  });
+  inp.click();
+}
+
+function bgClear() {
+  delBlob('bg:app').then(function () { bgApply(null); toast('الخلفية رجعت زي الأول'); }).catch(function () { bgApply(null); });
+}
+
+function azSettings() {
+  if (!S.settings.azkar) S.settings.azkar = { on: false, morning: '06:30', evening: '18:00' };
+  var a = S.settings.azkar;
+  if (!a.morning) a.morning = '06:30';
+  if (!a.evening) a.evening = '18:00';
+  return a;
+}
+
+function azScheduleNative() {
+  var a = azSettings();
+  try {
+    if (!window.RafiqNotify || typeof window.RafiqNotify.schedule !== 'function') return false;
+    window.RafiqNotify.cancel('azkar-morning');
+    window.RafiqNotify.cancel('azkar-evening');
+    if (!a.on) return true;
+    window.RafiqNotify.schedule({ id: 'azkar-morning', at: a.morning, repeat: 'daily', title: 'أذكار الصباح', body: 'وقت أذكار الصباح' });
+    window.RafiqNotify.schedule({ id: 'azkar-evening', at: a.evening, repeat: 'daily', title: 'أذكار المساء', body: 'وقت أذكار المساء' });
+    return true;
+  } catch (e) { return false; }
+}
+
+function azReminderCheck() {
+  var a = azSettings();
+  if (!a.on) return;
+  var st = azState();
+  var now = new Date();
+  var hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  var which = null;
+  if (hm >= a.morning && hm < a.evening) which = 'morning';
+  else if (hm >= a.evening || hm < a.morning) which = 'evening';
+  if (!which) return;
+  var flag = 'rem' + (which === 'morning' ? 'M' : 'E');
+  if (st[flag] === st.day) return;
+  st[flag] = st.day;
+  azSave();
+  var label = which === 'morning' ? 'وقت أذكار الصباح' : 'وقت أذكار المساء';
+  try {
+    if (typeof toast === 'function') toast(label);
+  } catch (e) {}
+  if (typeof showScreen === 'function') {
+    var b = document.getElementById('azBanner');
+    if (!b) {
+      b = el('button', 'az-banner');
+      b.id = 'azBanner';
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        b.remove();
+        showScreen('azkar');
+        var s = azState(); s.mode = which; azSave();
+        try { renderAzkar(); } catch (e) {}
+      });
+      document.body.appendChild(b);
+    }
+    b.textContent = label + ' · اضغط';
+    setTimeout(function () { if (b && b.parentNode) b.remove(); }, 12000);
+  }
+}
+
+function settingsExtras() {
+  var host = document.getElementById('s-settings');
+  if (!host || document.getElementById('setExtras')) return;
+  var box = el('div', 'set-block');
+  box.id = 'setExtras';
+  box.innerHTML =
+    '<div class="set-h">الخلفية</div>' +
+    '<div class="set-line"><button class="set-btn" id="bgPickBtn" type="button">اختار صورة من موبايلك</button>' +
+    '<button class="set-btn quiet" id="bgClearBtn" type="button">شيلها</button></div>' +
+    '<div class="set-h">تنبيه الأذكار</div>' +
+    '<div class="set-line"><button class="set-btn" id="azOnBtn" type="button">التنبيه</button>' +
+    '<span class="set-val" id="azOnVal">مقفول</span></div>' +
+    '<div class="set-line"><span class="set-val">الصباح</span><input class="set-time" id="azMorning" type="time" lang="ar" dir="ltr" value="' + esc(azSettings().morning) + '"></div>' +
+    '<div class="set-line"><span class="set-val">المساء</span><input class="set-time" id="azEvening" type="time" lang="ar" dir="ltr" value="' + esc(azSettings().evening) + '"></div>' +
+    '<div class="set-note" id="azNativeNote"></div>';
+  /* بنحطها فوق «حول التطبيق» مش في آخر الشاشة */
+  var about = null;
+  Array.prototype.forEach.call(host.querySelectorAll('*'), function (n) {
+    if (!about && n.children.length === 0 && (n.textContent || '').trim() === 'حول التطبيق') about = n;
+  });
+  var anchor = about ? (about.closest('.set-row-wrap') || about.parentNode) : null;
+  if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor);
+  else host.appendChild(box);
+
+  var a = azSettings();
+  var paint = function () {
+    document.getElementById('azOnVal').textContent = a.on ? 'شغال' : 'مقفول';
+    document.getElementById('azOnBtn').classList.toggle('on', !!a.on);
+    var note = document.getElementById('azNativeNote');
+    var has = !!(window.RafiqNotify && window.RafiqNotify.schedule);
+    note.textContent = has ? 'التنبيه بيطلع من التطبيق حتى لو مقفول.' : 'التنبيه جوه التطبيق بس؛ الإشعار بره التطبيق محتاج نسخة الـ APK الجديدة.';
+  };
+  document.getElementById('bgPickBtn').addEventListener('click', bgPick);
+  document.getElementById('bgClearBtn').addEventListener('click', bgClear);
+  document.getElementById('azOnBtn').addEventListener('click', function () {
+    a.on = !a.on;
+    save();
+    paint();
+    azScheduleNative();
+    toast(a.on ? 'التنبيه شغال' : 'التنبيه مقفول');
+  });
+  ['azMorning', 'azEvening'].forEach(function (id) {
+    var elx = document.getElementById(id);
+    elx.addEventListener('change', function () {
+      if (id === 'azMorning') a.morning = elx.value || '06:30';
+      else a.evening = elx.value || '18:00';
+      save();
+      azScheduleNative();
+    });
+  });
+  paint();
+}
+
+(function () {
+  var _rh = renderHome;
+  renderHome = function () {
+    var r = _rh.apply(this, arguments);
+    try {
+      var h = document.getElementById('homeDate');
+      var hj = hijriText(new Date());
+      if (h && hj && h.textContent.indexOf('هـ') < 0) h.textContent = h.textContent + ' · ' + hj;
+    } catch (e) {}
+    return r;
+  };
+
+  var _oe = openEditor;
+  openEditor = function () {
+    var r = _oe.apply(this, arguments);
+    setTimeout(function () {
+      try {
+        var d = document.getElementById('edDate');
+        var hj = hijriText(new Date());
+        if (d && hj && d.textContent.indexOf('هـ') < 0) d.textContent = d.textContent + ' · ' + hj;
+      } catch (e) {}
+    }, 40);
+    return r;
+  };
+
+  var _rs = renderSettings;
+  renderSettings = function () {
+    var r = _rs.apply(this, arguments);
+    setTimeout(function () { try { settingsExtras(); } catch (e) {} }, 30);
+    return r;
+  };
+
+  window.addEventListener('load', function () {
+    setTimeout(function () { try { bgLoad(); } catch (e) {} }, 400);
+    setTimeout(function () { try { azReminderCheck(); } catch (e) {} }, 1200);
+    setTimeout(function () { try { azScheduleNative(); } catch (e) {} }, 1500);
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') {
+      try { azReminderCheck(); } catch (e) {}
+      try { azScheduleNative(); } catch (e) {}
+    }
   });
 })();
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
