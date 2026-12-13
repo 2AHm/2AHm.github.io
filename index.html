@@ -13426,7 +13426,7 @@ var AZ_TABS = [
 function azTabDefs() {
   var out = AZ_TABS.slice();
   var all = (typeof AZKAR_MORE === 'undefined') ? [] : AZKAR_MORE;
-  var short = { sleep: 'النوم', salah: 'الصلاة', istikhara: 'الاستخارة', sunnah: 'السنة' };
+  var short = { sleep: 'النوم', salah: 'الصلاة', istikhara: 'الاستخارة', sunnah: 'المتنوعة' };
   all.forEach(function (s) { out.push({ id: s.id, label: short[s.id] || s.title }); });
   return out;
 }
