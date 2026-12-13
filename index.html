@@ -281,7 +281,7 @@ html[data-theme="night"] .quote-page{background-image:radial-gradient(rgba(231,2
   width:100%; text-align:right;
 }
 .suggest .dot{width:6px; height:6px; border-radius:50%; background:var(--accent); flex:none; opacity:.8}
-.suggest .txt{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.suggest .txt{flex:1; min-width:0; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; white-space:normal}
 .suggest .go{color:var(--ink3); font-size:12px; flex:none}
 .suggest:active{opacity:.7}
 
@@ -2241,7 +2241,7 @@ function renderSuggestion() {
   const s = suggestionToday();
   const t = $('#suggestTxt');
   if (!s) {
-    t.textContent = 'أضف مجالًا واحدًا تهتم به، ويبدأ رفيق يقترح خطوة صغيرة كل يوم';
+    t.textContent = 'أضف مجالًا تهتم به، ويقترح رفيق خطوة صغيرة كل يوم';
     return;
   }
   t.textContent = s.item ? ('اليوم مع ' + s.area.name + ' · ' + s.item.text) : ('اليوم مع ' + s.area.name + ' · ابدأ بخطوة صغيرة');
