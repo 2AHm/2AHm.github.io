@@ -925,6 +925,8 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
   opacity:.8; cursor:pointer; text-align:start; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .az-src-full{font-size:14px; line-height:1.9; color:var(--ink2); direction:rtl}
 /* أقسام زيادة تحت الصباح والمساء: سطور هادية، مش كنترول تاني */
+.lib-group{font-size:11.5px; color:var(--ink3); letter-spacing:.02em; margin:16px 2px 2px; padding-bottom:6px; border-bottom:1px solid var(--line)}
+.lib-group:first-child{margin-top:2px}
 .az-more{margin:26px 0 8px; border-top:1px solid var(--line); padding-top:14px}
 .az-more-t{font-size:12px; color:var(--ink3); margin:0 2px 6px}
 .az-more-row{display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%;
@@ -6357,7 +6359,9 @@ function openGroupsSheet() {
 
 function pickPassage() {
   const t = todayState();
-  const use = EN_LIB.entries;            // ترتيب أحمد: القصص الأول، بعدها الأقسام بأرقامها
+  /* الإنجليزي بالإنجليزي بس: المكتبة فيها كتب عربية كاملة (أحلام فترة النقاهة مثلًا)،
+     وكانت ممكن تطلع في بلوك «الإنجليزي» في يوم من الأيام. الترتيب زي ما هو. */
+  const use = EN_LIB.entries.filter(e => entryLang(e) === 'en');
   if (t.enPick) {
     const chosen = use.filter(e => e.id === t.enPick)[0];
     if (chosen && !isSeen('en', chosen.id)) return chosen;
@@ -7201,13 +7205,29 @@ function openLibrary() {
           subs.forEach(mkSub);
         }
       };
-      EN_LIB.zones.forEach(z => {
-        addZone(libZoneLabel(z.name), body => {
-          if (z.subs.length) {
-            addSubs(body, z.subs, z.name);
-          } else {
-            cardListChunked(body, EN_LIB.entries.filter(e => e.zone === z.name));
-          }
+      /* القسم بلغته: الأقسام اللي قطعها إنجليزي تحت «إنجليزي»، والكتب العربية
+         تحت «عربي». أي كتاب عربي بيتضاف للمكتبة بينزل في مكانه لوحده. */
+      const zoneLang = (name) => {
+        let en = 0, ar2 = 0;
+        EN_LIB.entries.forEach(e => {
+          if (e.zone !== name) return;
+          if (entryLang(e) === 'en') en++; else ar2++;
+        });
+        return en >= ar2 && en > 0 ? 'en' : 'ar';
+      };
+      const groups = [['en', 'إنجليزي'], ['ar', 'عربي']];
+      groups.forEach(([lg, label]) => {
+        const zs = EN_LIB.zones.filter(z => zoneLang(z.name) === lg);
+        if (!zs.length) return;
+        list.appendChild(el('div', 'lib-group', esc(label)));
+        zs.forEach(z => {
+          addZone(libZoneLabel(z.name), body => {
+            if (z.subs.length) {
+              addSubs(body, z.subs, z.name);
+            } else {
+              cardListChunked(body, EN_LIB.entries.filter(e => e.zone === z.name));
+            }
+          });
         });
       });
       m.extra.forEach(x => {
@@ -13380,6 +13400,11 @@ function renderAzkar() {
   var a = azState();
   var mode = a.mode;
   var items = azItems(mode);
+  /* لو القسم اللي عليه الدور فاضي لأي سبب، بنروح للتاني بدل ما التاب يبان فاضي */
+  if (!items.length) {
+    var other = mode === 'morning' ? 'evening' : 'morning';
+    if (azItems(other).length) { a.mode = other; mode = other; items = azItems(mode); }
+  }
   var counts = azCounts(a, mode);
   var done = azDone(a, mode);
   var sub = $('#azSub');
@@ -13404,6 +13429,9 @@ function renderAzkar() {
   bar.appendChild(fill);
   top.appendChild(bar);
   host.appendChild(top);
+  if (!items.length) {
+    host.appendChild(el('div', 'area-note', 'مفيش أذكار محمّلة. اقفل التطبيق من قائمة التطبيقات المفتوحة وافتحه تاني.'));
+  }
 
   items.forEach(function (z) {
     var c = z.c || 1;
@@ -13499,7 +13527,7 @@ function renderAzkar() {
     card.appendChild(foot);
     host.appendChild(card);
   });
-  azMorePaint();
+  try { azMorePaint(); } catch (e) {}
 }
 
 /* ============================================================
