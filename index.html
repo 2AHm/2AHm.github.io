@@ -685,7 +685,8 @@ html[data-theme="night"] .quote-page{background-image:radial-gradient(rgba(231,2
 .tab:active svg{transform:scale(.94)}
 
 /* ---------- شيت ---------- */
-.sheet-wrap{position:fixed; inset:0; z-index:80; display:none}
+/* الشيت لازم يبقى فوق الكارت المفتوح (z-index 90)، وإلا شيت الحفظ يفتح مستخبي وراه */
+.sheet-wrap{position:fixed; inset:0; z-index:130; display:none}
 .sheet-wrap.on{display:block}
 .scrim{position:absolute; inset:0; background:rgba(40,38,34,.32); animation:fadeIn .2s var(--ease)}
 @keyframes fadeIn{from{opacity:0} to{opacity:1}}
@@ -831,6 +832,11 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .ry-selbar .ry-sb{background:transparent; border:1px solid rgba(255,255,255,.55); color:#fff; font-family:inherit;
   font-size:12.5px; padding:5px 12px; border-radius:99px; opacity:.8}
 .ry-selbar .ry-sb.on{background:#fff; color:var(--accent); opacity:1; font-weight:600}
+/* شريط حفظ الاقتباس من أي كتاب، ووميض مكانه لما تفتحه من القايمة */
+.bh-bar{gap:10px}
+.bh-mode{display:flex; gap:8px; margin:2px 0 14px}
+.bh-mode .chip.on{background:var(--accent); color:#fff; border-color:var(--accent)}
+.bh-flash{background:rgba(169,113,74,.17)!important; border-radius:9px; transition:background .55s ease}
 /* ---------- اقتباساتي ---------- */
 .hl-item{padding:15px 2px; border-bottom:1px solid var(--line); width:100%; text-align:right}
 .hl-text{font-family:var(--font-quote); font-size:16.5px; line-height:1.95; color:var(--ink); word-break:break-word}
@@ -1300,7 +1306,10 @@ body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
 .q-tr{font-family:'RafiqNum','Amiri',serif; font-size:16px; line-height:1.95; color:var(--ink2);
   cursor:pointer; margin:2px 0 12px; white-space:pre-line}
 .lib-t{font-family:'RafiqNum','Cormorant Garamond',var(--font-display),serif; font-weight:600; font-size:19px; line-height:1.4; margin:4px 0 1px; color:var(--ink); text-align:start}
-.lib-by{font-size:11.5px; color:var(--ink3); text-align:start; unicode-bidi:isolate}
+/* نص الكارت سطرين بالكتير، ومش بيطلع بره الحدود */
+.lib-by{font-size:11.5px; color:var(--ink3); text-align:start; unicode-bidi:isolate;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; word-break:break-word}
+.svq .lib-by{font-size:12.5px; color:var(--ink2); line-height:1.85}
 .lib-meta{font-size:12.5px; color:var(--ink3); margin-top:7px; display:flex; align-items:center; gap:7px; flex-wrap:wrap}
 .lib-meta i{width:3px; height:3px; border-radius:50%; background:var(--rule2)}
 
@@ -2271,6 +2280,7 @@ body.warm-read .crd-here-t{color:#B8A78F}
 
 <script src="data/banks.js"></script>
 <script src="data/quran.js"></script>
+<script src="data/bookmeta.js"></script>
 <script>
 (function(){
 'use strict';
@@ -5621,6 +5631,17 @@ function renderQuotes() {
   var box = $('#hlList');
   box.innerHTML = '';
   var list = hlList().slice().sort(function (a, b) { return b.at - a.at; });
+  /* اقتباسات اللي اتظلّل جوّه الكتب: السيرة والسير لوحدها، والباقي في «من كتبي» */
+  var bkAll = (S.bkSaves || []).slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+  var siraRows = bkAll.filter(function (v) { return bhIsSira(v); });
+  var otherRows = bkAll.filter(function (v) { return !bhIsSira(v); });
+  var byBook = function (rows) {
+    var names = [];
+    rows.forEach(function (v) { var n = v.bkName || 'كتاب'; if (names.indexOf(n) < 0) names.push(n); });
+    return names.map(function (n) {
+      return { name: n, rows: rows.filter(function (v) { return (v.bkName || 'كتاب') === n; }) };
+    });
+  };
   var bookNames = [];
   list.forEach(function (h) { var n = h.bookName || 'كتاب'; if (bookNames.indexOf(n) < 0) bookNames.push(n); });
 
@@ -5643,16 +5664,34 @@ function renderQuotes() {
 
   var mine = zoneBlock({
     title: 'من كتبي',
-    sub: list.length ? ar(list.length) + ' اقتباس' : 'لسه فاضي',
+    sub: (list.length + otherRows.length) ? ar(list.length + otherRows.length) + ' اقتباس' : 'لسه فاضي',
     open: true,
     build: function (body) {
-      if (!list.length) {
+      if (!list.length && !otherRows.length) {
         body.appendChild(el('div', 'lib-empty', '<span class="em-title">لسه مفيش اقتباسات</span>افتح كتاب، ظلّل سطر أو اسحب مستطيل على الصفحة، وهتلاقيه هنا مع اسم الكتاب وصفحته.'));
         return;
       }
       bookNames.forEach(function (bn) {
         subZone(body, bn, list.filter(function (h) { return (h.bookName || 'كتاب') === bn; }),
           function (h) { return svqWrap('hl', h, svqMineCard(h)); });
+      });
+      byBook(otherRows).forEach(function (g) {
+        subZone(body, g.name, g.rows, function (v) { return bhWrap(v); });
+      });
+    }
+  });
+
+  /* السيرة والسير: حياة الصحابة والرحيق في مكان واحد، وكل اقتباس بيرجع لبابه */
+  var siraZone = zoneBlock({
+    title: 'السيرة والسير',
+    sub: siraRows.length ? ar(siraRows.length) + ' اقتباس' : 'لسه فاضي',
+    build: function (body) {
+      if (!siraRows.length) {
+        body.appendChild(el('div', 'lib-empty', '<span class="em-title">لسه مفيش اقتباس من السيرة</span>افتح حياة الصحابة أو الرحيق المختوم، وظلّل سطر، وهتلاقيه هنا وبيرجعك لنفس الصفحة.'));
+        return;
+      }
+      byBook(siraRows).forEach(function (g) {
+        subZone(body, g.name, g.rows, function (v) { return bhWrap(v); });
       });
     }
   });
@@ -5700,9 +5739,9 @@ function renderQuotes() {
         var e = (EN_LIB.entries || []).filter(function (x) { return x.id === v.b; })[0];
         body.appendChild(svqWrap('h', v, objectCard({
           num: v.alone ? '' : (v.n || ''),
-          title: v.alone
+          title: v.ti || (v.alone
             ? String(v.t || '').slice(0, 60)
-            : (e ? e.title : 'رياض الصالحين') + (v.n ? ' · حديث ' + v.n : ''),
+            : (e ? e.title : 'رياض الصالحين') + (v.n ? ' · حديث ' + v.n : '')),
           sub: v.alone ? '' : (v.part ? 'مقطع: ' : '') + String(v.t || '').slice(0, 90),
           onOpen: function () { if (e) openCard(e, null); }
         })));
@@ -5722,7 +5761,7 @@ function renderQuotes() {
       list.forEach(function (v) {
         body.appendChild(svqWrap('t', v, objectCard({
           num: ar(v.a),
-          title: 'سورة ' + quranSurahName(v.s) + ' · آية ' + ar(v.a),
+          title: v.ti || ('سورة ' + quranSurahName(v.s) + ' · آية ' + ar(v.a)),
           sub: (v.part ? 'مقطع: ' : '') + String(v.t || '').slice(0, 90),
           onOpen: function () { if (typeof openTafsir === 'function') openTafsir(v.s, v.a); }
         })));
@@ -5730,7 +5769,7 @@ function renderQuotes() {
     }
   });
 
-  var made = [quranZone, hadithZone, tafZone, mine, bank];
+  var made = [quranZone, hadithZone, siraZone, tafZone, mine, bank];
   /* الزون المفتوح بيفضل مفتوح بعد الحفظ أو الحذف، ومش بيرجع مقفول كل مرة */
   made.forEach(function (z) {
     var t = z.querySelector('.zn-t');
@@ -5742,9 +5781,12 @@ function renderQuotes() {
       else { qZoneOpen = ''; }
     });
   });
+  /* زون واحد مفتوح: اللي اتحدد بس، مش الاتنين */
+  made.forEach(function (z) { z.classList.remove('open'); });
   made.forEach(function (z) { if (z.dataset.zone === (qZoneOpen || 'من كتبي')) z.classList.add('open'); });
   box.appendChild(quranZone);
   box.appendChild(hadithZone);
+  box.appendChild(siraZone);
   box.appendChild(tafZone);
   box.appendChild(mine);
   box.appendChild(bank);
@@ -7202,10 +7244,15 @@ var LIB_IDX = null, LIB_IDX_N = -1;
 
 function openLibrary() {
   const m = libMeta();
-  const total = EN_LIB.entries.length;
+  /* أعداد الكتب اللي لسه ما اتفتحتش: من ملف صغير جاي مع البيلد،
+     عشان الرقم اللي بيتعرض يبقى الحقيقي من أول لحظة */
+  const bmeta = window.__BOOKMETA || {};
+  const pendingBooks = (typeof BOOK_DEFS !== 'undefined' ? BOOK_DEFS : []).filter(d => !BOOK_DATA[d.key] && bmeta[d.key]);
+  const pendingCh = pendingBooks.reduce((n, d) => n + ((bmeta[d.key] || {}).ch || 0), 0);
+  const total = EN_LIB.entries.length + pendingCh;
   openSheet(
     '<h2 id="libTitle">' + esc(m.title) + '</h2>' +
-    '<div class="sh-sub">' + ar(total) + ' قطعة · ' + ar(EN_LIB.zones.length + m.extra.length) + ' أقسام</div>' +
+    '<div class="sh-sub">' + ar(total) + ' نصًّا · ' + ar(EN_LIB.zones.length + m.extra.length + pendingBooks.length) + ' أقسام</div>' +
     '<input class="sheet-ta" id="libSearch" type="search" dir="auto" placeholder="دوّر على قصة أو كاتب…" style="min-height:0;height:46px;margin-bottom:12px">' +
     '<div class="lib-list" id="libList"></div>' +
     '<div class="lib-list" id="libResults"></div>' +
@@ -7278,7 +7325,12 @@ function openLibrary() {
       };
       const mkZone = (z) => {
         /* العدد ظاهر: كام باب في الكتاب وكام قسم */
-        const nIn = EN_LIB.entries.filter(e => e.zone === z.name && (((e.ar || []).length + (e.en || []).length) > 0 || e.lazy || (e.paras || 0) > 0)).length;
+        let nIn = EN_LIB.entries.filter(e => e.zone === z.name && (((e.ar || []).length + (e.en || []).length) > 0 || e.lazy || (e.paras || 0) > 0)).length;
+        if (!nIn) {
+          const bk = bookKeyOf(z.name);
+          const mm = bk && (window.__BOOKMETA || {})[bk.key];
+          if (mm && mm.ch) nIn = mm.ch;
+        }
         const nSub = (z.subs || []).length;
         const lbl = libZoneLabel(z.name) + (nIn ? ' · ' + ar(nIn) + ' ' + pluralAr(nIn, 'باب', 'بابان', 'بابًا') : '') +
           (nSub ? ' · ' + ar(nSub) + ' ' + pluralAr(nSub, 'قسم', 'قسمان', 'أقسام') : '');
@@ -7321,9 +7373,12 @@ function openLibrary() {
       };
       [['en', 'إنجليزي'], ['ar', 'عربي']].forEach(([lg, label]) => {
         const zs = EN_LIB.zones.filter(z => zoneLang(z.name) === lg);
-        if (!zs.length) return;
+        const extra = (lg === 'ar') ? pendingBooks.map(d => ({ name: bmeta[d.key].zone, subs: [] })) : [];
+        if (!zs.length && !extra.length) return;
         list.appendChild(el('div', 'lib-group', esc(label)));
         zs.forEach(mkZone);
+        /* الكتب اللي لسه ما اتفتحتش: قسم باسمها وعددها، والفهرس بيتحمّل لما تدوس */
+        extra.forEach(mkZone);
       });
       m.extra.forEach(x => {
         addZone(x.name || 'قسم', body => {
@@ -7933,6 +7988,31 @@ function crdLibRestore(snap) {
 }
 function openCard(entry, fromEl) {
   rdBuild();
+  /* الكارت شاشة كاملة: أي شيت مفتوح (المكتبة أو الفهرس) بيتقفل قبلها،
+     وإلا الشيت بيفضل فوق الكارت بعد ما رفعنا ترتيبه عشان شيت الحفظ */
+  try {
+    var sw = document.getElementById('sheetWrap');
+    if (sw && sw.classList.contains('on') && typeof closeSheet === 'function') closeSheet();
+  } catch (e) {}
+  /* التفسير بييجي سورة سورة: بنقول إنه بيتحمّل، ولو النت واقع بنقولها */
+  if (entry && entry.tf && !(entry.ar || []).length && typeof tafSurahReady === 'function' && !tafSurahReady(entry.s)) {
+    var tfBody = $('#crdBody', crdEl);
+    if (tfBody) tfBody.innerHTML = '<p class="crd-load">بيتحمّل تفسير السورة…</p>';
+    try { crdEl.classList.add('on'); } catch (e) {}
+    if (!entry.__tafBusy) {
+      entry.__tafBusy = 1;
+      tafSurah(entry.s, function (ok) {
+        entry.__tafBusy = 0;
+        if (!ok) {
+          var b2 = $('#crdBody', crdEl);
+          if (b2) b2.innerHTML = '<p class="crd-load">مش عارف يجيب التفسير دلوقتي · اتأكد من النت وجرّب تاني</p>';
+          return;
+        }
+        openCard(entry, fromEl);
+      });
+    }
+    return;
+  }
   /* النص بييجي مع الفتح: بنجيب الباب ده بس، وبعدين نكمل عادي */
   if (entry && entry.lazy && !((entry.ar || []).length || (entry.en || []).length)) {
     var bodyEl = $('#crdBody', crdEl);
@@ -8371,6 +8451,8 @@ function rySelCheck() {
   var pp = (node && node.closest) ? node.closest('p.ry-hadith, p.tf-para') : null;
   var bodyEl = document.getElementById('crdBody');
   if (!pp || !bodyEl || !bodyEl.contains(pp)) { rySelHide(); return; }
+  /* رياض بقى ليه شريط واحد فيه عنوان بيتعدّل (9ao)، فده بيسيبهوله */
+  if (pp.classList.contains('ry-hadith') && window.BH_SEL_TAKEOVER) { rySelHide(); return; }
   var full = pp.textContent || '';
   var m = full.match(/^([\u0660-\u0669]+)\s*\u00b7\s*/);
   RY_SEL.kind = pp.classList.contains('tf-para') ? 'taf' : 'hadith';
@@ -8588,7 +8670,7 @@ function objectCard(o) {
   c.innerHTML =
     '<div class="lib-num">' + esc(o.num || '') + '</div>' +
     (o.title ? '<div class="lib-t" dir="auto">' + esc(o.title) + '</div>' : '') +
-    (o.sub ? '<div class="lib-by">' + esc(o.sub) + '</div>' : '') +
+    (o.sub ? '<div class="lib-by" dir="auto">' + esc(o.sub) + '</div>' : '') +
     (meta.length ? '<div class="lib-meta">' + meta.map(m => '<span>' + esc(m) + '</span>').join('<i></i>') + '</div>' : '');
   if (o.onOpen) c.addEventListener('click', () => o.onOpen(c));
   return c;
@@ -10253,6 +10335,16 @@ function tafAyahSheet(s, a, onMark) {
       if (!body || body.getAttribute('data-on') === '1') return;
       body.innerHTML = '<div class="tf-none">بيتحمّل…</div>';
       tafEnsure(function (ok) {
+        if (!ok) {
+          body.setAttribute('data-on', '1');
+          body.innerHTML = '<div class="tf-none">التفسير محتاج نت أول مرة، وبعدها بيبقى محفوظ</div>';
+          tb.classList.add('on');
+          return;
+        }
+        /* الفهرس لوحده مش كفاية: نص السورة بييجي مع أول طلب ليها */
+        tafSurah(s, function (ok2) { tafAyahPaint(ok2, s, a, body, tb); });
+      });
+      var _oldPaint = function (ok) {
         var r = ok ? tafForAyah(s, a) : null;
         body.setAttribute('data-on', '1');
         body.innerHTML = r
@@ -10262,7 +10354,7 @@ function tafAyahSheet(s, a, onMark) {
           : (ok ? '<div class="tf-none">مفيش تفسير محفوظ للآية دي</div>'
                 : '<div class="tf-none">التفسير محتاج نت أول مرة، وبعدها بيبقى محفوظ</div>');
         tb.classList.add('on');
-      });
+      };
     });
     var sv = document.getElementById('tfSave');
     if (sv) {
@@ -10277,6 +10369,19 @@ function tafAyahSheet(s, a, onMark) {
     var cl = document.getElementById('tfClose');
     if (cl) cl.addEventListener('click', closeSheet);
   });
+}
+
+/* رسم تفسير آية واحدة بعد ما نص السورة يوصل */
+function tafAyahPaint(ok, s, a, body, tb) {
+  var r = ok ? tafForAyah(s, a) : null;
+  body.setAttribute('data-on', '1');
+  body.innerHTML = r
+    ? '<div class="tf-block"><div class="tf-head">تفسير السعدي' +
+        (r.block.from !== r.block.to ? ' · ' + tafRangeWord(r.block) : '') +
+      '</div><div class="tf-text">' + tafHtml(r.text) + '</div></div>'
+    : (ok ? '<div class="tf-none">مفيش تفسير محفوظ للآية دي</div>'
+          : '<div class="tf-none">مش عارف يجيب التفسير دلوقتي · اتأكد من النت وجرّب تاني</div>');
+  if (tb) tb.classList.add('on');
 }
 
 /* التفسير تحت الآيات في ورقة الوِرد */
@@ -10481,22 +10586,16 @@ function tafMeta() {
 function tafEntries() {
   if (!tafLoad()) return [];
   var out = [];
+  var meta = tafMeta();
   for (var s = 1; s <= 114; s++) {
-    if (!(TAF_BY[s] || []).length) continue;
-    (function (sn) {
-      var e = {
-        id: 'tf-' + sn, zone: TAF_ZONE, kind: 'book', rtl: true, origin: 'app', tf: true, s: sn,
-        title: 'سورة ' + quranSurahName(sn),
-        section: TAF_ZONE
-      };
-      var tm = tafMeta()[sn];
-      if (tm) { e.paras = tm.paras; e.mins = tm.mins; }
-      var built = null;
-      Object.defineProperty(e, 'ar', { get: function () { if (!built) built = tafAr(sn); return built.ar; }, configurable: true });
-      Object.defineProperty(e, 'arKind', { get: function () { if (!built) built = tafAr(sn); return built.arKind; }, configurable: true });
-      Object.defineProperty(e, 'arNum', { get: function () { if (!built) built = tafAr(sn); return built.arNum; }, configurable: true });
-      out.push(e);
-    })(s);
+    var tm = meta[s];
+    /* السورة بتتحسب موجودة من الفهرس، ونصها بييجي مع فتحها */
+    if (!tm || !tm.paras) continue;
+    out.push({
+      id: 'tf-' + s, zone: TAF_ZONE, kind: 'book', rtl: true, origin: 'app', tf: true, s: s,
+      title: 'سورة ' + quranSurahName(s), section: TAF_ZONE,
+      paras: tm.paras, mins: tm.mins
+    });
   }
   return out;
 }
@@ -10705,6 +10804,7 @@ function svqKey(kind, v) {
   if (kind === 'q') return 'q' + v.s + '-' + v.a;
   if (kind === 'h') return 'h' + (v.at || 0) + '-' + (v.b || '') + '-' + (v.n || '');
   if (kind === 't') return 't' + (v.id || ((v.s || '') + '#' + (v.a || '')));
+  if (kind === 's') return 's' + (v.id || '');
   if (kind === 'hl') return 'x' + (v.id || '');
   return kind;
 }
@@ -10713,18 +10813,20 @@ function svqStore(kind) {
   if (kind === 'q') { if (!S.qSaves) S.qSaves = []; return S.qSaves; }
   if (kind === 'h') { if (typeof riyadSavedHadiths === 'function') return riyadSavedHadiths(); if (!S.hSaves) S.hSaves = []; return S.hSaves; }
   if (kind === 't') { if (!S.tSaves) S.tSaves = []; return S.tSaves; }
+  if (kind === 's') { if (!S.bkSaves) S.bkSaves = []; return S.bkSaves; }
   return hlList();
 }
 
 /* الزون اللي جواه الاقتباس: بيفضل مفتوح بعد الحفظ أو الحذف */
-function svqZoneFor(kind) {
+function svqZoneFor(kind, v) {
+  if (kind === 's') return (typeof bhZoneOf === 'function' && v) ? bhZoneOf(v) : '\u0627\u0644\u0633\u064a\u0631\u0629 \u0648\u0627\u0644\u0633\u064a\u0631';
   if (kind === 'q') return '\u0627\u0642\u062a\u0628\u0627\u0633\u0627\u062a \u0642\u0631\u0622\u0646\u064a\u0629';
   if (kind === 'h') return '\u0627\u0642\u062a\u0628\u0627\u0633\u0627\u062a \u0645\u0646 \u0627\u0644\u0633\u0646\u0629';
   if (kind === 't') return '\u0627\u0642\u062a\u0628\u0627\u0633\u0627\u062a \u062a\u0641\u0633\u064a\u0631\u064a\u0629';
   return '\u0645\u0646 \u0643\u062a\u0628\u064a';
 }
-function svqRefresh(kind) {
-  try { qZoneOpen = svqZoneFor(kind); } catch (e) {}
+function svqRefresh(kind, v) {
+  try { qZoneOpen = svqZoneFor(kind, v); } catch (e) {}
   if (typeof renderQuotes === 'function') renderQuotes();
   try { if (typeof renderHighlights === 'function') renderHighlights(); } catch (e) {}
 }
@@ -10764,7 +10866,7 @@ function svqDelete(kind, v) {
   if (idx < 0) return;
   var gone = store.splice(idx, 1)[0];
   svqSave();
-  svqRefresh(kind);
+  svqRefresh(kind, gone);
   undoBar('\u0627\u0644\u0627\u0642\u062a\u0628\u0627\u0633 \u0627\u062a\u062d\u0630\u0641', function () {
     var s2 = svqStore(kind);
     s2.splice(Math.min(idx, s2.length), 0, gone);
@@ -10778,6 +10880,7 @@ function svqDelete(kind, v) {
 function svqNoteOf(kind, v) { return noteOf('quote', svqKey(kind, v)); }
 
 function svqQuoteTitle(kind, v) {
+  if (kind === 's' && typeof bhTitleOf === 'function') return bhTitleOf(v);
   if (kind === 'q' || kind === 't') return '\u0633\u0648\u0631\u0629 ' + quranSurahName(v.s) + ' \u00b7 \u0622\u064a\u0629 ' + ar(v.a);
   if (kind === 'h') return (v.alone ? '' : (v.n ? '\u062d\u062f\u064a\u062b ' + v.n : '')) || '\u0645\u0646 \u0631\u064a\u0627\u0636 \u0627\u0644\u0635\u0627\u0644\u062d\u064a\u0646';
   return (v.bookName || '\u0645\u0646 \u0643\u062a\u0628\u064a') + (v.page ? ' \u00b7 \u0635\u0641\u062d\u0629 ' + ar(v.page) : '');
@@ -14585,7 +14688,14 @@ function corpusPart(name, key, cb) {
 
 /* التفسير */
 function tafEnsure(cb) {
-  if (tafLoad()) return cb(true);
+  if (tafLoad()) { try { tafInstall(); } catch (e) {} return cb(true); }
+  /* الفهرس الصغير الأول، ونص كل سورة وقت ما تتفتح */
+  if (typeof tafIdxLoad === 'function') {
+    return tafIdxLoad(function (ok) {
+      if (ok) { try { tafInstall(); } catch (e) {} }
+      cb(!!tafLoad());
+    });
+  }
   corpusLoad('tafsir', function (ok) {
     if (ok) { try { tafInstall(); } catch (e) {} }
     cb(!!tafLoad());
@@ -14607,7 +14717,14 @@ function __corpusSorry() {
 
 /* البوابات: الفتح بيحمّل الأول لو لزم، وبعدين بيكمّل عادي */
 function openTafsir(s, a) {
-  tafEnsure(function (ok) { if (ok) openTafsirNow(s, a); else __corpusSorry(); });
+  tafEnsure(function (ok) {
+    if (!ok) { __corpusSorry(); return; }
+    if (typeof tafSurah === 'function') {
+      tafSurah(s, function (ok2) { if (ok2) openTafsirNow(s, a); else __corpusSorry(); });
+      return;
+    }
+    openTafsirNow(s, a);
+  });
 }
 function openTafsirIndex() {
   tafEnsure(function (ok) { if (ok) openTafsirIndexNow(); else __corpusSorry(); });
@@ -14874,9 +14991,11 @@ function openBookToc(key, title, subline) {
         var at = 0;
         var add = function (n) {
           for (var k = 0; k < n && at < rows.length; k++, at++) {
-            var row = rows[at];
+            /* let مش var: كل سطر لازم يقفل على اللي بعده،
+               وإلا كل السطور بتفتح آخر باب في الدفعة */
+            let row = rows[at];
             if (row.grp) { list.appendChild(el('div', 'toc-grp' + (row.sub ? ' toc-grp2' : ''), esc(row.grp))); continue; }
-            var e = row.e;
+            let e = row.e;
             var b = el('button', 'toc-row');
             b.type = 'button';
             b.innerHTML = '<span class="toc-n">' + ar(row.ix + 1) + '</span>' +
@@ -14935,6 +15054,334 @@ function openBookToc(key, title, subline) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   window.addEventListener('load', boot);
 })();
+/* ============================================================
+   تظليل في أي كتاب → اقتباس محفوظ في «اقتباساتي»،
+   بعنوان بيتعدّل وبيفتح على بابه، وصورة من الاقتباس نفسه.
+   ============================================================ */
+window.BH_SEL_TAKEOVER = 1;
+/* شريط التظليل القديم بيسيب رياض لده */
+
+var BH = { entry: null, pi: -1, text: '', bk: '', bkName: '', ch: '', alone: false };
+
+function bhSaves() { if (!S.bkSaves || !S.bkSaves.length) { if (!S.bkSaves) S.bkSaves = []; } return S.bkSaves; }
+function bhIsSira(v) { return v && (v.bk === 'hayat' || v.bk === 'raheeq'); }
+function bhZoneOf(v) { return bhIsSira(v) ? 'السيرة والسير' : 'من كتبي'; }
+function bhTitleOf(v) {
+  if (v && v.ti) return v.ti;
+  return ((v && v.bkName) || 'كتاب') + ((v && v.ch) ? ' · ' + v.ch : '');
+}
+
+/* مفتاح الكتاب من الزون اللي القطعة جواه */
+function bhBookInfo(entry) {
+  var zone = (entry && entry.zone) || '';
+  var map = { 'رياض الصالحين': 'riyad', 'حياة الصحابة': 'hayat', 'جواهر الأدب': 'jawahir', 'الرحيق المختوم': 'raheeq' };
+  return { bk: map[zone] || '', bkName: zone || 'كتاب' };
+}
+
+/* ===== الشريط اللي بيطلع مع التظليل ===== */
+function bhBar() {
+  var b = document.getElementById('bhBar');
+  if (b) return b;
+  b = document.createElement('button');
+  b.id = 'bhBar';
+  b.type = 'button';
+  b.className = 'ry-selbar bh-bar';
+  b.innerHTML = '<span>حفظ في اقتباساتي</span><span class="ry-selbar-s" id="bhBarSub"></span>';
+  b.addEventListener('click', function (ev) {
+    ev.preventDefault(); ev.stopPropagation();
+    bhSaveSheet();
+  });
+  document.body.appendChild(b);
+  return b;
+}
+function bhHide() { var b = document.getElementById('bhBar'); if (b) b.classList.remove('on'); }
+
+function bhCheck() {
+  var card = document.getElementById('crd');
+  if (!card || !card.classList.contains('on')) { bhHide(); return; }
+  var sel = window.getSelection();
+  var txt = sel ? String(sel).trim() : '';
+  if (txt.length < 4) { bhHide(); return; }
+  var node = sel.anchorNode;
+  while (node && node.nodeType === 3) node = node.parentNode;
+  var p = (node && node.closest) ? node.closest('#crdBody p') : null;
+  if (!p) { bhHide(); return; }
+  /* التفسير ليه طريقته: آية معروفة وتُحفظ في اقتباسات تفسيرية */
+  if (p.classList.contains('tf-para')) { bhHide(); return; }
+  var body = document.getElementById('crdBody');
+  if (!body || !body.contains(p)) { bhHide(); return; }
+  var ps = [].slice.call(body.querySelectorAll('p'));
+  var pi = ps.indexOf(p);
+  var e = (typeof crdState !== 'undefined' && crdState.entry) ? crdState.entry : null;
+  if (!e) { bhHide(); return; }
+  var info = bhBookInfo(e);
+  BH.entry = e;
+  BH.pi = pi;
+  BH.text = (typeof tidyArabic === 'function' ? tidyArabic(txt) : txt).slice(0, 600);
+  BH.bk = info.bk;
+  BH.bkName = info.bkName;
+  BH.ch = e.title || '';
+  var bar = bhBar();
+  var sub = document.getElementById('bhBarSub');
+  if (sub) sub.textContent = BH.ch ? BH.ch.slice(0, 22) : '';
+  bar.classList.add('on');
+}
+
+/* ===== شيت الحفظ: عنوان جاهز بيتعدّل، والنص تحته ===== */
+function bhSaveSheet() {
+  if (!BH.entry || !BH.text) return;
+  var defTitle = BH.bkName + (BH.ch ? ' · ' + BH.ch : '');
+  var isHadith = (BH.bk === 'riyad');
+  var mode = S.hSaveMode || 'bab';
+  openSheet(
+    '<h2>حفظ الاقتباس</h2>' +
+    '<div class="sh-sub">' + esc(BH.bkName) + (BH.ch ? ' · ' + esc(BH.ch) : '') + '</div>' +
+    '<div class="svq-q">' + esc(BH.text) + '</div>' +
+    '<div class="field"><label>العنوان</label>' +
+    '<input class="sheet-in" id="bhTitleIn" type="text" dir="auto" value="' + esc(defTitle) + '"></div>' +
+    (isHadith ? '<div class="bh-mode" id="bhMode">' +
+      '<button class="chip' + (mode === 'bab' ? ' on' : '') + '" type="button" data-mode="bab">مع الباب</button>' +
+      '<button class="chip' + (mode === 'alone' ? ' on' : '') + '" type="button" data-mode="alone">لوحده</button>' +
+      '</div>' : '') +
+    '<div class="sheet-actions">' +
+    '<button class="btn ghost" id="bhCancel">رجوع</button>' +
+    '<button class="btn" id="bhDo">حفظ في اقتباساتي</button>' +
+    '</div>',
+    function (sh) {
+      var inp = document.getElementById('bhTitleIn');
+      var md = document.getElementById('bhMode');
+      if (md) {
+        md.addEventListener('click', function (ev) {
+          var t = ev.target && ev.target.closest ? ev.target.closest('[data-mode]') : null;
+          if (!t) return;
+          mode = t.getAttribute('data-mode');
+          [].slice.call(md.querySelectorAll('.chip')).forEach(function (c) {
+            c.classList.toggle('on', c.getAttribute('data-mode') === mode);
+          });
+        });
+      }
+      document.getElementById('bhCancel').addEventListener('click', function () { closeSheet(); bhHide(); });
+      document.getElementById('bhDo').addEventListener('click', function () {
+        bhSave((inp && inp.value || defTitle).trim() || defTitle, mode);
+      });
+      setTimeout(function () { if (inp) { try { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {} } }, 60);
+    }
+  );
+}
+
+function bhSave(title, mode) {
+  var v = {
+    id: 'bh' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    kind: 'book',
+    bk: BH.bk,
+    bkName: BH.bkName,
+    ch: BH.ch,
+    eid: BH.entry && BH.entry.id ? BH.entry.id : '',
+    pi: BH.pi,
+    t: BH.text,
+    ti: title,
+    at: Date.now()
+  };
+  if (BH.bk === 'riyad') {
+    /* رياض بيروح لاقتباسات من السنة زي ما هو، بس بعنوانه */
+    v.alone = (mode === 'alone');
+    S.hSaveMode = mode || 'bab';
+    var m = (BH.text.match(/^([\u0660-\u0669]+)/) || [])[1] || '';
+    v.n = m;
+    var hl = (typeof riyadSavedHadiths === 'function') ? riyadSavedHadiths() : (S.hSaves || (S.hSaves = []));
+    hl.unshift({ id: v.id, b: v.eid, n: v.n, t: v.t, part: true, alone: v.alone, ti: v.ti, at: v.at });
+  } else {
+    bhSaves().unshift(v);
+  }
+  try { if (typeof svqSave === 'function') svqSave(); else save(); } catch (e) { try { save(); } catch (e2) {} }
+  try { qZoneOpen = bhZoneOf(v); } catch (e) {}
+  closeSheet();
+  bhHide();
+  var sel = window.getSelection(); if (sel) { try { sel.removeAllRanges(); } catch (e) {} }
+  var zoneName = (BH.bk === 'riyad') ? 'اقتباسات من السنة' : bhZoneOf(v);
+  if (typeof toast === 'function') toast('اتحفظ في اقتباساتي · ' + zoneName);
+  try { if (typeof renderQuotes === 'function') renderQuotes(); } catch (e) {}
+  BH = { entry: null, pi: -1, text: '', bk: '', bkName: '', ch: '', alone: false };
+}
+
+/* ===== فتح الاقتباس على مكانه في الكتاب ===== */
+function bhOpen(v) {
+  if (!v) return;
+  var e = null;
+  try {
+    e = (EN_LIB.entries || []).filter(function (x) { return x.id === v.eid; })[0] || null;
+  } catch (err) { e = null; }
+  if (!e) { if (typeof toast === 'function') toast('الكتاب ده مش موجود في مكتبتك'); return; }
+  if (typeof showScreen === 'function') showScreen('read');
+  openCard(e, null);
+  bhFlash(v.pi);
+}
+
+function bhFlash(pi) {
+  var tries = 0;
+  (function look() {
+    var body = document.getElementById('crdBody');
+    var ps = body ? [].slice.call(body.querySelectorAll('p')) : [];
+    if (!ps.length || (pi >= 0 && ps.length <= pi)) {
+      if (tries++ < 40) { setTimeout(look, 90); return; }
+      return;
+    }
+    var p = ps[Math.max(0, Math.min(pi, ps.length - 1))];
+    if (!p) return;
+    p.classList.add('bh-flash');
+    try { p.scrollIntoView({ block: 'center' }); } catch (e) {}
+    setTimeout(function () { p.classList.remove('bh-flash'); }, 2600);
+  })();
+}
+
+/* ===== تعديل عنوان الاقتباس ===== */
+function bhTitleSheet(v) {
+  openSheet(
+    '<h2>عنوان الاقتباس</h2><div class="sh-sub">اللي بتشوفه في القايمة</div>' +
+    '<div class="field"><label>العنوان</label>' +
+    '<input class="sheet-in" id="bhTiIn" type="text" dir="auto" value="' + esc(bhTitleOf(v)) + '"></div>' +
+    '<div class="sheet-actions"><button class="btn ghost" id="bhTiCancel">رجوع</button>' +
+    '<button class="btn" id="bhTiSave">حفظ</button></div>',
+    function () {
+      document.getElementById('bhTiCancel').addEventListener('click', closeSheet);
+      document.getElementById('bhTiSave').addEventListener('click', function () {
+        var inp = document.getElementById('bhTiIn');
+        v.ti = (inp && inp.value || '').trim() || bhTitleOf(v);
+        try { if (typeof svqSave === 'function') svqSave(); else save(); } catch (e) {}
+        closeSheet();
+        try { renderQuotes(); } catch (e) {}
+        if (typeof toast === 'function') toast('العنوان اتغيّر');
+      });
+    }
+  );
+}
+
+/* ===== صورة من الاقتباس بنفس رسم الصفحات ===== */
+function bhImage(v) {
+  if (!v) return;
+  if (typeof renderEntryCanvas !== 'function' || typeof imageSheet !== 'function') {
+    if (typeof toast === 'function') toast('الصورة مش متاحة دلوقتي');
+    return;
+  }
+  var src = (v.bkName || '') + (v.ch ? ' · ' + v.ch : '');
+  var en = {
+    id: 'bhimg-' + v.id,
+    html: '<blockquote>' + esc(String(v.t || '')) + '</blockquote><p>' + esc(src) + '</p>',
+    font: (S.settings && S.settings.entryFont) || 'amiri',
+    page: (S.settings && S.settings.pageStyle) || 'literary',
+    created: Date.now(), updated: Date.now()
+  };
+  if (typeof toast === 'function') toast('بيعمل الصورة…');
+  renderEntryCanvas(en).then(function (cv) {
+    var url = cv.toDataURL('image/png');
+    cv.toBlob(function (blob) {
+      if (!blob) { imageSheet(url, en); return; }
+      var file = new File([blob], 'rafiq-iqtibas.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: bhTitleOf(v) }).catch(function (err) {
+          if (!err || err.name !== 'AbortError') imageSheet(url, en);
+        });
+      } else imageSheet(url, en);
+    }, 'image/png');
+  }).catch(function () { if (typeof toast === 'function') toast('مش عارف يعمل الصورة دلوقتي'); });
+}
+
+/* ===== كارت الاقتباس في القايمة ===== */
+function bhCard(v) {
+  return objectCard({
+    num: '',
+    title: bhTitleOf(v),
+    sub: String(v.t || '').slice(0, 120),
+    onOpen: function () { bhOpen(v); }
+  });
+}
+function bhWrap(v) {
+  var w = svqWrap('s', v, bhCard(v));
+  var acts = w.querySelector('.svq-acts');
+  if (acts) {
+    var bi = el('button', 'chip', 'صورة');
+    bi.type = 'button';
+    bi.addEventListener('click', function (ev) { ev.stopPropagation(); bhImage(v); });
+    var bt = el('button', 'chip', 'العنوان');
+    bt.type = 'button';
+    bt.addEventListener('click', function (ev) { ev.stopPropagation(); bhTitleSheet(v); });
+    acts.insertBefore(bi, acts.firstChild);
+    acts.insertBefore(bt, acts.firstChild.nextSibling);
+  }
+  return w;
+}
+
+/* ===== الربط ===== */
+(function () {
+  var bound = false;
+  function bind() {
+    if (bound) return;
+    bound = true;
+    document.addEventListener('selectionchange', function () { setTimeout(bhCheck, 0); });
+    document.addEventListener('touchend', function () { setTimeout(bhCheck, 90); });
+  }
+  bind();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+  window.addEventListener('load', bind);
+})();
+/* ============================================================
+   تفسير السعدي بالأجزاء: الفهرس صغير وبييجي الأول،
+   وكل سورة في ملف لوحدها بيتحمّل وقت ما تتفتح بس.
+   الزرار عمره ما بيسكت: ياما بيفتح، ياما بيقول إنه بيتحمّل،
+   ياما بيقول إن النت هو المشكلة.
+   ============================================================ */
+var TAF_IDX = null, TAF_IDXQ = null, TAF_SBUSY = {};
+
+/* الفهرس: ١١٤ سورة بعدد فقراتها ودقايقها، من غير أي نص */
+function tafIdxLoad(cb) {
+  if (TAF_IDX) return cb(true);
+  if (TAF_IDXQ) { TAF_IDXQ.push(cb); return; }
+  TAF_IDXQ = [cb];
+  var done = false;
+  function finish(ok) {
+    if (done) return; done = true;
+    var q = TAF_IDXQ || []; TAF_IDXQ = null;
+    try { if (typeof corpusBusy === 'function') corpusBusy(false); } catch (e) {}
+    for (var i = 0; i < q.length; i++) { try { q[i](!!ok); } catch (e) {} }
+  }
+  try { if (typeof corpusBusy === 'function') corpusBusy(true, 'بيفتح التفسير…'); } catch (e) {}
+  if (typeof fetch !== 'function') { finish(false); return; }
+  fetch('data/tafsir.index.json').then(function (r) {
+    if (!r.ok) throw new Error('http ' + r.status);
+    return r.json();
+  }).then(function (j) {
+    TAF_IDX = j || {};
+    var meta = TAF_IDX.meta || {};
+    if (!TAF) TAF = { meta: meta, smeta: TAF_IDX.smeta || {}, blocks: [] };
+    else { TAF.meta = meta; TAF.smeta = TAF_IDX.smeta || {}; if (!TAF.blocks) TAF.blocks = []; }
+    if (!TAF_BY) TAF_BY = {};
+    finish(true);
+  }).catch(function () { finish(false); });
+}
+
+/* سورة واحدة: ملف صغير، وبعد ما يجي بيفضل في الميموري */
+function tafSurah(s, cb) {
+  s = parseInt(s, 10) || 0;
+  if (!s) return cb(false);
+  if (TAF_BY && (TAF_BY[s] || []).length) return cb(true);
+  if (TAF_SBUSY[s]) { TAF_SBUSY[s].push(cb); return; }
+  TAF_SBUSY[s] = [cb];
+  function finish(ok) {
+    var q = TAF_SBUSY[s] || []; TAF_SBUSY[s] = null;
+    for (var i = 0; i < q.length; i++) { try { q[i](!!ok); } catch (e) {} }
+  }
+  if (typeof fetch !== 'function') { finish(false); return; }
+  fetch('data/tafsir/' + s + '.json').then(function (r) {
+    if (!r.ok) throw new Error('http ' + r.status);
+    return r.json();
+  }).then(function (arr) {
+    if (!TAF_BY) TAF_BY = {};
+    TAF_BY[s] = (arr || []).map(function (b) { return { s: s, from: b[0], to: b[1], t: b[2] }; });
+    finish(true);
+  }).catch(function () { finish(false); });
+}
+
+function tafSurahReady(s) { return !!(TAF_BY && (TAF_BY[s] || []).length); }
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
 function initPdfEngine() {
@@ -15517,7 +15964,11 @@ function bind() {
   $('#rdPrev').addEventListener('click', () => { pageSound(); renderPage(rdPageNum - 1); });
   $('#rdZoomIn').addEventListener('click', () => { rdScale = Math.min(2.4, +(rdScale + 0.15).toFixed(2)); renderPage(rdPageNum); });
   $('#rdZoomOut').addEventListener('click', () => { rdScale = Math.max(0.7, +(rdScale - 0.15).toFixed(2)); renderPage(rdPageNum); });
-  $('#rdHl').addEventListener('click', () => { closeReader(); showScreen('quotes'); });
+  $('#rdHl').addEventListener('click', () => {
+    /* الكارت المفتوح لازم يقفل، وإلا شاشة الاقتباسات بتفضل تحته */
+    try { if (typeof crdClose === 'function' && $('#crd').classList.contains('on')) crdClose(); } catch (e) {}
+    closeReader(); showScreen('quotes');
+  });
   $('#hlFloat').addEventListener('click', saveHighlight);
   document.addEventListener('selectionchange', onSelectionChange);
   (function () {

@@ -1,0 +1,1 @@
+window.__BOOKMETA={"riyad": {"zone": "رياض الصالحين", "ch": 372, "paras": 2378}, "hayat": {"zone": "حياة الصحابة", "ch": 847, "paras": 6740}, "jawahir": {"zone": "جواهر الأدب", "ch": 661, "paras": 6242}, "raheeq": {"zone": "الرحيق المختوم", "ch": 424, "paras": 3104}};
