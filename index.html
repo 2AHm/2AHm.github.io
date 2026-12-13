@@ -293,6 +293,7 @@ html[data-theme="night"] .quote-page{background-image:radial-gradient(rgba(231,2
   transition:transform .16s var(--ease), opacity .2s var(--ease);
 }
 .btn:active{transform:scale(.98)}
+.btn.primary{background:var(--accent); color:#fff; border-color:transparent; font-weight:600}
 .btn.ghost{background:transparent; border-color:var(--line2); color:var(--ink2); font-weight:400}
 .btn.wide{width:100%}
 .btn svg{width:17px; height:17px; stroke-width:1.6}
@@ -536,8 +537,8 @@ html[data-theme="night"] .quote-page{background-image:radial-gradient(rgba(231,2
 .scrim{position:absolute; inset:0; background:rgba(40,38,34,.32); animation:fadeIn .2s var(--ease)}
 @keyframes fadeIn{from{opacity:0} to{opacity:1}}
 .sheet{
-  position:absolute; inset-inline:0; bottom:0; max-height:88dvh; overflow-y:auto;
-  background:var(--card); border-radius:22px 22px 0 0; padding:10px 20px calc(34px + env(safe-area-inset-bottom));
+  position:absolute; inset-inline:0; bottom:calc(14px + env(safe-area-inset-bottom)); max-height:calc(88dvh - 14px); overflow-y:auto;
+  background:var(--card); border-radius:22px; padding:10px 20px 22px;
   box-shadow:0 -8px 40px -20px rgba(40,38,34,.4); animation:slideUp .26s var(--ease);
 }
 @keyframes slideUp{from{transform:translateY(24px); opacity:.6} to{transform:none; opacity:1}}
@@ -1080,6 +1081,7 @@ body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
 .ask-free input{width:96px; box-sizing:border-box; height:52px; text-align:center; font-family:inherit; font-size:19px; color:var(--ink);
   background:var(--card); border:1px solid var(--line); border-radius:12px; padding:0 8px}
 .ask-free input:focus{outline:none; border-color:var(--accent)}
+.ask-free input::placeholder{color:var(--ink3); font-size:19px; opacity:1}
 .ask-free input::-webkit-outer-spin-button,
 .ask-free input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
 .ask-free input[type=number]{-moz-appearance:textfield; appearance:textfield}
@@ -3058,16 +3060,23 @@ function askSheet(t) {
     sheetHead('تمام', t.text) +
     '<div class="sh-q">قعدت معاك قد إيه؟ اكتبها زي ما تحب، بأي رقم</div>' +
     '<div class="ask-free">' +
-      '<label>ساعة<input id="askH" type="number" inputmode="numeric" min="0" max="24" step="1" placeholder="٠"></label>' +
-      '<label>دقيقة<input id="askM" type="number" inputmode="numeric" min="0" max="59" step="1" placeholder="٠"></label>' +
+      '<label>ساعة<input id="askH" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="٠"></label>' +
+      '<label>دقيقة<input id="askM" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="٠"></label>' +
     '</div>' +
     '<div class="ask-prev" id="askPrev"></div>' +
-    '<div class="sheet-actions"><button class="btn ghost" id="askSkip">من غير وقت</button><button class="btn" id="askYes">تم</button></div>',
+    '<div class="sheet-actions"><button class="btn primary" id="askYes">تم</button><button class="btn ghost" id="askSkip">من غير وقت</button></div>',
     function (sh) {
       const h = $('#askH', sh), m = $('#askM', sh), prev = $('#askPrev', sh);
+      /* الأرقام العربي مقبولة زي الإنجليزي: ٢٥ = 25 */
+      function toInt(v) {
+        let s2 = String(v || '').replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+                                .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0))
+                                .replace(/[^0-9]/g, '');
+        return parseInt(s2, 10) || 0;
+      }
       function total() {
-        const hh = Math.max(0, Math.min(24, parseInt((h.value || '').trim(), 10) || 0));
-        const mm = Math.max(0, Math.min(59, parseInt((m.value || '').trim(), 10) || 0));
+        const hh = Math.max(0, Math.min(24, toInt(h.value)));
+        const mm = Math.max(0, Math.min(59, toInt(m.value)));
         return hh * 60 + mm;
       }
       function upd() { const v = total(); prev.textContent = v > 0 ? durText(v) : ''; }
