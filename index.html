@@ -1196,6 +1196,12 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
 .rd-scrub input[type=range]::-moz-range-thumb{width:20px; height:20px; border-radius:50%; background:var(--accent); border:3px solid var(--paper)}
 .rd-bubble{position:absolute; top:-10px; transform:translateX(-50%); background:var(--ink); color:var(--paper); font-size:12px; padding:3px 9px; border-radius:9px; white-space:nowrap; pointer-events:none; z-index:5}
 .lib-fav, .lib-read{min-width:44px; min-height:44px}
+.mk-actions{display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 14px}
+.mk-h{font-size:11.5px; color:var(--ink3); margin:14px 0 6px}
+.mk-row{display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--line2)}
+.mk-go{flex:none; background:var(--accent-soft); color:var(--accent-ink); border:0; border-radius:10px; padding:7px 10px; font-family:inherit; font-size:12px}
+.mk-name{flex:1; min-height:40px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink); font-family:inherit; font-size:13px; padding:6px 10px}
+.mk-empty{font-size:12px; color:var(--ink3); line-height:1.8}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1653,6 +1659,9 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
       <button class="rd-cdot" data-c="#2E7D4F" style="--c:#2E7D4F" aria-label="أخضر"></button>
       <button class="rd-cdot" data-c="#C89A54" style="--c:#C89A54" aria-label="ذهبي"></button>
     </div>
+    <button class="rd-tool" id="rdMarks" aria-label="العلامات والتظليلات">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"></path></svg>
+    </button>
     <button class="rd-tool" id="rdUndo" aria-label="تراجع">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 7.5H5v4.5"></path><path d="M5 12a7.5 7.5 0 1 1 2.4 5.4"></path></svg>
     </button>
@@ -4302,9 +4311,11 @@ async function renderPage(n) {
     annRender(rdPageNum, pw, ph);
     showHlHint();
     renderHighlights();
-    $('#rdCount').textContent = ar(rdPageNum) + ' / ' + ar(total);
-    $('#rdZoomLbl').textContent = ar(Math.round(rdScale * 100)) + '٪';
+    /* بالكلام مش بالشرطة: الشرطة المايلة بتقلب الترتيب في العربي */
+    $('#rdCount').textContent = ar(rdPageNum) + ' من ' + ar(total);
+    $('#rdZoomLbl').innerHTML = '<span dir="ltr">' + ar(Math.round(rdScale * 100)) + '٪</span>';
     if (typeof rdApplyRot === 'function') { try { rdApplyRot(); } catch (e) {} }
+    if (typeof rdMarksPaint === 'function') { try { rdMarksPaint(); } catch (e) {} }
     $('#rdPrev').disabled = rdPageNum <= 1;
     $('#rdNext').disabled = rdPageNum >= total;
     const b = booksList().filter(x => x.id === openBook.id)[0];
@@ -6093,7 +6104,51 @@ function addImageFile(file, folder) {
 }
 
 /* بحث واحد بيدوّر في كل حاجة: المكتبة، الاقتباسات، كتاباته، ملاحظاته، ومهامه */
+/* فهرس واحد بيتبني مرة واحدة: البحث بعد كده بيلف على نص قصير، مش على المكتبة كلها */
+var GS_INDEX = null;
+function gsIndex() {
+  if (GS_INDEX) return GS_INDEX;
+  const out = [];
+  const push = (label, title, sub, open, body) => {
+    out.push({ label: label, title: title || '', sub: sub || '', open: open,
+      hay: ((title || '') + ' ' + (sub || '') + ' ' + (body || '')).toLowerCase() });
+  };
+  (EN_LIB.entries || []).forEach((e) => {
+    /* أول فقرة من كل لغة: كفاية للبحث، وبتحمي الذاكرة من نص المكتبة كله */
+    const body = [(e.ar || [])[0] || '', (e.en || [])[0] || ''].join(' ');
+    push('من المكتبة', e.title, [e.by, e.zone].filter(Boolean).join(' · '), () => openCard(e, null), body);
+  });
+  QUOTE_BANK.forEach((x) => {
+    push('اقتباس', clipWords(x.text, 90), [x.author, x.source].filter(Boolean).join(' · '), () => openQuoteCard(x), x.text);
+  });
+  (coll().mine || []).forEach((m) => {
+    push('من كتاباتي', clipWords(m.text || m.name, 90), m.note || '',
+      m.type === 'image' ? null : () => openQuoteCard({ text: m.text, author: 'من كتاباتي', source: '' }),
+      (m.text || '') + ' ' + (m.note || ''));
+  });
+  (S.tasks || []).forEach((x) => {
+    push(x.done ? 'مهمة خلصتها' : 'مهمة مفتوحة', x.text, '', null, x.text);
+  });
+  GS_INDEX = out;
+  return out;
+}
+
 function globalHits(q) {
+  const ql = (q || '').toLowerCase();
+  if (!ql) return [];
+  const idx = gsIndex();
+  const out = [];
+  for (let i = 0; i < idx.length; i++) {
+    const it = idx[i];
+    if (it.hay.indexOf(ql) > -1) {
+      out.push({ label: it.label, title: it.title, sub: it.sub, open: it.open });
+      if (out.length >= 40) break;
+    }
+  }
+  return out;
+}
+
+function globalHitsFull(q) {
   const ql = (q || '').toLowerCase();
   const hit = (x) => (x || '').toLowerCase().indexOf(ql) > -1;
   const out = [];
@@ -8344,6 +8399,12 @@ function rdTurnBind() {
       rdTurn(dx < 0 ? 1 : -1);
       return;
     }
+    /* نفس التقليب بالسحب لفوق ولتحت */
+    if (Math.abs(dy) > 55 && Math.abs(dy) > Math.abs(dx) * 1.4 && dt < 900 && !hadSel) {
+      try { window.getSelection().removeAllRanges(); } catch (e2) {}
+      rdTurn(dy < 0 ? 1 : -1);
+      return;
+    }
     const sel = window.getSelection();
     if (sel && !sel.isCollapsed) return;
     if (moved || dt > 700) return;
@@ -8355,6 +8416,24 @@ function rdTurnBind() {
     if (rel < 0.3) rdTurn(1);
     else if (rel > 0.7) rdTurn(-1);
   });
+  /* التقليب لفوق ولتحت: بنقيسه من اللمس نفسه، لأن السحب العمودي بيتلغي لو الإطار بيتسكرول */
+  let ty0 = 0, tx0 = 0, tt0 = 0;
+  stage.addEventListener('touchstart', function (e) {
+    if (AN.mode || !e.touches || e.touches.length !== 1) return;
+    ty0 = e.touches[0].clientY; tx0 = e.touches[0].clientX; tt0 = Date.now();
+  }, { passive: true });
+  stage.addEventListener('touchend', function (e) {
+    if (AN.mode || !e.changedTouches || !e.changedTouches.length) return;
+    const dy = e.changedTouches[0].clientY - ty0, dx = e.changedTouches[0].clientX - tx0;
+    const dt = Date.now() - tt0;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed) return;
+    if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 1.5 && dt < 900) {
+      const room = stage.scrollHeight - stage.clientHeight;
+      if (room > 12) return;
+      rdTurn(dy < 0 ? 1 : -1);
+    }
+  }, { passive: true });
   document.addEventListener('keydown', function (e) {
     if (!document.querySelector('#reader').classList.contains('on')) return;
     if (document.querySelector('#sheetWrap').classList.contains('on')) return;
@@ -8362,6 +8441,89 @@ function rdTurnBind() {
     if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return;
     if (e.key === 'ArrowRight') { rdTurn(-1); e.preventDefault(); }
     else if (e.key === 'ArrowLeft') { rdTurn(1); e.preventDefault(); }
+  });
+}
+
+/* ================= العلامات والتظليلات ================= */
+function rdMarksList(bookId) {
+  if (!S.bookmarks || typeof S.bookmarks !== 'object') S.bookmarks = {};
+  if (!Array.isArray(S.bookmarks[bookId])) S.bookmarks[bookId] = [];
+  return S.bookmarks[bookId];
+}
+function rdPageBookmarked(bookId, page) {
+  return rdMarksList(bookId).some(function (m) { return m.page === page; });
+}
+function rdToggleBookmark() {
+  if (!AN.bookId) return;
+  const list = rdMarksList(AN.bookId);
+  const i = list.findIndex(function (m) { return m.page === rdPageNum; });
+  if (i > -1) { list.splice(i, 1); toast('شيلت العلامة من الصفحة ' + ar(rdPageNum)); }
+  else { list.push({ page: rdPageNum, at: Date.now(), name: '' }); list.sort(function (a, b) { return a.page - b.page; }); toast('علّمت الصفحة ' + ar(rdPageNum)); }
+  save();
+  rdMarksPaint();
+}
+function rdMarksPaint() {
+  const b = document.querySelector('#rdMarks');
+  if (!b) return;
+  const on = AN.bookId ? rdPageBookmarked(AN.bookId, rdPageNum) : false;
+  b.classList.toggle('on', on);
+}
+function rdMarksSheet() {
+  if (!AN.bookId) return;
+  const book = openBook || {};
+  const total = pdfDoc ? pdfDoc.numPages : (book.pages || 1);
+  const marks = rdMarksList(AN.bookId);
+  const on = rdPageBookmarked(AN.bookId, rdPageNum);
+  let html = sheetHead('العلامات والتظليلات', 'صفحة ' + ar(rdPageNum) + ' من ' + ar(total));
+  html += '<div class="mk-actions"><button class="chip" id="mkToggle">' +
+    (on ? 'شيل علامة الصفحة ' + ar(rdPageNum) : 'علّم الصفحة ' + ar(rdPageNum)) + '</button></div>';
+
+  html += '<div class="mk-h">علامات في الكتاب (' + ar(marks.length) + ')</div>';
+  if (!marks.length) html += '<div class="mk-empty">مفيش علامات لسه. علّم أي صفحة وهيظهر هنا.</div>';
+  marks.forEach(function (m, i) {
+    html += '<div class="mk-row"><button class="mk-go" data-page="' + m.page + '">صفحة ' + ar(m.page) + '</button>' +
+      '<input class="mk-name" data-bm="' + i + '" value="' + esc(m.name || '') + '" placeholder="اسم للعلامة"></div>';
+  });
+
+  /* التظليلات: كل تظليل بمالك واسم */
+  const hl = [];
+  Object.keys(AN.pages || {}).forEach(function (pg) {
+    (AN.pages[pg] || []).forEach(function (st, idx) {
+      if (st && st.k === 'mark') hl.push({ page: Number(pg), idx: idx, name: st.n || '' });
+    });
+  });
+  html += '<div class="mk-h">تظليلات (' + ar(hl.length) + ')</div>';
+  if (!hl.length) html += '<div class="mk-empty">مفيش تظليل لسه. علّم بالهايلايتر على الصفحة.</div>';
+  hl.forEach(function (h) {
+    html += '<div class="mk-row"><button class="mk-go" data-page="' + h.page + '">صفحة ' + ar(h.page) + '</button>' +
+      '<input class="mk-name" data-hp="' + h.page + '" data-hi="' + h.idx + '" value="' + esc(h.name) + '" placeholder="اسم للتظليل"></div>';
+  });
+
+  openSheet(html, function () {
+    const tg = document.querySelector('#mkToggle');
+    if (tg) tg.addEventListener('click', function () { rdToggleBookmark(); closeSheet(); });
+    document.querySelectorAll('#sheetWrap .mk-go').forEach(function (go) {
+      go.addEventListener('click', function () {
+        const pg = Number(go.getAttribute('data-page')) || 1;
+        closeSheet();
+        renderPage(pg);
+      });
+    });
+    document.querySelectorAll('#sheetWrap .mk-name').forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        const v = (inp.value || '').trim();
+        const bm = inp.getAttribute('data-bm');
+        if (bm !== null) {
+          const list = rdMarksList(AN.bookId);
+          const item = list[Number(bm)];
+          if (item) { item.name = v; save(); noteSaved(v ? 'الاسم اتحفظ' : 'الاسم اتشال'); }
+          return;
+        }
+        const hp = inp.getAttribute('data-hp'), hi = Number(inp.getAttribute('data-hi'));
+        const arr = (AN.pages || {})[hp] || [];
+        if (arr[hi]) { arr[hi].n = v; annSave(); noteSaved(v ? 'الاسم اتحفظ' : 'الاسم اتشال'); }
+      });
+    });
   });
 }
 /* ================= المصحف ================= */
@@ -9079,6 +9241,8 @@ function bind() {
     };
     r.readAsText(file);
   }
+  const rdMk = $('#rdMarks');
+  if (rdMk) rdMk.addEventListener('click', () => { rdMarksSheet(); });
   const om = $('#openMushaf');
   if (om) om.addEventListener('click', () => { openMushaf(null); });
   const mb = $('#mfBack');
