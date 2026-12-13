@@ -275,6 +275,19 @@ body.warm-read .crd-grab{background:#4A3B2E}
 body.warm-read .crd-sheet .crd-tr-body, body.warm-read .crd-sheet p{color:#E3D2B8}
 body.warm-read .crd-folio{color:#8E7A5E}
 body.warm-read .crd-back{background:rgba(10,7,5,.6)}
+
+/* ===== طباعة الخاطرة PDF ===== */
+#printPage{display:none}
+body.printing #printPage{display:block}
+@media print{
+  body.printing > *:not(#printPage){display:none !important}
+  body.printing{background:#fff !important}
+  #printPage{display:block !important; padding:34px 30px; color:#1a1a1a; background:#fff;
+    font-family:'RafiqNum','Amiri',serif; font-size:25px; line-height:2.15}
+  #printPage h1{font-family:var(--font-display); font-size:33px; margin:0 0 18px; text-align:center; color:#111}
+  #printPage p{margin:0 0 14px; text-align:justify}
+  #printPage .pp-foot{margin-top:26px; font-size:12px; color:#888; text-align:center}
+}
 </style>
 <style>
 /* ============ رفيق — كل التنسيق مضمّن هنا ============ */
@@ -11947,9 +11960,14 @@ function shareEsc(s) {
   return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+var _shareLast = { text: '', at: 0 };
+
 function shareToNote(text, title) {
   text = String(text || '').trim();
   if (!text) return false;
+  /* نفس النص مرتين ورا بعض = مرة واحدة */
+  if (_shareLast.text === text && (Date.now() - _shareLast.at) < 8000) return false;
+  _shareLast = { text: text, at: Date.now() };
   var now = Date.now();
   var en = {
     id: uid(), html: '', plain: text, created: now, updated: now,
@@ -11978,7 +11996,15 @@ function shareToNote(text, title) {
     (function wait() {
       var ready = false;
       try { ready = (typeof S !== 'undefined' && S && Array.isArray(S.entries)); } catch (e) { ready = false; }
-      if (ready) { shareToNote(txt); return; }
+      if (ready) {
+        shareToNote(txt);
+        /* بنشيل share من العنوان، عشان أي إعادة تحميل ماتسجلش نفس النص تاني */
+        try {
+          var clean = location.pathname + (location.hash || '').replace(/([#&?])share=[^&]*/g, '');
+          history.replaceState(null, '', clean);
+        } catch (e) {}
+        return;
+      }
       if (tries++ < 40) setTimeout(wait, 120);
     })();
   }
@@ -11992,6 +12018,71 @@ function shareToNote(text, title) {
       window.RafiqShare.deliver = function (text, title) { return shareToNote(text, title); };
     }
   } catch (e) {}
+})();
+/* ============================================================
+   تصدير الخاطرة PDF: بنطبعها في صفحة نضيفة بحجم كبير،
+   وأندرويد بيحوّل الطباعة لـ PDF. العربي بيتشكّل صح لأنه المتصفح.
+   ============================================================ */
+
+function printEntry() {
+  var id = (typeof ed !== 'undefined' && ed) ? ed.id : null;
+  var en = (S.entries || []).filter(function (x) { return x.id === id; })[0];
+  if (!en) { toast('افتح الخاطرة الأول'); return; }
+  var title = '';
+  try { var ti = document.getElementById('edTitle'); title = (ti && ti.value || '').trim(); } catch (e) {}
+  if (!title && typeof entryTitle === 'function') title = entryTitle(en) || '';
+  var text = String(en.plain || '').trim();
+  if (!text) {
+    try {
+      var tEl = document.getElementById('edText');
+      text = (tEl && tEl.innerText || '').trim();
+    } catch (e) {}
+  }
+  if (!text) { toast('الخاطرة فاضية'); return; }
+
+  var old = document.getElementById('printPage');
+  if (old) old.remove();
+  var pg = document.createElement('div');
+  pg.id = 'printPage';
+  pg.dir = 'rtl';
+  var paras = text.split(/\n{2,}|\n/).filter(function (x) { return x.trim(); });
+  pg.innerHTML = (title ? '<h1>' + esc(title) + '</h1>' : '') +
+    paras.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') +
+    '<div class="pp-foot">رفيق · أحمد حشمت</div>';
+  document.body.appendChild(pg);
+  document.body.classList.add('printing');
+  setTimeout(function () {
+    try { window.print(); } catch (e) {}
+    setTimeout(function () {
+      document.body.classList.remove('printing');
+      var p2 = document.getElementById('printPage');
+      if (p2) p2.remove();
+    }, 800);
+  }, 120);
+}
+
+(function () {
+  function boot() {
+    var row = document.getElementById('rowMore');
+    if (!row || document.getElementById('printBtn')) return;
+    var b = el('button', 'tb', '');
+    b.id = 'printBtn';
+    b.type = 'button';
+    b.setAttribute('aria-label', 'تصدير الخاطرة PDF');
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"></path><rect x="4" y="9" width="16" height="8" rx="2"></rect><path d="M8 17h8v4H8z"></path></svg><span class="lbl">PDF</span>';
+    b.addEventListener('click', function (ev) { ev.stopPropagation(); printEntry(); });
+    row.appendChild(b);
+  }
+  if (typeof openEditor === 'function') {
+    var _o = openEditor;
+    openEditor = function () {
+      var r = _o.apply(this, arguments);
+      setTimeout(function () { try { boot(); } catch (e) {} }, 60);
+      return r;
+    };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  window.addEventListener('load', boot);
 })();
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
