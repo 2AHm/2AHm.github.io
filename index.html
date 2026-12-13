@@ -1151,6 +1151,8 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
 .pages-read .pr-sub{font-size:11.5px; color:var(--ink3); margin-top:7px; line-height:1.7}
 .pages-read .pr-empty{font-size:12px; color:var(--ink3); line-height:1.8}
 .pages-read .pr-block+.pr-block{margin-top:18px; padding-top:16px; border-top:1px solid var(--rule2)}
+.pages-read.pr-top{margin-top:0; padding-top:0; border-top:none; margin-bottom:18px; padding-bottom:16px; border-bottom:1px solid var(--rule2)}
+.pages-read.pr-top .pr-num{font-size:32px}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1258,6 +1260,8 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
       </button>
     </header>
 
+    <div class="pages-read pr-top" id="pagesRead"></div>
+
     <div class="addbar">
       <input id="taskInput" type="text" placeholder="مهمة واحدة، سطر واحد" autocomplete="off" enterkeyhint="done">
       <button class="addbtn" id="taskAdd" aria-label="أضف مهمة">
@@ -1304,7 +1308,6 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
       <div class="bars" id="statBars"></div>
       <div class="stat-list-head" id="statListHead"></div>
       <div class="stat-list" id="statList"></div>
-      <div class="pages-read" id="pagesRead"></div>
     </div>
   </section>
 
@@ -3209,6 +3212,7 @@ function renderTasks() {
   if (!onlyDone) open.forEach(t => list.appendChild(taskCardEl(t, false)));
   renderDone();
   renderTally();
+  try { renderPagesRead(); } catch (e) {}
 }
 
 function renderDone() {
