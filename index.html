@@ -1828,6 +1828,16 @@ body.warm-read .crd-here-t{color:#B8A78F}
       <span class="mf-entry-s" id="tafEntrySub">١١٤ سورة · الآية وتحتها تفسيرها</span>
     </button>
 
+    <button class="mf-entry" id="openHayat">
+      <span class="mf-entry-t">حياة الصحابة</span>
+      <span class="mf-entry-s">٨٤٧ بابًا · أربعة مجلدات</span>
+    </button>
+
+    <button class="mf-entry" id="openJawahir">
+      <span class="mf-entry-t">جواهر الأدب</span>
+      <span class="mf-entry-s">٦٦١ بابًا · مجلدان</span>
+    </button>
+
     <div class="shelf" id="shelf"></div>
   </section>
 
@@ -7127,13 +7137,13 @@ function openLibrary() {
       };
       /* قسم فيه مئات الأبواب (رياض الصالحين ٣٧٢، السعدي ١١٤) كان بيتبني كله
          في نفس اللحظة. بنبنيه على دفعات صغيرة عشان مفيش تعليقة وقت الفتح. */
-      const addSubs = (body, subs) => {
+      const addSubs = (body, subs, zoneName) => {
         const mkSub = (sub) => {
               const sw = el('div', 'lib-sub');
               const sh2 = el('button', 'lib-subhead', '<span>' + esc(sub.name) + '</span><span class="lib-car">›</span>');
               const sb = el('div', 'lib-subbody');
               let subBuilt = false;
-              const ensureSub = () => { if (subBuilt) return; subBuilt = true; cardListChunked(sb, EN_LIB.entries.filter(e => e.zone === z.name && e.sub === sub.name)); };
+              const ensureSub = () => { if (subBuilt) return; subBuilt = true; cardListChunked(sb, EN_LIB.entries.filter(e => e.zone === zoneName && e.sub === sub.name)); };
               sh2.addEventListener('click', (ev) => {
                 ev.stopPropagation();
                 const wasOpen = sw.classList.contains('open');
@@ -7157,7 +7167,7 @@ function openLibrary() {
       EN_LIB.zones.forEach(z => {
         addZone(libZoneLabel(z.name), body => {
           if (z.subs.length) {
-            addSubs(body, z.subs);
+            addSubs(body, z.subs, z.name);
           } else {
             cardListChunked(body, EN_LIB.entries.filter(e => e.zone === z.name));
           }
@@ -14050,6 +14060,134 @@ function openRiyad() {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch);
   else watch();
+})();
+
+/* ============================================================
+   كتب المكتبة: حياة الصحابة · جواهر الأدب
+   كل كتاب في ملف لوحده بيتحمّل أول ما يتفتح بس، زي رياض الصالحين.
+   بنية الكتاب: meta · intro · ch[{ n, t, v (المجلد), p (الصفحة), g (أبواب الآباء), b (الفقرات) }]
+   البطاقة بتقعد تحت بابها من كلام الكتاب نفسه (g[0])، ومرجعها بالمجلد والصفحة.
+   ============================================================ */
+var BOOK_DEFS = [
+  { key: 'hayat', zone: 'حياة الصحابة', raw: '__HAYATRAW_JSON', pfx: 'hp' },
+  { key: 'jawahir', zone: 'جواهر الأدب', raw: '__JAWRAW_JSON', pfx: 'jw' }
+  /* الجامع بين الصحيحين: مكانه هنا لما النص يبقى سليم */
+];
+var BOOK_DATA = {};
+
+function bookBind(def) {
+  if (BOOK_DATA[def.key]) return BOOK_DATA[def.key];
+  var raw = window[def.raw];
+  if (!raw) return null;
+  try { BOOK_DATA[def.key] = JSON.parse(raw); } catch (e) { return null; }
+  return BOOK_DATA[def.key];
+}
+
+function bookRef(c) {
+  var parts = [];
+  if (c.v) parts.push('ج' + toAr(c.v));
+  if (c.p) parts.push('ص' + toAr(c.p));
+  return parts.join(' · ');
+}
+
+function bookEntries(def) {
+  var d = bookBind(def);
+  if (!d) return [];
+  var out = [];
+  var intro = d.intro;
+  if (intro && intro.b && intro.b.length) {
+    out.push({
+      id: def.pfx + '-0', zone: def.zone, kind: 'book', rtl: true, origin: 'app',
+      title: intro.t || 'مقدمة المؤلف',
+      ar: intro.b.map(function (x) { return x[2] ? toAr(x[2]) + ' · ' + x[1] : x[1]; }),
+      arKind: intro.b.map(function (x) { return x[0]; }),
+      section: def.zone, sub: 'المقدمة', by: '', bkVol: 0, bkPage: 0
+    });
+  }
+  (d.ch || []).forEach(function (c) {
+    var g = c.g || [];
+    /* تحت بابها: أول عنوان أب من كلام الكتاب، واللي مالوش أب بيبقى باب لوحده */
+    var sub = g.length ? g[0] : c.t;
+    var deep = g.length > 1 ? g[g.length - 1] : '';
+    out.push({
+      id: def.pfx + '-' + c.n, zone: def.zone, kind: 'book', rtl: true, origin: 'app',
+      title: c.t,
+      ar: (c.b || []).map(function (x) { return x[2] ? toAr(x[2]) + ' · ' + x[1] : x[1]; }),
+      arKind: (c.b || []).map(function (x) { return x[0]; }),
+      section: def.zone, sub: sub,
+      by: [deep, bookRef(c)].filter(Boolean).join(' · '),
+      bkVol: c.v || 0, bkPage: c.p || 0
+    });
+  });
+  return out;
+}
+
+function bookInstall(def) {
+  if (typeof EN_LIB === 'undefined' || !EN_LIB.entries) return false;
+  var rows = bookEntries(def);
+  if (!rows.length) return false;
+  var have = {};
+  EN_LIB.entries.forEach(function (e) { if (e && e.id) have[e.id] = 1; });
+  var add = rows.filter(function (e) { return !have[e.id]; });
+  if (add.length) EN_LIB.entries = EN_LIB.entries.concat(add);
+  if (!EN_LIB.zones) EN_LIB.zones = [];
+  var zi = -1;
+  EN_LIB.zones.forEach(function (z, i) { if (z && z.name === def.zone) zi = i; });
+  var subs = [];
+  var seen = {};
+  rows.forEach(function (e) { if (!seen[e.sub]) { seen[e.sub] = 1; subs.push({ name: e.sub }); } });
+  var zone = { name: def.zone, subs: subs };
+  if (zi >= 0) EN_LIB.zones[zi] = zone;
+  else {
+    var at = -1;
+    EN_LIB.zones.forEach(function (z, i) { if (z && z.name === 'رياض الصالحين') at = i; });
+    if (at >= 0) EN_LIB.zones.splice(at + 1, 0, zone);
+    else EN_LIB.zones.push(zone);
+  }
+  return true;
+}
+
+function bookEnsure(def, cb) {
+  if (bookBind(def)) { bookInstall(def); return cb(true); }
+  corpusScript(def.key, function (ok) {
+    if (ok) bookBind(def);
+    if (bookBind(def)) bookInstall(def);
+    cb(!!BOOK_DATA[def.key]);
+  });
+}
+
+function bookOpen(def) {
+  bookEnsure(def, function (ok) {
+    if (!ok) { __corpusSorry(); return; }
+    if (typeof openLibrary !== 'function') return;
+    openLibrary();
+    var tries = 0;
+    (function pick() {
+      var secs = document.querySelectorAll('.lib-sec');
+      for (var i = 0; i < secs.length; i++) {
+        var h = secs[i].querySelector('.lib-head');
+        if (h && h.textContent.indexOf(def.zone) >= 0) {
+          if (!secs[i].classList.contains('open')) h.click();
+          try { secs[i].scrollIntoView({ block: 'start' }); } catch (e) {}
+          return;
+        }
+      }
+      if (tries++ < 16) setTimeout(pick, 60);
+    })();
+  });
+}
+
+/* الأزرار في شاشة اقرأ */
+(function () {
+  function boot() {
+    BOOK_DEFS.forEach(function (def) {
+      var b = document.getElementById('open' + def.key.charAt(0).toUpperCase() + def.key.slice(1));
+      if (b && !b._wired) { b._wired = 1; b.addEventListener('click', function () { bookOpen(def); }); }
+    });
+  }
+  boot();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  window.addEventListener('load', boot);
 })();
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
