@@ -123,7 +123,7 @@
 .rm-x{flex:none; margin-inline-start:auto; font-size:11.5px; color:var(--ink3); border:1px solid var(--line);
   border-radius:9px; padding:6px 10px; background:var(--card)}
 .bk-wrap{position:relative}
-.bk-del{position:absolute; inset-inline-end:10px; bottom:10px; width:30px; height:30px; border-radius:9px;
+.bk-del{position:absolute; inset-inline-end:12px; bottom:26px; width:30px; height:30px; border-radius:9px;
   display:grid; place-items:center; color:var(--ink3); border:1px solid var(--line); background:var(--card); z-index:2}
 .bk-del svg{width:15px; height:15px; stroke-width:1.6}
 .bk-del:active{color:#b3402f; border-color:#b3402f}
@@ -242,6 +242,27 @@
 .tk-note{font-size:10.5px; color:var(--accent-ink); background:transparent; border:0; padding:0; font-family:inherit; text-decoration:underline; text-underline-offset:3px}
 
 .pace-l{color:var(--ink3)}
+
+/* ===== وضع ليلي دافي للقراءة ===== */
+.crd.warm{background:#1A140F}
+.crd.warm .crd-page{background:#241C16; background-image:none; box-shadow:0 12px 26px rgba(0,0,0,.4)}
+.crd.warm .crd-head{color:#A99578; background:linear-gradient(to bottom, #241C16 72%, rgba(0,0,0,0))}
+.crd.warm .crd-title{color:#EADAC2}
+.crd.warm .crd-body, .crd.warm .crd-body p, .crd.warm .crd-body p.ry-text,
+.crd.warm .crd-body p.ry-hadith, .crd.warm .crd-body p.tf-para{color:#E3D2B8}
+.crd.warm .crd-body p.tf-aya-line{color:#F0DFC2}
+.crd.warm .crd-by, .crd.warm .crd-sec, .crd.warm .crd-note-line{color:#A08C6E}
+.crd.warm .crd-fsb{color:#C6B192; border-color:#3A2E24; background:rgba(255,255,255,.03)}
+.crd.warm .crd-next{color:#A99578}
+.crd.warm .crd-folio{color:#8E7A5E}
+.crd.warm .crd-page ::selection{background:rgba(201,160,96,.3)}
+#crdWarm.on{color:var(--accent); border-color:var(--accent)}
+
+/* حجم الخط لكل كتاب: الفقرات الخاصة بتتدرج مع الإعداد */
+.crd.rtl-body .crd-body p.tf-para{font-size:calc(18.5px * var(--crd-scale, 1))}
+.crd.rtl-body .crd-body p.tf-aya-line{font-size:calc(20px * var(--crd-scale, 1))}
+.crd.rtl-body .crd-body p.ry-hadith{font-size:calc(19px * var(--crd-scale, 1))}
+.crd.rtl-body .crd-body p.ry-text{font-size:calc(19px * var(--crd-scale, 1))}
 </style>
 <style>
 /* ============ رفيق — كل التنسيق مضمّن هنا ============ */
@@ -11733,6 +11754,113 @@ var __pace = null;
           sub.appendChild(s);
         });
       } catch (e) {}
+    };
+  }
+})();
+/* ============================================================
+   وضع ليلي دافي للقراءة: خلفية بنّي دافي وحبر كريمي،
+   بيتفتح من زرار القمر في شريط الكارت، وبيفضل محفوظ.
+   ============================================================ */
+
+function warmOn() { return !!(S && S.warmRead); }
+
+function warmApply() {
+  var c = document.getElementById('crd');
+  if (c) c.classList.toggle('warm', warmOn());
+  var b = document.getElementById('crdWarm');
+  if (b) b.classList.toggle('on', warmOn());
+}
+
+(function () {
+  function boot() {
+    var zoom = document.querySelector('#crd .crd-zoom');
+    if (!zoom || document.getElementById('crdWarm')) return;
+    var b = el('button', 'crd-fsb crd-inkb', '☾');
+    b.id = 'crdWarm';
+    b.type = 'button';
+    b.setAttribute('aria-label', 'وضع ليلي دافي');
+    b.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      S.warmRead = !S.warmRead;
+      try { saveNow(); } catch (e) { try { save(); } catch (e2) {} }
+      warmApply();
+    });
+    zoom.insertBefore(b, zoom.firstChild);
+    warmApply();
+  }
+  if (typeof openCard === 'function') {
+    var _o = openCard;
+    openCard = function () {
+      var r = _o.apply(this, arguments);
+      setTimeout(function () { try { boot(); } catch (e) {} }, 0);
+      warmApply();
+      return r;
+    };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  window.addEventListener('load', boot);
+})();
+/* ============================================================
+   حجم الخط لكل كتاب لوحده: رياض الصالحين وتفسير السعدي
+   كل واحد بيفتكر حجمه، مش إعداد واحد للكل.
+   ============================================================ */
+
+function rdFontKey() {
+  try {
+    var e = (typeof crdState !== 'undefined' && crdState) ? crdState.entry : null;
+    if (!e) return '';
+    return e.section || e.zone || (e.id || '').split('-')[0] || '';
+  } catch (err) { return ''; }
+}
+
+function rdFontStore() {
+  if (!S.rdFontBy || typeof S.rdFontBy !== 'object') S.rdFontBy = {};
+  return S.rdFontBy;
+}
+
+function rdFontFor(key) {
+  var by = rdFontStore();
+  if (key && by[key]) return by[key];
+  return S.rdFont || 0;
+}
+
+function rdApplyFont() {
+  var body = document.querySelector('#crdBody');
+  if (!body) return;
+  var rtl = document.getElementById('crd') && document.getElementById('crd').classList.contains('rtl-body');
+  var fs = rdFontFor(rdFontKey());
+  var base = rtl ? 21 : 19.5;
+  body.style.fontSize = fs ? (fs + 'px') : '';
+  body.style.setProperty('--crd-scale', fs ? String(Math.round((fs / base) * 1000) / 1000) : '1');
+}
+
+(function () {
+  if (typeof applyCardFs === 'function') {
+    applyCardFs = function () { try { rdApplyFont(); } catch (e) {} };
+  }
+
+  if (typeof bumpCardFs === 'function') {
+    bumpCardFs = function (d) {
+      var key = rdFontKey();
+      var rtl = document.getElementById('crd') && document.getElementById('crd').classList.contains('rtl-body');
+      var base = rtl ? 21 : 19.5;
+      var cur = rdFontFor(key) || base;
+      var next = Math.round(Math.min(30, Math.max(14, cur + d)) * 10) / 10;
+      if (next === cur) { toast('دي آخر درجة'); return; }
+      var by = rdFontStore();
+      if (key) by[key] = next; else S.rdFont = next;
+      try { saveNow(); } catch (e) { try { save(); } catch (e2) {} }
+      rdApplyFont();
+      toast('حجم الخط ' + ar(Math.round(next)));
+    };
+  }
+
+  if (typeof openCard === 'function') {
+    var _o = openCard;
+    openCard = function () {
+      var r = _o.apply(this, arguments);
+      setTimeout(function () { try { rdApplyFont(); } catch (e) {} }, 0);
+      return r;
     };
   }
 })();
