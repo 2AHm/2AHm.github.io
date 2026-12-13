@@ -928,6 +928,53 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 body.warm-read .az-text{color:#E3D2B8}
 body.warm-read .az-mis-ring::after{background:#241C16}
 
+/* ---------- وردة الإنجاز + سطر آخر اليوم ---------- */
+.bloom-layer{position:fixed; inset:0; pointer-events:none; z-index:120}
+.bloom{position:absolute; width:74px; height:74px; color:var(--accent);
+  animation:bloomIn 2s var(--ease) forwards}
+.bloom svg{width:100%; height:100%}
+.bloom .bm-petals{transform-origin:32px 32px; animation:petalOpen 2s var(--ease) forwards}
+.bloom.less{animation-duration:1.2s}
+.bloom.less .bm-petals{animation-duration:1.2s}
+.bloom-star{position:absolute; font-size:13px; color:var(--accent); opacity:0;
+  animation:starUp 1.6s var(--ease) forwards}
+@keyframes bloomIn{
+  0%{opacity:0; transform:scale(.72)}
+  18%{opacity:.95; transform:scale(1)}
+  70%{opacity:.9; transform:scale(1.04)}
+  100%{opacity:0; transform:scale(1.1)}
+}
+@keyframes petalOpen{
+  0%{transform:scale(.55) rotate(-14deg)}
+  45%{transform:scale(1) rotate(0deg)}
+  100%{transform:scale(1.08) rotate(6deg)}
+}
+@keyframes starUp{
+  0%{opacity:0; transform:translateY(4px)}
+  25%{opacity:.85}
+  100%{opacity:0; transform:translateY(-26px)}
+}
+.day-line{margin:26px 2px 6px; padding-top:14px; border-top:1px solid var(--line);
+  font-size:12.5px; line-height:1.9; color:var(--ink3)}
+
+/* ---------- تقليب السور ---------- */
+.mf-nav{display:flex; align-items:center; gap:8px; flex:none}
+.mf-navb{width:38px; height:38px; border-radius:50%; border:1px solid var(--line); background:transparent;
+  color:var(--ink2); display:flex; align-items:center; justify-content:center; padding:0; cursor:pointer}
+.mf-navb svg{width:18px; height:18px}
+.mf-navb:active{color:var(--accent); border-color:var(--accent)}
+/* منتقي وقت الأذكار */
+.tp-wrap{display:flex; align-items:center; justify-content:center; gap:10px; padding:10px 0 16px; direction:rtl}
+.tp-row{display:flex; flex-direction:column; align-items:center; gap:6px}
+.tp-big{font-size:34px; color:var(--ink); min-width:64px; text-align:center; font-variant-numeric:tabular-nums}
+.tp-step{width:44px; height:36px; border-radius:10px; border:1px solid var(--line2); background:transparent;
+  color:var(--ink2); font-size:18px; font-family:inherit; cursor:pointer}
+.tp-colon{font-size:26px; color:var(--ink3); margin-top:10px}
+.tp-ampm{display:flex; flex-direction:column; gap:6px; margin-top:6px}
+.tp-am{width:44px; height:34px; border-radius:10px; border:1px solid var(--line2); background:transparent;
+  color:var(--ink3); font-family:inherit; font-size:14px; cursor:pointer}
+.tp-am.on{border-color:var(--accent); color:var(--accent)}
+
 /* ---------- إضافات الإعدادات + بانر الأذكار ---------- */
 .set-block{margin:18px 2px 8px; padding-top:14px; border-top:1px solid var(--line)}
 .set-h{font-size:12px; color:var(--ink3); margin:14px 0 8px}
@@ -1473,6 +1520,7 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
 .mf-sura-name{font-family:var(--font-display); font-size:23px; color:var(--ink)}
 .mf-sura-meta{font-size:11.5px; color:var(--ink3); margin-top:5px}
 .mf-bism{font-family:'RafiqNum','Amiri Quran','Amiri',serif; font-size:21px; text-align:center; color:var(--ink2); margin:6px 0 16px; line-height:1.95}
+.mf-para{content-visibility:auto; contain-intrinsic-size:auto 900px}
 .mf-text{font-family:'RafiqNum','RafiqQuran',serif; font-size:23px; line-height:2.62; color:var(--ink); text-align:right; direction:rtl; padding:0 2px}
 .mf-aya{cursor:pointer; border-radius:9px; padding:1px 2px; transition:background .18s var(--ease)}
 .mf-aya.mark{box-shadow:inset 0 -3px 0 var(--accent-soft); border-radius:0}
@@ -9596,8 +9644,20 @@ function openSurah(n, ayah) {
   var to = QURAN.counts[n - 1];
   host.innerHTML = '';
   if (QURAN.bism[n - 1]) host.appendChild(el('div', 'mf-bism', QURAN.bism[n - 1]));
+  /* النص بيتقسم فقرات صغيرة، كل واحدة بتترسم لوحدها، عشان السورة الطويلة
+     ما تعملش وقفة والمستخدم واقف على أول آية */
   var txt = el('div', 'mf-text');
-  quranAyahs(n, from, to).forEach(function (x) {
+  host.appendChild(txt);
+  var _para = null, _inPara = 0;
+  /* السور الطويلة بتترسم على دفعات: البقرة ٢٨٦ آية كانت بتعمل وقفة عند الفتح */
+  var _ayas = quranAyahs(n, from, to);
+  var _ai = 0;
+  function _newPara() {
+    _para = el('div', 'mf-para');
+    txt.appendChild(_para);
+    _inPara = 0;
+  }
+  function _addAya(x) {
     var span = el('span', 'mf-aya' + (p.s === n && p.a === x.a ? ' mark' : ''));
     span.setAttribute('data-a', x.a);
     span.innerHTML = esc(x.t) + ' <span class="mf-aya-n">﴿' + mfNum(x.a) + '﴾</span> ';
@@ -9622,9 +9682,20 @@ function openSurah(n, ayah) {
       sp.addEventListener('pointerleave', stop);
       sp.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
     })(span, x.a);
-    txt.appendChild(span);
-  });
-  host.appendChild(txt);
+    if (!_para || _inPara >= 20) _newPara();
+    _para.appendChild(span);
+    _inPara++;
+  }
+  function _step() {
+    var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
+    while (_ai < _ayas.length && (((window.performance && performance.now) ? performance.now() : Date.now()) - t0) < 8) {
+      _addAya(_ayas[_ai]); _ai++;
+    }
+    if (_ai < _ayas.length) { requestAnimationFrame(_step); return; }
+    var m2 = host.querySelector('.mf-aya.mark');
+    if (m2 && m2.scrollIntoView) m2.scrollIntoView({ block: 'center' });
+  }
+  _step();
   if (from > 1) {
     var tools = el('div', 'mf-tools');
     var top = el('button', 'chip', 'من أول السورة');
@@ -13058,6 +13129,23 @@ function azPersistSoon() {
   azState().__t = setTimeout(azSave, 350);
 }
 
+/* لما يخلص المجموعة كلها: وردة أكبر وسطر واحد، مرة واحدة في اليوم */
+function azSetCheck() {
+  var a = azState();
+  var mode = a.mode;
+  var items = azItems(mode);
+  var done = azDone(a, mode);
+  var n = 0;
+  items.forEach(function (z) { if (done[z.o]) n++; });
+  if (!items.length || n < items.length) return;
+  var key = mode === 'morning' ? 'setM' : 'setE';
+  if (a[key] === a.day) return;
+  a[key] = a.day;
+  azSave();
+  try { bloomAt(window.innerWidth / 2, window.innerHeight * 0.42, 128); } catch (e) {}
+  try { toast(mode === 'morning' ? 'خلصت أذكار الصباح' : 'خلصت أذكار المساء'); } catch (e) {}
+}
+
 function renderAzkar() {
   var host = $('#azList');
   if (!host) return;
@@ -13077,6 +13165,7 @@ function renderAzkar() {
   var doneN = 0;
   items.forEach(function (z) { if (done[z.o]) doneN++; });
   if (sub) sub.textContent = (mode === 'morning' ? 'أذكار الصباح' : 'أذكار المساء') + ' · ' + ar(doneN) + ' من ' + ar(items.length);
+  if (doneN === items.length && items.length) setTimeout(function () { try { azSetCheck(); } catch (e) {} }, 60);
 
   host.innerHTML = '';
 
@@ -13106,9 +13195,18 @@ function renderAzkar() {
       ev.stopPropagation();
       var st = azState();
       var dd = azDone(st, mode);
+      var nowDone = !dd[z.o];
       if (dd[z.o]) { delete dd[z.o]; } else { dd[z.o] = true; }
       azSave();
-      renderAzkar();
+      if (nowDone) {
+        /* أثر صغير على البطاقة نفسها، وبعدين البطاقة تتحدّث */
+        var r = tick.getBoundingClientRect();
+        try { bloomAt(r.left + r.width / 2, r.top + r.height / 2, 40, false); } catch (e) {}
+        card.classList.add('just-done');
+        setTimeout(function () { renderAzkar(); azSetCheck(); }, 380);
+      } else {
+        renderAzkar();
+      }
     });
     head.appendChild(tick);
     head.appendChild(num);
@@ -13142,6 +13240,9 @@ function renderAzkar() {
           if (cur >= c) {
             var dd2 = azDone(st, mode);
             dd2[z.o] = true;
+            var rr = mis.getBoundingClientRect();
+            try { bloomAt(rr.left + rr.width / 2, rr.top + rr.height / 2, 40, false); } catch (e) {}
+            setTimeout(function () { try { azSetCheck(); } catch (e) {} }, 380);
           }
         }
         azSave();
@@ -13389,6 +13490,66 @@ function azReminderCheck() {
   }
 }
 
+/* ---------- منتقي وقت عربي بالكامل ---------- */
+function azPad2(n) { n = String(n); return n.length < 2 ? '0' + n : n; }
+
+function azTimeText(hm) {
+  var parts = String(hm || '06:30').split(':');
+  var h24 = parseInt(parts[0], 10); if (isNaN(h24)) h24 = 6;
+  var mi = parseInt(parts[1], 10); if (isNaN(mi)) mi = 0;
+  var pm = h24 >= 12;
+  var h12 = h24 % 12; if (h12 === 0) h12 = 12;
+  return ar(h12) + ':' + ar(azPad2(mi)) + ' ' + (pm ? 'م' : 'ص');
+}
+
+function azTimePicker(current, onDone) {
+  var parts = String(current || '06:30').split(':');
+  var h24 = parseInt(parts[0], 10); if (isNaN(h24)) h24 = 6;
+  var mi = parseInt(parts[1], 10); if (isNaN(mi)) mi = 0;
+  var pm = h24 >= 12;
+  var h12 = h24 % 12; if (h12 === 0) h12 = 12;
+
+  var body =
+    '<div class="tp-wrap">' +
+      '<div class="tp-row">' +
+        '<button class="tp-step" id="tpHUp" type="button" aria-label="زوّد الساعة">+</button>' +
+        '<div class="tp-big" id="tpH">' + ar(h12) + '</div>' +
+        '<button class="tp-step" id="tpHdn" type="button" aria-label="قلّل الساعة">−</button>' +
+      '</div>' +
+      '<div class="tp-colon">:</div>' +
+      '<div class="tp-row">' +
+        '<button class="tp-step" id="tpMUp" type="button" aria-label="زوّد الدقايق">+</button>' +
+        '<div class="tp-big" id="tpM">' + ar(azPad2(mi)) + '</div>' +
+        '<button class="tp-step" id="tpMdn" type="button" aria-label="قلّل الدقايق">−</button>' +
+      '</div>' +
+      '<div class="tp-ampm">' +
+        '<button class="tp-am' + (pm ? '' : ' on') + '" id="tpAm" type="button">ص</button>' +
+        '<button class="tp-am' + (pm ? ' on' : '') + '" id="tpPm" type="button">م</button>' +
+      '</div>' +
+    '</div>' +
+    '<button class="btn" id="tpOk" type="button" style="width:100%;margin-top:6px">تم</button>';
+
+  openSheet(sheetHead('وقت التنبيه', 'اختار الساعة اللي تناسبك') + body, function (sh) {
+    var paint = function () {
+      $('#tpH', sh).textContent = ar(h12);
+      $('#tpM', sh).textContent = ar(azPad2(mi));
+      $('#tpAm', sh).classList.toggle('on', !pm);
+      $('#tpPm', sh).classList.toggle('on', pm);
+    };
+    $('#tpHUp', sh).addEventListener('click', function () { h12 = h12 % 12 + 1; paint(); });
+    $('#tpHdn', sh).addEventListener('click', function () { h12 = (h12 + 10) % 12 + 1; paint(); });
+    $('#tpMUp', sh).addEventListener('click', function () { mi = (mi + 5) % 60; paint(); });
+    $('#tpMdn', sh).addEventListener('click', function () { mi = (mi + 55) % 60; paint(); });
+    $('#tpAm', sh).addEventListener('click', function () { pm = false; paint(); });
+    $('#tpPm', sh).addEventListener('click', function () { pm = true; paint(); });
+    $('#tpOk', sh).addEventListener('click', function () {
+      var out = (h12 % 12) + (pm ? 12 : 0);
+      closeSheet();
+      onDone(azPad2(out) + ':' + azPad2(mi));
+    });
+  });
+}
+
 function settingsExtras() {
   var host = document.getElementById('s-settings');
   if (!host || document.getElementById('setExtras')) return;
@@ -13401,8 +13562,15 @@ function settingsExtras() {
     '<div class="set-h">تنبيه الأذكار</div>' +
     '<div class="set-line"><button class="set-btn" id="azOnBtn" type="button">التنبيه</button>' +
     '<span class="set-val" id="azOnVal">مقفول</span></div>' +
-    '<div class="set-line"><span class="set-val">الصباح</span><input class="set-time" id="azMorning" type="time" lang="ar" dir="ltr" value="' + esc(azSettings().morning) + '"></div>' +
-    '<div class="set-line"><span class="set-val">المساء</span><input class="set-time" id="azEvening" type="time" lang="ar" dir="ltr" value="' + esc(azSettings().evening) + '"></div>' +
+    '<div class="set-line"><span class="set-val">الصباح</span><button class="set-time" id="azMorning" type="button">' + esc(azTimeText(azSettings().morning)) + '</button></div>' +
+    '<div class="set-line"><span class="set-val">المساء</span><button class="set-time" id="azEvening" type="button">' + esc(azTimeText(azSettings().evening)) + '</button></div>' +
+    '<div class="set-h">المؤثرات</div>' +
+    '<div class="set-line" id="fxRow">' +
+      '<button class="set-btn' + (fxLevel() === 'calm' ? ' on' : '') + '" data-fx="calm" type="button">هادية</button>' +
+      '<button class="set-btn' + (fxLevel() === 'less' ? ' on' : '') + '" data-fx="less" type="button">أقل</button>' +
+      '<button class="set-btn' + (fxLevel() === 'off' ? ' on' : '') + '" data-fx="off" type="button">مقفولة</button>' +
+    '</div>' +
+    '<div class="set-note">وردة صغيرة بتفوت لما تخلّص حاجة، وواحدة أكبر لما تخلّص مجموعة. من غير صوت ولا وميض.</div>' +
     '<div class="set-note" id="azNativeNote"></div>';
   /* بنحطها فوق «حول التطبيق» مش في آخر الشاشة */
   var about = null;
@@ -13421,6 +13589,15 @@ function settingsExtras() {
     var has = !!(window.RafiqNotify && window.RafiqNotify.schedule);
     note.textContent = has ? 'التنبيه بيطلع من التطبيق حتى لو مقفول.' : 'التنبيه جوه التطبيق بس؛ الإشعار بره التطبيق محتاج نسخة الـ APK الجديدة.';
   };
+  Array.prototype.forEach.call(document.querySelectorAll('#fxRow .set-btn'), function (b) {
+    b.addEventListener('click', function () {
+      S.settings.fx = b.getAttribute('data-fx');
+      save();
+      Array.prototype.forEach.call(document.querySelectorAll('#fxRow .set-btn'), function (x) {
+        x.classList.toggle('on', x === b);
+      });
+    });
+  });
   document.getElementById('bgPickBtn').addEventListener('click', bgPick);
   document.getElementById('bgClearBtn').addEventListener('click', bgClear);
   document.getElementById('azOnBtn').addEventListener('click', function () {
@@ -13430,12 +13607,19 @@ function settingsExtras() {
     azScheduleNative();
     toast(a.on ? 'التنبيه شغال' : 'التنبيه مقفول');
   });
-  ['azMorning', 'azEvening'].forEach(function (id) {
-    var elx = document.getElementById(id);
-    elx.addEventListener('change', function () {
-      if (id === 'azMorning') a.morning = elx.value || '06:30';
-      else a.evening = elx.value || '18:00';
+  document.getElementById('azMorning').addEventListener('click', function () {
+    azTimePicker(a.morning, function (hm) {
+      a.morning = hm;
       save();
+      document.getElementById('azMorning').textContent = azTimeText(hm);
+      azScheduleNative();
+    });
+  });
+  document.getElementById('azEvening').addEventListener('click', function () {
+    azTimePicker(a.evening, function (hm) {
+      a.evening = hm;
+      save();
+      document.getElementById('azEvening').textContent = azTimeText(hm);
       azScheduleNative();
     });
   });
@@ -13484,6 +13668,215 @@ function settingsExtras() {
       try { azReminderCheck(); } catch (e) {}
       try { azScheduleNative(); } catch (e) {}
     }
+  });
+})();
+/* ============================================================
+   تقليب السور في المصحف: زرار «السورة اللي بعدها» و«اللي قبلها»
+   عايمين فوق الهامش اللي تحت النص، مش بيزقّوا حرف ولا بيمشوا النص.
+   ============================================================ */
+(function () {
+  var box = null, curSura = 0;
+
+  function build() {
+    if (box) return box;
+    box = el('div', 'mf-nav');
+    box.id = 'mfNav';
+    var prev = el('button', 'mf-navb');
+    prev.type = 'button';
+    prev.id = 'mfPrevSura';
+    prev.setAttribute('aria-label', 'السورة السابقة');
+    prev.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>';
+    var next = el('button', 'mf-navb');
+    next.type = 'button';
+    next.id = 'mfNextSura';
+    next.setAttribute('aria-label', 'السورة التالية');
+    next.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>';
+    prev.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (curSura > 1) openSurah(curSura - 1, 0);
+    });
+    next.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (curSura < 114) openSurah(curSura + 1, 0);
+    });
+    /* في العربية: اللي قبلها على اليمين، واللي بعدها على الشمال */
+    box.appendChild(prev);
+    box.appendChild(next);
+    /* في هيدر المصحف، مش عايم فوق النص: مفيش حرف بيتغطى ولا النص بيتزق */
+    var head = document.querySelector('#s-mushaf header.top');
+    var tail = head ? head.lastElementChild : null;
+    if (head && tail && tail.tagName === 'SPAN') {
+      head.replaceChild(box, tail);
+    } else if (head) {
+      head.appendChild(box);
+    } else {
+      document.body.appendChild(box);
+    }
+    return box;
+  }
+
+  function paint(n) {
+    curSura = n | 0;
+    var b = build();
+    var show = curSura >= 1 && curSura <= 114;
+    b.style.display = show ? '' : 'none';
+    if (!show) return;
+    var prev = document.getElementById('mfPrevSura');
+    var next = document.getElementById('mfNextSura');
+    if (prev) { prev.disabled = curSura <= 1; prev.style.opacity = curSura <= 1 ? '.35' : ''; }
+    if (next) { next.disabled = curSura >= 114; next.style.opacity = curSura >= 114 ? '.35' : ''; }
+  }
+
+  function hide() { if (box) box.style.display = 'none'; curSura = 0; }
+
+  var _open = openSurah;
+  openSurah = function (n) {
+    var r = _open.apply(this, arguments);
+    try { paint(n); } catch (e) {}
+    return r;
+  };
+
+  var _home = mushafHome;
+  mushafHome = function () {
+    var r = _home.apply(this, arguments);
+    try { hide(); } catch (e) {}
+    return r;
+  };
+
+  var _show = showScreen;
+  showScreen = function (name) {
+    var r = _show.apply(this, arguments);
+    if (name !== 'mushaf') { try { hide(); } catch (e) {} }
+    return r;
+  };
+})();
+/* ============================================================
+   لحظة حلوة عند الإنجاز، وسطر آخر اليوم.
+   - لما يخلّص حاجة: وردة واحدة بتتفتّح وبتفوت، هادية، مش كونفيتي.
+   - آخر اليوم: سطر واحد بيقول عمل إيه النهاردة، بصوت التطبيق.
+   ============================================================ */
+
+var BLOOM_SVG = '<svg viewBox="0 0 64 64" fill="none">' +
+  '<g class="bm-petals">' +
+  '<path d="M32 32c0-8 3-14 8-17-1 7-3 12-8 17z" fill="currentColor" opacity=".7"/>' +
+  '<path d="M32 32c8 0 14 3 17 8-7-1-12-3-17-8z" fill="currentColor" opacity=".6"/>' +
+  '<path d="M32 32c0 8-3 14-8 17 1-7 3-12 8-17z" fill="currentColor" opacity=".7"/>' +
+  '<path d="M32 32c-8 0-14-3-17-8 7 1 12 3 17 8z" fill="currentColor" opacity=".6"/>' +
+  '<circle cx="32" cy="32" r="3.2" fill="currentColor" opacity=".8"/>' +
+  '</g></svg>';
+
+function fxLevel() {
+  var v = (S.settings && S.settings.fx) || 'calm';
+  return (v === 'off' || v === 'less') ? v : 'calm';
+}
+
+function bloomAt(x, y, size, stars) {
+  var lvl = fxLevel();
+  if (lvl === 'off') return;
+  var host = document.getElementById('bloomLayer');
+  if (!host) {
+    host = el('div', 'bloom-layer');
+    host.id = 'bloomLayer';
+    document.body.appendChild(host);
+  }
+  var b = el('div', 'bloom' + (lvl === 'less' ? ' less' : ''));
+  b.innerHTML = BLOOM_SVG;
+  size = size || 74;
+  if (lvl === 'less') size = Math.round(size * 0.72);
+  b.style.width = size + 'px';
+  b.style.height = size + 'px';
+  b.style.left = Math.round((x || window.innerWidth / 2) - size / 2) + 'px';
+  b.style.top = Math.round((y || window.innerHeight / 2) - size / 2) + 'px';
+  host.appendChild(b);
+  setTimeout(function () { if (b.parentNode) b.remove(); }, lvl === 'less' ? 1300 : 2100);
+
+  /* نجمتين صغيرين بيفوتوا مع الوردة، مش أكتر */
+  if (stars === false || lvl === 'less') return;
+  [0, 1].forEach(function (i) {
+    var s = el('span', 'bloom-star');
+    s.textContent = '✦';
+    s.style.left = Math.round((x || window.innerWidth / 2) + (i ? 26 : -26)) + 'px';
+    s.style.top = Math.round((y || window.innerHeight / 2) - 6) + 'px';
+    s.style.animationDelay = (0.18 + i * 0.12) + 's';
+    host.appendChild(s);
+    setTimeout(function () { if (s.parentNode) s.remove(); }, 2200);
+  });
+}
+
+/* ومضة عند الزرار اللي اتلمس، أو في نص الشاشة لو مفيش */
+function bloomHere() {
+  /* في نص الشاشة: مكان واحد معروف، مش فوق خانة أو زرار */
+  bloomAt(window.innerWidth / 2, window.innerHeight * 0.42);
+}
+
+/* ---------- سطر آخر اليوم ---------- */
+function sameDayTs(ts, d) {
+  if (!ts) return false;
+  var a = new Date(ts), b = d || new Date();
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+function counted(n, one, two, few) {
+  if (n === 1) return one;
+  if (n === 2) return two;
+  return ar(n) + ' ' + few;
+}
+
+function dayLineText() {
+  var now = new Date();
+  var doneN = (S.tasks || []).filter(function (t) { return t.done && sameDayTs(t.doneAt, now); }).length;
+  var mins = 0;
+  (S.sessions || []).forEach(function (s) {
+    if (!s) return;
+    if (s.start && sameDayTs(s.start, now)) mins += (s.mins || s.minutes || 0);
+  });
+  var bits = [];
+  if (doneN) bits.push(counted(doneN, 'مهمة واحدة', 'مهمتين', 'مهام'));
+  if (mins >= 5) bits.push(ar(Math.round(mins)) + ' دقيقة في التركيز');
+  if (!bits.length) return 'النهاردة كان يوم هادي. مفيش حاجة اتطلبت منك، وده كفاية.';
+  var tail = 'النهاردة خلّصت ' + bits.join(' و') + '.';
+  if (doneN >= 5) tail += ' يوم مليان، خد نفسك.';
+  else if (doneN >= 1) tail += ' خطوة صغيرة، ومش آخر خطوة.';
+  return tail;
+}
+
+function renderDayLine() {
+  var host = document.getElementById('s-home');
+  if (!host) return;
+  var line = document.getElementById('dayLine');
+  if (!line) {
+    line = el('div', 'day-line');
+    line.id = 'dayLine';
+    host.appendChild(line);
+  }
+  line.textContent = dayLineText();
+}
+
+(function () {
+  var _complete = completeTask;
+  completeTask = function (id) {
+    var before = (S.tasks || []).filter(function (x) { return x.id === id && !x.done; }).length;
+    var r = _complete.apply(this, arguments);
+    if (before) {
+      /* الورقة اللي بتسأل عن الوقت بتفتح بعد ٢٤٠ms، فالوردة بتطلع بعدها
+         عشان تبان فوقها، مش تحتها */
+      setTimeout(function () {
+        try { bloomHere(); } catch (e) {}
+        try { renderDayLine(); } catch (e) {}
+      }, 520);
+    }
+    return r;
+  };
+
+  var _home = renderHome;
+  renderHome = function () {
+    var r = _home.apply(this, arguments);
+    setTimeout(function () { try { renderDayLine(); } catch (e) {} }, 60);
+    return r;
+  };
+
+  window.addEventListener('load', function () {
+    setTimeout(function () { try { renderDayLine(); } catch (e) {} }, 500);
   });
 })();
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
