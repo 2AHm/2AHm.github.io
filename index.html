@@ -1442,6 +1442,13 @@ body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
 .tk-sz:active{color:var(--accent)}
 .tk-timer{margin-inline-start:auto; background:transparent; border:0; padding:2px 0 2px 2px; color:var(--ink3); display:flex; align-items:center; cursor:pointer; flex:none; max-width:100%}
 .tk-timer svg{width:14px; height:14px}
+.tk-bell{margin-inline-start:2px; background:transparent; border:0; padding:2px 0 2px 4px; color:var(--ink2); display:flex; align-items:center; cursor:pointer; flex:none}
+.tk-bell svg{width:14px; height:14px}
+.tk-bell.on{color:var(--accent-ink)}
+.tk-bell.on svg path:first-child{fill:currentColor; fill-opacity:.18}
+.pitem .tk-bell svg{width:15px; height:15px}
+.wird-foot .tk-bell{display:inline-flex; vertical-align:middle; margin:0 4px; padding:10px 8px}
+.wird-foot .tk-bell svg{width:16px; height:16px}
 .tk-card.done{background:none; background-image:none; box-shadow:none; padding:9px 2px 9px 0; margin:0; border-radius:0; cursor:default;
   border-bottom:1px solid var(--line); animation:softIn .38s var(--ease)}
 .tk-card.done:last-child{border-bottom:none}
@@ -3478,6 +3485,8 @@ function completeTask(id) {
   undoPush('إنهاء مهمة');
   t.done = true; t.doneAt = Date.now(); t.minutes = null;
   asking = id;
+  /* خلصت المهمة؟ منبهها بيتشال معاها */
+  try { if (typeof ntItemCancel === 'function') ntItemCancel('task', id); } catch (e) {}
   save();
   renderTasks();
   askSheet(t);
@@ -3639,6 +3648,8 @@ function taskCardEl(t, isDone, opts) {
     tm.setAttribute('aria-label', 'جلسة تركيز');
     tm.addEventListener('click', e => { e.stopPropagation(); openTimer({ taskId: t.id }); });
     meta.appendChild(tm);
+    /* منبه على المهمة نفسها: بيظهر في القايمة الواحدة ويروح للتطبيق */
+    if (typeof ntBell === 'function') { try { meta.appendChild(ntBell('task', t.id, t.text)); } catch (e) {} }
     /* ساعة تشتغل على المهمة وتوقف بإيده — زي Toggl */
     const sw = S.stopwatch && S.stopwatch.id === t.id ? S.stopwatch : null;
     const swBtn = el('button', 'tk-sz' + (sw ? ' on' : ''), sw ? '' : '\u25b6 الوقت');
@@ -4137,6 +4148,8 @@ function areaBody(a, body) {
       e.stopPropagation();
       it.done = !it.done;
       it.doneAt = it.done ? Date.now() : null;
+      /* البند خلص؟ منبهه بيتشال */
+      try { if (it.done && typeof ntItemCancel === 'function') ntItemCancel('plan', it.id); } catch (e) {}
       save(); renderAreas(); renderSuggestion();
     });
     const txt = el('button', 'ptext', esc(it.text) + (hasDetail(it) ? '<span class="pmark">تفاصيل</span>' : '') + (it.spent ? '<span class="pmark">' + spentText(it.spent) + '</span>' : ''));
@@ -4145,6 +4158,7 @@ function areaBody(a, body) {
     tm.setAttribute('aria-label', 'جلسة تركيز');
     tm.addEventListener('click', e => { e.stopPropagation(); openTimer({ areaId: a.id, itemId: it.id }); });
     row.appendChild(tick); row.appendChild(txt); row.appendChild(tm);
+    if (typeof ntBell === 'function') { try { row.appendChild(ntBell('plan', it.id, it.text, 'ptimer tk-bell')); } catch (e) {} }
     itemsBox.appendChild(row);
   });
   if (!(a.items || []).length) itemsBox.appendChild(el('div', 'area-note', 'مفيش بنود هنا لسه.'));
@@ -7716,6 +7730,8 @@ function renderToday() {
         if (t.wird.doneAt) noteSaved('تمّ الورد');
       });
       foot.appendChild(done);
+      /* منبه على الورد: كل يوم في نفس الوقت، وبيروح للتطبيق مع نفس القايمة */
+      if (typeof ntBell === 'function') { try { foot.appendChild(ntBell('wird', 'today', 'ورد اليوم')); } catch (e) {} }
       foot.appendChild(stopLine);
       box.appendChild(foot);
       paintStop();
@@ -15896,7 +15912,7 @@ function ntUpsert(item) {
     }
   }
   list.push({
-    id: item.id, at: item.at, title: item.title || 'رفيق', body: item.body || '',
+    id: item.id, at: item.at, hm: item.hm || null, title: item.title || 'رفيق', body: item.body || '',
     repeat: item.repeat || '', days: item.days || null, intervalMinutes: item.intervalMinutes || null,
     src: item.src || 'app'
   });
@@ -16095,6 +16111,168 @@ function ntStatusPaint() {
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') { try { ntSync(); } catch (e) {} }
   });
+})();
+
+/* ================= منبه على عنصر: مهمة، بند خطة، ورد اليوم =================
+   المنبه بيمشي في نفس القايمة الواحدة (S.reminders) وبيروح للتطبيق بنفس النداء.
+   النوع في الـ id: it-<kind>-<itemId>، والقايمة بتتنضف من أي منبه لِعنصر
+   اتشال أو خلص، عشان مايفضلش تنبيه بيضرب على حاجة مش موجودة. */
+var NTI = { t: null, quiet: false };
+
+function ntItemId(kind, id) { return 'it-' + kind + '-' + id; }
+
+function ntItemFind(kind, id) {
+  try {
+    if (kind === 'task') {
+      var t = (S.tasks || []).filter(function (x) { return x.id === id; })[0];
+      return t ? { text: t.text || 'مهمة', done: !!t.done, gone: false, label: 'مهمة' } : { gone: true };
+    }
+    if (kind === 'plan') {
+      var areas = S.areas || [];
+      for (var i = 0; i < areas.length; i++) {
+        var its = areas[i].items || [];
+        for (var j = 0; j < its.length; j++) {
+          if (its[j].id === id) {
+            return { text: its[j].text || 'بند', done: !!its[j].done, gone: false, label: 'بند في خطة «' + (areas[i].name || '') + '»' };
+          }
+        }
+      }
+      return { gone: true };
+    }
+    if (kind === 'wird') {
+      var tt = (typeof todayState === 'function') ? todayState() : null;
+      var hidden = !!(tt && tt.hidden && tt.hidden.indexOf('wird') !== -1);
+      return { text: 'ورد اليوم', done: false, gone: hidden, label: 'ورد اليوم' };
+    }
+  } catch (e) {}
+  return { gone: true };
+}
+
+function ntItemHas(kind, id) {
+  var key = ntItemId(kind, id);
+  return ntList().some(function (r) { return r.id === key; });
+}
+function ntItemCancel(kind, id) {
+  if (ntItemHas(kind, id)) ntRemove(ntItemId(kind, id));
+}
+
+/* أي منبه لِعنصر خلص أو اتشال بيتشال من القايمة قبل ما تتبعت */
+function ntPrune() {
+  var list = ntList(), keep = [], removed = 0;
+  list.forEach(function (r) {
+    if (!r || !r.id || r.id.indexOf('it-') !== 0) { keep.push(r); return; }
+    var rest = r.id.slice(3), d = rest.indexOf('-');
+    var f = ntItemFind(rest.slice(0, d), rest.slice(d + 1));
+    if (f.gone || f.done) { removed++; return; }
+    keep.push(r);
+  });
+  if (removed) { S.reminders = keep; }
+  return removed;
+}
+
+function ntItemWhen(which) {
+  var d = new Date();
+  if (which === 'hour') return Date.now() + 3600000;
+  if (which === 'tonight') { d.setHours(21, 0, 0, 0); if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1); return d.getTime(); }
+  if (which === 'morning') { d.setDate(d.getDate() + 1); d.setHours(7, 0, 0, 0); return d.getTime(); }
+  if (which === 'wird') { d.setHours(6, 30, 0, 0); if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1); return d.getTime(); }
+  return Date.now() + 3600000;
+}
+function ntShort(s, n) {
+  s = String(s || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+  n = n || 70;
+  return s.length > n ? s.slice(0, n - 1) + '…' : s;
+}
+
+/* شيت صغير: وقت + تكرار، وشيل المنبه لو موجود */
+function ntItemSheet(kind, id, title) {
+  var key = ntItemId(kind, id);
+  var cur = ntList().filter(function (r) { return r.id === key; })[0] || null;
+  var f = ntItemFind(kind, id);
+  var label = f.label || 'رفيق';
+  var curLine = cur ? ('<div class="sh-sub">مظبوط على ' + ntWhenText(ntAt(cur)) + (cur.repeat === 'daily' ? ' · كل يوم' : '') + '</div>') : '';
+  var chips = kind === 'wird'
+    ? [['كل يوم ٦:٣٠ ص', 'wird', 'daily'], ['بعد ساعة', 'hour', ''], ['الليلة ٩', 'tonight', '']]
+    : [['بعد ساعة', 'hour', ''], ['الليلة ٩', 'tonight', ''], ['بكرة الصبح', 'morning', '']];
+  var html = '<h2>منبه على ' + esc(ntShort(title, 40)) + '</h2>' +
+    '<div class="sh-sub">' + esc(label) + ' · هيوصلك إشعار والتطبيق مقفول</div>' + curLine +
+    '<div class="sheet-actions" style="flex-wrap:wrap">' +
+    chips.map(function (c, i) { return '<button class="btn' + (i ? ' ghost' : '') + '" id="nti' + i + '">' + esc(c[0]) + '</button>'; }).join('') +
+    '</div>' +
+    (cur ? '<div class="sheet-actions"><button class="btn ghost" id="ntiOff">شيل المنبه</button></div>' : '') +
+    '<div class="area-note" id="ntiOut"></div>';
+  openSheet(html, function () {
+    chips.forEach(function (c, i) {
+      var b = document.getElementById('nti' + i);
+      if (!b) return;
+      b.addEventListener('click', function () {
+        var at = ntItemWhen(c[1]);
+        ntUpsert({ id: key, at: at, hm: c[1] === 'wird' ? '06:30' : null, title: ntShort(title), body: label, repeat: c[2] || '', src: 'item' });
+        ntStatusPaint();
+        closeSheet();
+        if (typeof toast === 'function') toast('المنبه اتظبط · ' + ntWhenText(at));
+      });
+    });
+    var off = document.getElementById('ntiOff');
+    if (off) off.addEventListener('click', function () {
+      ntRemove(key);
+      ntStatusPaint();
+      closeSheet();
+      if (typeof toast === 'function') toast('المنبه اتشال');
+    });
+  });
+}
+
+function ntWhenText(ms) {
+  if (!ms) return '—';
+  try {
+    var d = new Date(ms), n = new Date();
+    var hm = d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2);
+    var sameDay = d.toDateString() === n.toDateString();
+    var tmr = new Date(n.getTime() + 86400000).toDateString() === d.toDateString();
+    return (sameDay ? 'النهاردة' : tmr ? 'بكرة' : (d.getDate() + '/' + (d.getMonth() + 1))) + ' · ' + hm;
+  } catch (e) { return '—'; }
+}
+
+/* زرار الجرس: بيتحط على المهمة والبند والورد */
+var NT_BELL_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M18 8a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"></path>' +
+  '<path d="M10.5 20a2 2 0 0 0 3 0"></path></svg>';
+
+function ntBell(kind, id, title, cls) {
+  var b = el('button', cls || 'tk-bell', NT_BELL_SVG);
+  b.type = 'button';
+  b.setAttribute('aria-label', 'منبه على ' + ntShort(title, 24));
+  if (ntItemHas(kind, id)) b.classList.add('on');
+  b.addEventListener('click', function (e) {
+    e.stopPropagation();
+    ntItemSheet(kind, id, title);
+  });
+  return b;
+}
+
+/* أي حفظ في التطبيق: ننضف المنبهات اللي عناصرها خلصت/اتشالت، ونزامن مرة واحدة */
+function ntAfterSave() {
+  if (NTI.quiet) return;
+  clearTimeout(NTI.t);
+  NTI.t = setTimeout(function () {
+    try {
+      var n = ntPrune();
+      if (n) { NTI.quiet = true; try { ntSave(); } finally { NTI.quiet = false; } }
+      ntSync();
+    } catch (e) {}
+  }, 500);
+}
+(function () {
+  /* save/saveNow اتعرفوا قبل 9aq في نفس النطاق، فإحنا بنلفّهم هنا */
+  try {
+    var origSave = save;
+    save = function () { var r = origSave.apply(this, arguments); try { ntAfterSave(); } catch (e) {} return r; };
+  } catch (e) {}
+  try {
+    var origNow = saveNow;
+    saveNow = function () { var r = origNow.apply(this, arguments); try { ntAfterSave(); } catch (e) {} return r; };
+  } catch (e) {}
 })();
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
