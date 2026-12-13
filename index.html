@@ -205,6 +205,22 @@
 .ses-st-top b{font-size:14px; color:var(--ink); font-weight:600}
 .ses-st-lbl{font-size:11px; color:var(--ink3); margin:10px 0 6px}
 .ses-st-row{display:flex; justify-content:space-between; font-size:12.5px; color:var(--ink2); padding:4px 0; border-top:1px solid var(--line)}
+
+/* ===== الختمة ===== */
+.kh-line{margin:2px 0 10px; width:100%; text-align:right}
+.kh-days{display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 14px}
+.kh-days .chip{font-size:13px; padding:8px 14px}
+.kh-days .chip.on{background:var(--accent-soft); border-color:var(--accent); color:var(--accent-ink)}
+.kh-list{margin:4px 0 14px}
+.kh-row{display:flex; align-items:center; gap:10px; padding:11px 0; border-bottom:1px solid var(--line)}
+.kh-tick{width:30px; height:30px; border-radius:50%; border:1.5px solid var(--line2); background:transparent;
+  color:var(--ink3); font-size:13px; line-height:1; flex:none; font-family:inherit}
+.kh-j{font-size:13.5px; color:var(--ink); flex:none}
+.kh-r{flex:1; min-width:0; font-size:12px; color:var(--ink3); text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.kh-acts{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px}
+.kh-acts .chip{font-size:12px}
+
+.ses-last{margin:0 0 10px; width:100%; text-align:right}
 </style>
 <style>
 /* ============ رفيق — كل التنسيق مضمّن هنا ============ */
@@ -10684,6 +10700,34 @@ function sesPaintTasks() {
   b.textContent = 'الجلسات · ' + ar(list.length) + ' · ' + sesFmt(total);
 }
 
+/* ---------- «كمّل آخر جلسة» على اليوم ---------- */
+function sesLast() {
+  var list = sesList();
+  if (!list.length) return null;
+  return list.slice().sort(function (a, b) { return b.at - a.at; })[0];
+}
+
+function sesPaintToday() {
+  var host = document.getElementById('todayMain');
+  if (!host) return;
+  var old = document.getElementById('sesLast');
+  if (old) old.remove();
+  var last = sesLast();
+  if (!last) return;
+  var name = last.name || 'جلسة';
+  var b = el('button', 't-quiet ses-last', esc('كمّل آخر جلسة · ' + name));
+  b.id = 'sesLast';
+  b.type = 'button';
+  b.addEventListener('click', function () {
+    var sc = last.taskId ? { taskId: last.taskId } : null;
+    sesStart(name, sc);
+    setTimeout(function () { try { openTimer(sc); } catch (e) {} }, 80);
+  });
+  var kh = document.getElementById('khLine');
+  if (kh && kh.nextSibling) host.insertBefore(b, kh.nextSibling);
+  else host.insertBefore(b, host.firstChild);
+}
+
 /* ---------- التركيب ---------- */
 (function () {
   if (typeof tmRecord !== 'function' || typeof pomoStartFocus !== 'function') return;
@@ -10721,6 +10765,14 @@ function sesPaintTasks() {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sesBoot);
   window.addEventListener('load', sesBoot);
 
+  if (typeof renderToday === 'function') {
+    var _rtoday = renderToday;
+    renderToday = function () {
+      _rtoday.apply(this, arguments);
+      setTimeout(function () { try { sesPaintToday(); } catch (e) {} }, 0);
+    };
+  }
+
   var _rt = renderTimer;
   renderTimer = function () {
     _rt.apply(this, arguments);
@@ -10744,6 +10796,188 @@ function sesPaintTasks() {
       }
     };
   }
+})();
+/* ============================================================
+   ورد الختمة كخطة: ٣٠ جزء على عدد أيام، واليوم اللي يعدّي بيتوزع
+   على الأيام الباقية بدل ما الخطة تتكسر.
+   خريطة الأجزاء من Quran.com API v4 (juzs) — تقسيم مصحف المدينة.
+   ============================================================ */
+
+var JUZ_MAP = [[[1,1,7],[2,1,141]],[[2,142,252]],[[2,253,286],[3,1,92]],[[3,93,200],[4,1,23]],[[4,24,147]],[[4,148,176],[5,1,81]],[[5,82,120],[6,1,110]],[[6,111,165],[7,1,87]],[[7,88,206],[8,1,40]],[[8,41,75],[9,1,92]],[[9,93,129],[10,1,109],[11,1,5]],[[11,6,123],[12,1,52]],[[12,53,111],[13,1,43],[14,1,52]],[[15,1,99],[16,1,128]],[[17,1,111],[18,1,74]],[[18,75,110],[19,1,98],[20,1,135]],[[21,1,112],[22,1,78]],[[23,1,118],[24,1,64],[25,1,20]],[[25,21,77],[26,1,227],[27,1,55]],[[27,56,93],[28,1,88],[29,1,45]],[[29,46,69],[30,1,60],[31,1,34],[32,1,30],[33,1,30]],[[33,31,73],[34,1,54],[35,1,45],[36,1,27]],[[36,28,83],[37,1,182],[38,1,88],[39,1,31]],[[39,32,75],[40,1,85],[41,1,46]],[[41,47,54],[42,1,53],[43,1,89],[44,1,59],[45,1,37]],[[46,1,35],[47,1,38],[48,1,29],[49,1,18],[50,1,45],[51,1,30]],[[51,31,60],[52,1,49],[53,1,62],[54,1,55],[55,1,78],[56,1,96],[57,1,29]],[[58,1,22],[59,1,24],[60,1,13],[61,1,14],[62,1,11],[63,1,11],[64,1,18],[65,1,12],[66,1,12]],[[67,1,30],[68,1,52],[69,1,52],[70,1,44],[71,1,28],[72,1,28],[73,1,20],[74,1,56],[75,1,40],[76,1,31],[77,1,50]],[[78,1,40],[79,1,46],[80,1,42],[81,1,29],[82,1,19],[83,1,36],[84,1,25],[85,1,22],[86,1,17],[87,1,19],[88,1,26],[89,1,30],[90,1,20],[91,1,15],[92,1,21],[93,1,11],[94,1,8],[95,1,8],[96,1,19],[97,1,5],[98,1,8],[99,1,8],[100,1,11],[101,1,11],[102,1,8],[103,1,3],[104,1,9],[105,1,5],[106,1,4],[107,1,7],[108,1,3],[109,1,6],[110,1,3],[111,1,5],[112,1,4],[113,1,5],[114,1,6]]];
+
+function khState() {
+  var k = S.khatma;
+  if (!k || typeof k !== 'object' || !k.on) return null;
+  if (!Array.isArray(k.done)) k.done = [];
+  return k;
+}
+
+function khSave() { try { saveNow(); } catch (e) { try { save(); } catch (e2) {} } }
+
+function khDayIndex() {
+  var k = khState();
+  if (!k) return 0;
+  var d = Math.floor((Date.now() - (k.start || Date.now())) / 86400000);
+  return Math.max(0, Math.min((k.days || 30) - 1, d));
+}
+
+function khRemainingDays() {
+  var k = khState();
+  if (!k) return 0;
+  return Math.max(1, (k.days || 30) - khDayIndex());
+}
+
+function khRemainingJuz() {
+  var k = khState();
+  if (!k) return 0;
+  return Math.max(0, 30 - (k.done || []).length);
+}
+
+function khPerDay() {
+  var k = khState();
+  if (!k) return 0;
+  if (khDayIndex() >= (k.days || 30) - 1) return khRemainingJuz();
+  return Math.max(1, Math.ceil(khRemainingJuz() / khRemainingDays()));
+}
+
+function khTodayJuz() {
+  var k = khState();
+  if (!k) return [];
+  var out = [], want = khPerDay();
+  for (var j = 1; j <= 30 && out.length < want; j++) {
+    if ((k.done || []).indexOf(j) < 0) out.push(j);
+  }
+  return out;
+}
+
+function khJuzText(j) {
+  var parts = JUZ_MAP[j - 1] || [];
+  if (!parts.length) return 'الجزء ' + ar(j);
+  var a = parts[0], b = parts[parts.length - 1];
+  var from = quranSurahName(a[0]) + ' ' + mfNum(a[1]);
+  var to = quranSurahName(b[0]) + ' ' + mfNum(b[2]);
+  return from === to ? from : from + ' – ' + to;
+}
+
+function khLineText() {
+  var k = khState();
+  if (!k) return 'ختمة في كام يوم؟';
+  var left = khRemainingDays();
+  var n = khTodayJuz().length;
+  if (!n) return 'الختمة خلصت · تقبل الله';
+  return 'ورد النهاردة: ' + (n === 1 ? 'جزء' : ar(n) + ' أجزاء') + ' · باقي ' + ar(left) + ' يوم';
+}
+
+function khSheet() {
+  var k = khState();
+  if (!k) {
+    openSheet(
+      sheetHead('ختمة', 'القرآن ٣٠ جزء. اختار في كام يوم تحب تخلصه.') +
+      '<div class="kh-days" id="khDays">' +
+        [30, 60, 90, 180].map(function (d) { return '<button class="chip kh-day" type="button" data-d="' + d + '">' + ar(d) + ' يوم</button>'; }).join('') +
+      '</div>' +
+      '<div class="field"><label>أو اكتب عدد الأيام</label><input id="khDaysIn" type="text" inputmode="numeric" dir="ltr" placeholder="٤٥"></div>' +
+      '<div class="sheet-actions"><button class="btn ghost" id="khCancel">رجوع</button><button class="btn" id="khGo">ابدأ</button></div>',
+      function (sh) {
+        var inp = document.getElementById('khDaysIn');
+        sh.addEventListener('click', function (ev) {
+          var b = ev.target.closest ? ev.target.closest('.kh-day') : null;
+          if (!b) return;
+          Array.prototype.forEach.call(sh.querySelectorAll('.kh-day'), function (x) { x.classList.remove('on'); });
+          b.classList.add('on');
+          if (inp) inp.value = b.getAttribute('data-d');
+        });
+        document.getElementById('khCancel').addEventListener('click', closeSheet);
+        document.getElementById('khGo').addEventListener('click', function () {
+          var raw = String((inp && inp.value) || '').replace(/[\u0660-\u0669]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); }).replace(/[^0-9]/g, '');
+          var d = parseInt(raw, 10);
+          if (!d || d < 1) { toast('اكتب عدد الأيام'); return; }
+          if (d > 365) { toast('ده طويل أوي'); return; }
+          S.khatma = { on: true, days: d, start: Date.now(), done: [], at: Date.now() };
+          khSave();
+          closeSheet();
+          khPaint();
+          noteSaved('الختمة بدأت · ' + ar(d) + ' يوم');
+        });
+      }
+    );
+    return;
+  }
+
+  var today = khTodayJuz();
+  var rows = today.map(function (j) {
+    return '<div class="kh-row" data-j="' + j + '">' +
+      '<button class="kh-tick" type="button" data-done="' + j + '" aria-label="خلصت الجزء">✓</button>' +
+      '<span class="kh-j">الجزء ' + ar(j) + '</span>' +
+      '<span class="kh-r" dir="auto">' + esc(khJuzText(j)) + '</span>' +
+    '</div>';
+  }).join('');
+
+  openSheet(
+    sheetHead('ختمة · باقي ' + ar(khRemainingDays()) + ' يوم', 'النهاردة ' + ar(today.length) + ' من ٣٠ جزء') +
+    '<div class="kh-list">' + rows + '</div>' +
+    '<div class="kh-acts">' +
+      '<button class="chip" id="khOpen">افتح المصحف على أول جزء</button>' +
+      '<button class="chip" id="khStop">وقف الختمة</button>' +
+    '</div>' +
+    '<div class="sheet-actions"><button class="btn ghost" id="khClose">تمام</button></div>',
+    function (sh) {
+      sh.addEventListener('click', function (ev) {
+        var t = ev.target.closest ? ev.target.closest('[data-done]') : null;
+        if (!t) return;
+        var j = parseInt(t.getAttribute('data-done'), 10);
+        var st = khState();
+        if (!st) return;
+        if (st.done.indexOf(j) < 0) st.done.push(j);
+        khSave();
+        closeSheet();
+        khPaint();
+        noteSaved('الجزء ' + ar(j) + ' اتحسب');
+        if (khState() && khRemainingJuz()) setTimeout(khSheet, 280);
+      });
+      var op = document.getElementById('khOpen');
+      if (op) op.addEventListener('click', function () {
+        var j = today[0] || 1;
+        var p = (JUZ_MAP[j - 1] || [[1, 1, 7]])[0];
+        closeSheet();
+        openMushaf({ s: p[0], from: p[1] });
+      });
+      var stp = document.getElementById('khStop');
+      if (stp) stp.addEventListener('click', function () {
+        closeSheet();
+        confirmSheet('وقف الختمة؟', 'الخطة هتتشال، واللي قرأته مش بيتشال من المصحف.', 'وقف', function () {
+          S.khatma = null;
+          khSave();
+          khPaint();
+          toast('الختمة وقفت');
+        });
+      });
+      document.getElementById('khClose').addEventListener('click', closeSheet);
+    }
+  );
+}
+
+function khPaint() {
+  var host = document.getElementById('todayMain');
+  if (!host) return;
+  var old = document.getElementById('khLine');
+  if (old) old.remove();
+  var b = el('button', 't-quiet kh-line', esc(khLineText()));
+  b.id = 'khLine';
+  b.type = 'button';
+  b.addEventListener('click', khSheet);
+  host.insertBefore(b, host.firstChild);
+}
+
+(function () {
+  if (typeof renderToday !== 'function') return;
+  var _rt = renderToday;
+  renderToday = function () {
+    _rt.apply(this, arguments);
+    setTimeout(function () { try { khPaint(); } catch (e) {} }, 0);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', khPaint);
+  window.addEventListener('load', khPaint);
 })();
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
