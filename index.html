@@ -10581,9 +10581,12 @@ function sesStats() {
     var secs = r.secs || 0;
     total += secs;
     if (r.at >= dayStart) today += secs;
-    if (r.at >= weekStart) week += secs;
-    var name = sesProjectOf(r.taskId) || 'من غير مشروع';
-    byProj[name] = (byProj[name] || 0) + secs;
+    if (r.at >= weekStart) {
+      week += secs;
+      /* المشاريع بتتحسب على الأسبوع، مش على كل العمر */
+      var nm = sesProjectOf(r.taskId) || 'من غير مشروع';
+      byProj[nm] = (byProj[nm] || 0) + secs;
+    }
   });
   var projRows = Object.keys(byProj)
     .sort(function (a, b) { return byProj[b] - byProj[a]; })
@@ -10596,7 +10599,7 @@ function sesStats() {
     '<div class="ses-st-top"><span>النهاردة</span><b>' + sesFmt(today) + '</b></div>' +
     '<div class="ses-st-top"><span>الأسبوع</span><b>' + sesFmt(week) + '</b></div>' +
     '<div class="ses-st-top"><span>الكل</span><b>' + sesFmt(total) + '</b></div>' +
-    (projRows ? '<div class="ses-st-lbl">بالمشروع</div>' + projRows : '') +
+    (projRows ? '<div class="ses-st-lbl">بالمشروع · الأسبوع</div>' + projRows : '') +
   '</div>';
 }
 
