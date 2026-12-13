@@ -8856,7 +8856,17 @@ function rmSend(action, payload, opts) {
       else reject({ code: (msg && (msg.error || msg.message)) || 'failed', msg: msg });
     };
     try {
-      br.postMessage(JSON.stringify({ requestId: requestId, action: action, payload: payload || {} }));
+      /* بعض جسور الأندرويد (JavascriptInterface) بترجّع الرد نفسه كقيمة راجعة
+         مش بتبعت onmessage، فبناخد الاتنين: القيمة الراجعة والرسالة */
+      const ret = br.postMessage(JSON.stringify({ requestId: requestId, action: action, payload: payload || {} }));
+      if (ret && !done) {
+        let m2 = ret;
+        if (typeof m2 === 'string') { try { m2 = JSON.parse(m2); } catch (e2) { m2 = null; } }
+        if (m2 && typeof m2 === 'object') {
+          if (!m2.requestId) m2.requestId = requestId;
+          if (rmPending[m2.requestId]) rmPending[m2.requestId](m2);
+        }
+      }
     } catch (e) {
       if (timer) clearTimeout(timer); delete rmPending[requestId];
       reject({ code: 'bridge_error' });
@@ -8881,6 +8891,8 @@ function rmSend(action, payload, opts) {
     br.onmessage = onMsg;
     return true;
   }
+  /* لو الجسر بيبعت الرد على window.postMessage بدل onmessage */
+  try { window.addEventListener('message', onMsg); } catch (e) {}
   window.__rafiqRmAttach = attach;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach);
   else attach();
@@ -8905,7 +8917,13 @@ function rmRender(sh) {
     host.appendChild(el('div', 'rm-note', 'التنبيهات على الجهاز مش متاحة في المتصفح. عشان ينبّهك والتطبيق مقفول، لازم نسخة الأندرويد. المؤقت اللي جوه التطبيق حاجة تانية: بيشتغل والتطبيق مفتوح بس.'));
     return;
   }
-  if (!st) { host.appendChild(el('div', 'rm-note', 'بسأل التطبيق…')); return; }
+  if (!st) {
+    host.appendChild(el('div', 'rm-note', rmState.note || 'بسأل التطبيق…'));
+    const b0 = el('button', 't-quiet', 'اسأل التطبيق تاني');
+    b0.addEventListener('click', () => { rmState.note = ''; rmState.status = null; rmState.items = []; rmLoad(sh); });
+    host.appendChild(b0);
+    return;
+  }
   const perm = st.notifications === 'granted' ? 'الإشعارات مفتوحة'
     : st.notifications === 'denied' ? 'الإشعارات مقفولة' : 'الإشعارات مش متسألتش';
   const exact = st.exactAlarms === 'granted' ? 'التوقيت المضبوط متاح'
@@ -16037,6 +16055,8 @@ function ntStatusPaint() {
   function boot() {
     try { ntSettingsRow(); } catch (e) {}
     try { ntSync(); } catch (e) {}
+    /* 9aq بيشتغل قبل تحميل المخزن (3c_app)، فالزامنة الأولى ممكن تضيع.
+       بنعيدها على load كمان، وهي متكرّرة بأمان (بتشيل المكرر بالـ id) */
     /* لو التطبيق عنده تنبيهات من قبل، بتتضم للقايمة عشان يبقى فيه مصدر واحد */
     if (!ntDirect() && ntMsg() && typeof rmSend === 'function') {
       try {
@@ -16067,7 +16087,11 @@ function ntStatusPaint() {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
-  window.addEventListener('load', function () { try { ntSettingsRow(); } catch (e) {} try { ntSync(); } catch (e) {} });
+  window.addEventListener('load', function () {
+    try { ntSettingsRow(); } catch (e) {}
+    try { ntSync(); } catch (e) {}
+    setTimeout(function () { try { boot(); } catch (e) {} }, 300);
+  });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') { try { ntSync(); } catch (e) {} }
   });
