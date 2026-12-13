@@ -140,6 +140,23 @@
 /* اقتباس قرآني: خط المصحف نفسه، والحركات في مكانها */
 .crd.rtl-body.quran-quote .crd-body{font-family:'RafiqQuran',serif; font-size:22px; line-height:2.5; letter-spacing:0}
 .crd.quran-quote .crd-body p{margin:0 0 1em}
+
+/* ===== الاقتباس المحفوظ: خاطرة + أزرار + شريط رجوع ===== */
+.svq{display:block}
+.svq .lib-card{margin-bottom:0}
+.svq-note{margin:6px 4px 0; padding:10px 13px; border-radius:14px; background:var(--paper2, #f6f1e7); border:1px dashed var(--line2); display:flex; gap:8px; align-items:flex-start; font-size:13px; line-height:1.85; color:var(--ink2); cursor:pointer}
+.svq-note b{flex:none; font-size:11px; font-weight:600; color:var(--accent); padding-top:2px}
+.svq-note span{flex:1; min-width:0}
+.svq-acts{display:flex; gap:8px; margin:8px 4px 14px}
+.svq-acts .chip{font-size:11.5px; padding:5px 11px; background:rgba(255,255,255,.7); border:1px solid var(--line); color:var(--ink2)}
+.svq-acts .chip.hl-del{color:#a4574a}
+.svq-q{margin:4px 0 14px; padding:13px 15px; border-radius:16px; background:var(--paper2, #f6f1e7); border:1px solid var(--line); font-size:14.5px; line-height:2.05; color:var(--ink); white-space:pre-wrap}
+#undoBar{position:fixed; left:14px; right:14px; bottom:calc(84px + env(safe-area-inset-bottom)); z-index:140; display:flex; align-items:center; gap:12px;
+  background:#33302b; color:#fff; border-radius:16px; padding:13px 16px; font-size:13.5px;
+  box-shadow:0 12px 30px rgba(0,0,0,.22); transform:translateY(180%); transition:transform .26s ease; pointer-events:none}
+#undoBar.on{transform:none; pointer-events:auto}
+#undoBar span{flex:1; min-width:0}
+#undoBar button{margin-inline-start:auto; background:none; border:0; color:#f0c98a; font-family:inherit; font-size:14px; font-weight:600; padding:4px 2px}
 </style>
 <style>
 /* ============ رفيق — كل التنسيق مضمّن هنا ============ */
@@ -1547,6 +1564,9 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
         <div class="screen-title">اقتباساتي</div>
         <div class="screen-sub">كل سطر ظلّلته، واسم الكتاب وصفحته</div>
       </div>
+      <button class="icon-btn" id="addQuote" aria-label="اقتباس جديد">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M12 5v14M5 12h14"></path></svg>
+      </button>
       <button class="icon-btn" id="closeQuotes" aria-label="رجوع">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M18 6 6 18M6 6l12 12"></path></svg>
       </button>
@@ -5246,6 +5266,7 @@ function quoteCard(q) {
 }
 
 /* اقتباساتي: زون مفتوح واحد في المرة */
+var qZoneOpen = 'من كتبي';
 function renderQuotes() {
   var box = $('#hlList');
   box.innerHTML = '';
@@ -5280,7 +5301,8 @@ function renderQuotes() {
         return;
       }
       bookNames.forEach(function (bn) {
-        subZone(body, bn, list.filter(function (h) { return (h.bookName || 'كتاب') === bn; }), hlCard);
+        subZone(body, bn, list.filter(function (h) { return (h.bookName || 'كتاب') === bn; }),
+          function (h) { return svqWrap('hl', h, svqMineCard(h)); });
       });
     }
   });
@@ -5305,12 +5327,12 @@ function renderQuotes() {
         return;
       }
       list.forEach(function (v) {
-        body.appendChild(objectCard({
+        body.appendChild(svqWrap('q', v, objectCard({
           num: ar(v.a),
           title: 'سورة ' + quranSurahName(v.s) + ' · آية ' + ar(v.a),
           sub: String(v.t || '').slice(0, 90),
           onOpen: function () { openMushaf({ s: v.s, from: v.a }); }
-        }));
+        })));
       });
     }
   });
@@ -5326,14 +5348,14 @@ function renderQuotes() {
       }
       list.forEach(function (v) {
         var e = (EN_LIB.entries || []).filter(function (x) { return x.id === v.b; })[0];
-        body.appendChild(objectCard({
+        body.appendChild(svqWrap('h', v, objectCard({
           num: v.alone ? '' : (v.n || ''),
           title: v.alone
             ? String(v.t || '').slice(0, 60)
             : (e ? e.title : 'رياض الصالحين') + (v.n ? ' · حديث ' + v.n : ''),
           sub: v.alone ? '' : (v.part ? 'مقطع: ' : '') + String(v.t || '').slice(0, 90),
           onOpen: function () { if (e) openCard(e, null); }
-        }));
+        })));
       });
     }
   });
@@ -5348,24 +5370,29 @@ function renderQuotes() {
         return;
       }
       list.forEach(function (v) {
-        body.appendChild(objectCard({
+        body.appendChild(svqWrap('t', v, objectCard({
           num: ar(v.a),
           title: 'سورة ' + quranSurahName(v.s) + ' · آية ' + ar(v.a),
           sub: (v.part ? 'مقطع: ' : '') + String(v.t || '').slice(0, 90),
           onOpen: function () { if (typeof openTafsir === 'function') openTafsir(v.s, v.a); }
-        }));
+        })));
       });
     }
   });
 
   var made = [quranZone, hadithZone, tafZone, mine, bank];
+  /* الزون المفتوح بيفضل مفتوح بعد الحفظ أو الحذف، ومش بيرجع مقفول كل مرة */
   made.forEach(function (z) {
+    var t = z.querySelector('.zn-t');
+    z.dataset.zone = t ? t.textContent : '';
     z.querySelector('.lib-head').addEventListener('click', function () {
       var was = z.classList.contains('open');
       made.forEach(function (x) { x.classList.remove('open'); });
-      if (!was) z.classList.add('open');
+      if (!was) { z.classList.add('open'); qZoneOpen = z.dataset.zone; }
+      else { qZoneOpen = ''; }
     });
   });
+  made.forEach(function (z) { if (z.dataset.zone === (qZoneOpen || 'من كتبي')) z.classList.add('open'); });
   box.appendChild(quranZone);
   box.appendChild(hadithZone);
   box.appendChild(tafZone);
@@ -5852,9 +5879,10 @@ function readCircle(kind, key, after, side) {
     rd.style.cssText = (side === 'inline' ? 'position:relative; flex:none; ' : 'position:absolute; top:8px; left:8px; ') +
       'width:34px; height:34px; border-radius:50%;' +
       'display:flex; align-items:center; justify-content:center; font-size:14px; line-height:1;' +
-      'border:1.5px solid ' + (on ? 'var(--accent)' : 'var(--line)') + ';' +
+      'border:1.5px solid ' + (on ? 'var(--accent)' : 'var(--line2)') + ';' +
       'background:' + (on ? 'var(--accent)' : 'transparent') + ';' +
-      'color:' + (on ? '#fff' : 'transparent') + ';';
+      'color:' + (on ? '#fff' : 'var(--ink3)') + ';' +
+      'opacity:' + (on ? '1' : '.55') + ';';
   };
   paint(isSeen(kind, key));
   rd.setAttribute('role', 'button');
@@ -5891,8 +5919,11 @@ function favStar(kind, key, after, side) {
   const st = el('span', 'lib-fav', '\u2605');
   const paint = (on) => {
     const off = side === 'inline' ? '' : ('position:absolute; top:10px; ' + (side === 'left' ? 'left:48px;' : 'right:10px; '));
-    st.style.cssText = off + 'width:34px; height:34px; border-radius:50%;' +
+    /* نفس عيلة الدايرة: نفس المقاس ونفس الحدود، والحالة بتبان في الاتنين */
+    st.style.cssText = off + 'width:34px; height:34px; border-radius:50%; box-sizing:border-box;' +
       'display:flex; align-items:center; justify-content:center; font-size:15px; line-height:1;' +
+      'border:1.5px solid ' + (on ? 'var(--accent)' : 'var(--line2)') + ';' +
+      'background:' + (on ? 'var(--accent-soft)' : 'transparent') + ';' +
       'color:' + (on ? 'var(--accent)' : 'var(--ink3)') + '; opacity:' + (on ? '1' : '.55') + ';';
   };
   paint(isFav(kind, key));
@@ -9710,6 +9741,210 @@ function tafSaveQuote(s, a, text, part) {
   boot();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   window.addEventListener('load', boot);
+})();
+/* ============================================================
+   الاقتباسات المحفوظة: حذف بيرجع، خاطرة على الاقتباس،
+   واقتباس جديد من القائمة نفسها
+   ============================================================ */
+
+/* مفتاح ثابت لكل اقتباس محفوظ، عشان الخاطرة تفضل مربوطة بيه */
+function svqKey(kind, v) {
+  if (!v) return '';
+  if (kind === 'q') return 'q' + v.s + '-' + v.a;
+  if (kind === 'h') return 'h' + (v.at || 0) + '-' + (v.b || '') + '-' + (v.n || '');
+  if (kind === 't') return 't' + (v.id || ((v.s || '') + '#' + (v.a || '')));
+  if (kind === 'hl') return 'x' + (v.id || '');
+  return kind;
+}
+
+function svqStore(kind) {
+  if (kind === 'q') { if (!S.qSaves) S.qSaves = []; return S.qSaves; }
+  if (kind === 'h') { if (typeof riyadSavedHadiths === 'function') return riyadSavedHadiths(); if (!S.hSaves) S.hSaves = []; return S.hSaves; }
+  if (kind === 't') { if (!S.tSaves) S.tSaves = []; return S.tSaves; }
+  return hlList();
+}
+
+/* الزون اللي جواه الاقتباس: بيفضل مفتوح بعد الحفظ أو الحذف */
+function svqZoneFor(kind) {
+  if (kind === 'q') return '\u0627\u0642\u062a\u0628\u0627\u0633\u0627\u062a \u0642\u0631\u0622\u0646\u064a\u0629';
+  if (kind === 'h') return '\u0627\u0642\u062a\u0628\u0627\u0633\u0627\u062a \u0645\u0646 \u0627\u0644\u0633\u0646\u0629';
+  if (kind === 't') return '\u0627\u0642\u062a\u0628\u0627\u0633\u0627\u062a \u062a\u0641\u0633\u064a\u0631\u064a\u0629';
+  return '\u0645\u0646 \u0643\u062a\u0628\u064a';
+}
+function svqRefresh(kind) {
+  try { qZoneOpen = svqZoneFor(kind); } catch (e) {}
+  if (typeof renderQuotes === 'function') renderQuotes();
+  try { if (typeof renderHighlights === 'function') renderHighlights(); } catch (e) {}
+}
+
+function svqSave() {
+  try { saveNow(); } catch (e) { try { save(); } catch (e2) {} }
+}
+
+/* ===== شريط الرجوع بعد الحذف ===== */
+var _undoT = null;
+function undoBar(msg, onUndo) {
+  var b = document.getElementById('undoBar');
+  if (!b) {
+    b = el('div', '');
+    b.id = 'undoBar';
+    document.body.appendChild(b);
+  }
+  b.innerHTML = '<span>' + esc(msg) + '</span><button type="button">\u0631\u062c\u0651\u0639</button>';
+  b.classList.add('on');
+  clearTimeout(_undoT);
+  var hide = function () { b.classList.remove('on'); clearTimeout(_undoT); };
+  _undoT = setTimeout(hide, 7000);
+  b.querySelector('button').addEventListener('click', function () {
+    hide();
+    try { onUndo(); } catch (e) {}
+  });
+}
+
+/* ===== حذف مع رجوع ===== */
+function svqDelete(kind, v) {
+  var store = svqStore(kind);
+  var key = svqKey(kind, v);
+  var idx = -1;
+  for (var i = 0; i < store.length; i++) {
+    if (svqKey(kind, store[i]) === key) { idx = i; break; }
+  }
+  if (idx < 0) return;
+  var gone = store.splice(idx, 1)[0];
+  svqSave();
+  svqRefresh(kind);
+  undoBar('\u0627\u0644\u0627\u0642\u062a\u0628\u0627\u0633 \u0627\u062a\u062d\u0630\u0641', function () {
+    var s2 = svqStore(kind);
+    s2.splice(Math.min(idx, s2.length), 0, gone);
+    svqSave();
+    svqRefresh(kind);
+    toast('\u0631\u062c\u0639 \u0645\u0643\u0627\u0646\u0647');
+  });
+}
+
+/* ===== الخاطرة على الاقتباس ===== */
+function svqNoteOf(kind, v) { return noteOf('quote', svqKey(kind, v)); }
+
+function svqQuoteTitle(kind, v) {
+  if (kind === 'q' || kind === 't') return '\u0633\u0648\u0631\u0629 ' + quranSurahName(v.s) + ' \u00b7 \u0622\u064a\u0629 ' + ar(v.a);
+  if (kind === 'h') return (v.alone ? '' : (v.n ? '\u062d\u062f\u064a\u062b ' + v.n : '')) || '\u0645\u0646 \u0631\u064a\u0627\u0636 \u0627\u0644\u0635\u0627\u0644\u062d\u064a\u0646';
+  return (v.bookName || '\u0645\u0646 \u0643\u062a\u0628\u064a') + (v.page ? ' \u00b7 \u0635\u0641\u062d\u0629 ' + ar(v.page) : '');
+}
+
+function svqNoteSheet(kind, v) {
+  var key = svqKey(kind, v);
+  var cur = noteOf('quote', key);
+  var body = String(v.t || '').replace(/\s+/g, ' ').trim();
+  openSheet(
+    '<h2>\u062e\u0627\u0637\u0631\u0629 \u0639\u0644\u0649 \u0627\u0644\u0627\u0642\u062a\u0628\u0627\u0633</h2>' +
+    '<div class="sh-sub">' + esc(svqQuoteTitle(kind, v)) + '</div>' +
+    '<div class="svq-q">' + esc(body.length > 260 ? body.slice(0, 260) + '\u2026' : body) + '</div>' +
+    '<textarea class="sheet-ta" id="svqTa" rows="6" placeholder="\u0627\u0643\u062a\u0628 \u0627\u0644\u0644\u064a \u062c\u0627\u0644\u0643 \u0645\u0646 \u0627\u0644\u0627\u0642\u062a\u0628\u0627\u0633">' + esc(cur) + '</textarea>' +
+    '<div class="sheet-actions"><button class="btn ghost" id="svqCancel">\u0631\u062c\u0648\u0639</button><button class="btn" id="svqSave">\u062d\u0641\u0638</button></div>',
+    function (sh) {
+      var ta = document.getElementById('svqTa');
+      document.getElementById('svqCancel').addEventListener('click', closeSheet);
+      document.getElementById('svqSave').addEventListener('click', function () {
+        var val = (ta.value || '').trim();
+        setNote('quote', key, val);
+        closeSheet();
+        svqRefresh(kind);
+        toast(val ? '\u0627\u0644\u062e\u0627\u0637\u0631\u0629 \u0627\u062a\u062d\u0641\u0638\u062a' : '\u0627\u0644\u062e\u0627\u0637\u0631\u0629 \u0627\u062a\u0634\u0627\u0644\u062a');
+      });
+    }
+  );
+}
+
+/* ===== غلاف الاقتباس المحفوظ: الكارت + الخاطرة + الأزرار ===== */
+function svqWrap(kind, v, card) {
+  var w = el('div', 'svq');
+  w.appendChild(card);
+  var note = svqNoteOf(kind, v);
+  if (note) {
+    var nb = el('div', 'svq-note',
+      '<b>\u062e\u0627\u0637\u0631\u0629</b><span dir="auto">' + esc(note.length > 160 ? note.slice(0, 160) + '\u2026' : note) + '</span>');
+    nb.setAttribute('role', 'button');
+    nb.addEventListener('click', function (ev) { ev.stopPropagation(); svqNoteSheet(kind, v); });
+    w.appendChild(nb);
+  }
+  var acts = el('div', 'svq-acts');
+  var bn = el('button', 'chip', note ? '\u0639\u062f\u0651\u0644 \u0627\u0644\u062e\u0627\u0637\u0631\u0629' : '\u062e\u0627\u0637\u0631\u0629');
+  bn.type = 'button';
+  bn.addEventListener('click', function (ev) { ev.stopPropagation(); svqNoteSheet(kind, v); });
+  var bd = el('button', 'chip hl-del', '\u062d\u0630\u0641');
+  bd.type = 'button';
+  bd.addEventListener('click', function (ev) { ev.stopPropagation(); svqDelete(kind, v); });
+  acts.appendChild(bn); acts.appendChild(bd);
+  w.appendChild(acts);
+  return w;
+}
+
+/* ===== اقتباس جديد من القائمة ===== */
+function svqQuoteView(v) {
+  var body = String(v.text || '').replace(/\s+/g, ' ').trim();
+  openSheet(
+    '<h2>' + esc(v.bookName || '\u0627\u0642\u062a\u0628\u0627\u0633 \u0645\u0646 \u0639\u0646\u062f\u064a') + '</h2>' +
+    '<div class="svq-q">' + esc(body) + '</div>' +
+    '<div class="sheet-actions"><button class="btn ghost" id="svqVClose">\u062a\u0645\u0627\u0645</button></div>',
+    function () {
+      document.getElementById('svqVClose').addEventListener('click', closeSheet);
+    }
+  );
+}
+
+function svqMineCard(h) {
+  if (h.kind === 'manual') {
+    return objectCard({
+      num: '',
+      title: clipWords(String(h.text || '').replace(/\s+/g, ' ').trim(), 150),
+      sub: h.bookName || '\u0645\u0646 \u0639\u0646\u062f\u064a',
+      onOpen: function () { svqQuoteView(h); }
+    });
+  }
+  return hlCard(h);
+}
+
+function svqAddSheet() {
+  openSheet(
+    '<h2>\u0627\u0642\u062a\u0628\u0627\u0633 \u062c\u062f\u064a\u062f</h2>' +
+    '<div class="sh-sub">\u0627\u0643\u062a\u0628\u0647 \u0628\u0625\u064a\u062f\u0643 \u0648\u0647\u064a\u0628\u0642\u0649 \u0645\u0639 \u0628\u0627\u0642\u064a \u0627\u0642\u062a\u0628\u0627\u0633\u0627\u062a\u0643</div>' +
+    '<textarea class="sheet-ta" id="svqNewTa" rows="5" placeholder="\u0627\u0644\u0627\u0642\u062a\u0628\u0627\u0633"></textarea>' +
+    '<div class="field"><label>\u0627\u0644\u0645\u0635\u062f\u0631 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)</label><input class="sheet-in" id="svqNewSrc" type="text" placeholder="\u0627\u0633\u0645 \u0627\u0644\u0643\u062a\u0627\u0628 \u0623\u0648 \u0627\u0644\u0642\u0627\u0626\u0644"></div>' +
+    '<div class="sheet-actions"><button class="btn ghost" id="svqNewCancel">\u0631\u062c\u0648\u0639</button><button class="btn" id="svqNewSave">\u062d\u0641\u0638</button></div>',
+    function () {
+      var ta = document.getElementById('svqNewTa');
+      var src = document.getElementById('svqNewSrc');
+      document.getElementById('svqNewCancel').addEventListener('click', closeSheet);
+      document.getElementById('svqNewSave').addEventListener('click', function () {
+        var txt = (ta.value || '').replace(/\s+/g, ' ').trim();
+        if (!txt) { toast('\u0627\u0643\u062a\u0628 \u0627\u0644\u0627\u0642\u062a\u0628\u0627\u0633 \u0627\u0644\u0623\u0648\u0644'); return; }
+        var list = hlList();
+        list.unshift({
+          id: 'mq' + Date.now().toString(36),
+          kind: 'manual',
+          text: txt,
+          bookName: (src.value || '').trim() || '\u0645\u0646 \u0639\u0646\u062f\u064a',
+          bookId: '',
+          page: 0,
+          at: Date.now()
+        });
+        svqSave();
+        closeSheet();
+        svqRefresh('hl');
+        toast('\u0627\u0644\u0627\u0642\u062a\u0628\u0627\u0633 \u0627\u062a\u062d\u0641\u0638');
+      });
+    }
+  );
+}
+
+/* ===== التركيب ===== */
+(function () {
+  function boot() {
+    var b = document.getElementById('addQuote');
+    if (b) b.addEventListener('click', svqAddSheet);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
