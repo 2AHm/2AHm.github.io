@@ -198,6 +198,13 @@
 .ses-row-e{font-size:11px; padding:4px 10px; flex:none; margin-inline-start:6px}
 
 .tm-notif.tappable{cursor:pointer; text-decoration:underline; text-underline-offset:3px}
+
+.ses-plbl{font-size:11.5px; color:var(--accent); margin:12px 2px 7px; letter-spacing:.02em}
+.ses-stats{background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:13px 14px; margin-bottom:18px}
+.ses-st-top{display:flex; justify-content:space-between; align-items:baseline; font-size:13px; color:var(--ink2); padding:3px 0}
+.ses-st-top b{font-size:14px; color:var(--ink); font-weight:600}
+.ses-st-lbl{font-size:11px; color:var(--ink3); margin:10px 0 6px}
+.ses-st-row{display:flex; justify-content:space-between; font-size:12.5px; color:var(--ink2); padding:4px 0; border-top:1px solid var(--line)}
 </style>
 <style>
 /* ============ رفيق — كل التنسيق مضمّن هنا ============ */
@@ -10311,20 +10318,23 @@ function pomoAlertShow(kind, len) {
     el2.hidden = false;
     var perm = 'default';
     try { perm = (typeof Notification === 'undefined') ? 'none' : Notification.permission; } catch (e) {}
-    if (perm === 'granted') {
-      el2.textContent = 'هنبّهك بصوت واهتزاز وإشعار، حتى لو كنت في تطبيق تاني.';
+    var bridge = false;
+    try { bridge = (typeof rmAvailable === 'function' && rmAvailable()); } catch (e) {}
+    if (bridge) {
+      el2.textContent = 'الإشعار بيوصل من نسخة الأندرويد، حتى لو التطبيق مقفول.';
+      el2.classList.remove('tappable');
+    } else if (perm === 'granted') {
+      el2.textContent = 'هنبّهك بصوت واهتزاز وإشعار طول ما التطبيق مفتوح أو في الخلفية.';
       el2.classList.remove('tappable');
     } else if (perm === 'default') {
-      el2.textContent = 'دوس هنا تسمح بالإشعارات، وهنبّهك حتى لو الشاشة مقفولة.';
+      el2.textContent = 'دوس هنا تسمح بالإشعارات، وهنبّهك وإنت في تطبيق تاني.';
       el2.classList.add('tappable');
       if (!el2._permWired) {
         el2._permWired = 1;
         el2.addEventListener('click', function () { pomoAskPerm(); setTimeout(function () { try { _paint(); } catch (e) {} }, 400); });
       }
-    } else if (perm === 'none') {
-      el2.textContent = 'التنبيه هيبقى جوه التطبيق: صوت واهتزاز.';
     } else {
-      el2.textContent = 'الإشعارات مرفوضة من المتصفح. التنبيه جوه التطبيق: صوت واهتزاز.';
+      el2.textContent = 'التنبيه جوه التطبيق بصوت واهتزاز، والمتصفح مابيبعتش إشعار والتطبيق مقفول.';
     }
   };
 })();
@@ -10424,13 +10434,26 @@ function sesAskSheet(scope) {
   var p = pomoSettings();
   var tasks = (S.tasks || []).filter(function (t) { return t && !t.done; }).slice(0, 40);
   var defName = tmScopeText(scope) || '';
-  var rows = tasks.map(function (t) {
-    var mins = Math.round((t.spent || 0) / 60);
+  function taskRow(t) {
     return '<button class="ses-task" type="button" data-tid="' + esc(t.id) + '">' +
       '<span class="ses-task-t" dir="auto">' + esc(t.text || '') + '</span>' +
-      (mins ? '<span class="ses-task-s">' + sesFmt(t.spent) + '</span>' : '') +
+      ((t.spent || 0) ? '<span class="ses-task-s">' + sesFmt(t.spent) + '</span>' : '') +
     '</button>';
-  }).join('');
+  }
+  /* المهام بتظهر تحت مشاريعها، زي ما هي في «مهامي» بالظبط */
+  var projs = (typeof projects === 'function') ? projects() : [];
+  var known = {};
+  projs.forEach(function (p) { known[p.id] = 1; });
+  var rows = '';
+  projs.forEach(function (p) {
+    var mine = tasks.filter(function (t) { return (t.project || '') === p.id; });
+    if (!mine.length) return;
+    rows += '<div class="ses-plbl">' + esc(p.name || 'مشروع') + '</div>' + mine.map(taskRow).join('');
+  });
+  var loose = tasks.filter(function (t) { return !t.project || !known[t.project]; });
+  if (loose.length) {
+    rows += (rows ? '<div class="ses-plbl">من غير مشروع</div>' : '') + loose.map(taskRow).join('');
+  }
 
   openSheet(
     sheetHead('جلسة ' + ar(p.focus) + ' دقيقة', 'اسمها إيه، وهي على إيه؟') +
@@ -10507,6 +10530,45 @@ function sesDayKey(ts) {
   return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
 }
 
+/* ---------- إحصاء: نظرة واحدة، مش لوحة قيادة ---------- */
+function sesProjectOf(taskId) {
+  var t = (S.tasks || []).filter(function (x) { return x.id === taskId; })[0];
+  if (!t || !t.project) return '';
+  var p = (typeof projects === 'function' ? projects() : []).filter(function (x) { return x.id === t.project; })[0];
+  return p ? (p.name || '') : '';
+}
+
+function sesStats() {
+  var list = sesList();
+  var now = new Date();
+  var dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  /* الأسبوع في مصر بيبدأ السبت */
+  var weekStart = dayStart - ((now.getDay() + 1) % 7) * 86400000;
+  var today = 0, week = 0, total = 0;
+  var byProj = {};
+  list.forEach(function (r) {
+    var secs = r.secs || 0;
+    total += secs;
+    if (r.at >= dayStart) today += secs;
+    if (r.at >= weekStart) week += secs;
+    var name = sesProjectOf(r.taskId) || 'من غير مشروع';
+    byProj[name] = (byProj[name] || 0) + secs;
+  });
+  var projRows = Object.keys(byProj)
+    .sort(function (a, b) { return byProj[b] - byProj[a]; })
+    .slice(0, 6)
+    .map(function (k) {
+      return '<div class="ses-st-row"><span dir="auto">' + esc(k) + '</span><span>' + sesFmt(byProj[k]) + '</span></div>';
+    }).join('');
+  if (!list.length) return '';
+  return '<div class="ses-stats">' +
+    '<div class="ses-st-top"><span>النهاردة</span><b>' + sesFmt(today) + '</b></div>' +
+    '<div class="ses-st-top"><span>الأسبوع</span><b>' + sesFmt(week) + '</b></div>' +
+    '<div class="ses-st-top"><span>الكل</span><b>' + sesFmt(total) + '</b></div>' +
+    (projRows ? '<div class="ses-st-lbl">بالمشروع</div>' + projRows : '') +
+  '</div>';
+}
+
 function sesSheet() {
   var list = sesList().slice().sort(function (a, b) { return b.at - a.at; });
   var byDay = {}, order = [];
@@ -10537,7 +10599,7 @@ function sesSheet() {
     });
   }
   openSheet(
-    sheetHead('الجلسات', list.length ? ar(list.length) + ' جلسة · ' + sesFmt(list.reduce(function (a, r) { return a + (r.secs || 0); }, 0)) : 'كل جلسة باسمها') + html,
+    sheetHead('الجلسات', list.length ? ar(list.length) + ' جلسة' : 'كل جلسة باسمها') + sesStats() + html,
     function (sh) {
       sh.addEventListener('click', function (ev) {
         var b = ev.target.closest ? ev.target.closest('[data-edit]') : null;
