@@ -5211,6 +5211,41 @@ function readCircle(kind, key, after) {
   return rd;
 }
 
+/* النجمة: بتتحط جنب أي حاجة، وكل اللي عليه نجمة بيجمع في قائمة واحدة */
+function favMap(kind) {
+  if (!S.favs || typeof S.favs !== 'object') S.favs = {};
+  if (!S.favs[kind] || typeof S.favs[kind] !== 'object') S.favs[kind] = {};
+  return S.favs[kind];
+}
+function isFav(kind, key) { return !!favMap(kind)[key]; }
+function toggleFav(kind, key) {
+  const m = favMap(kind);
+  if (m[key]) { delete m[key]; return false; }
+  m[key] = Date.now();
+  return true;
+}
+function favStar(kind, key, after, side) {
+  const st = el('span', 'lib-fav', '\u2605');
+  const paint = (on) => {
+    const off = side === 'inline' ? '' : ('position:absolute; top:10px; ' + (side === 'left' ? 'left:44px;' : 'right:10px; '));
+    st.style.cssText = off + 'width:27px; height:27px; border-radius:50%;' +
+      'display:flex; align-items:center; justify-content:center; font-size:15px; line-height:1;' +
+      'color:' + (on ? 'var(--accent)' : 'var(--ink3)') + '; opacity:' + (on ? '1' : '.55') + ';';
+  };
+  paint(isFav(kind, key));
+  st.setAttribute('role', 'button');
+  st.setAttribute('aria-label', '\u0627\u0644\u0645\u0641\u0636\u0644\u0629');
+  st.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const on = toggleFav(kind, key);
+    saveSoon();
+    paint(on);
+    if (after) after(on);
+  });
+  return st;
+}
+
 function quoteKey(q) { return (q.group || '') + '|' + (q.text || '').slice(0, 40); }
 
 function pickBankQuote() {
@@ -5243,6 +5278,7 @@ function renderBankQuote() {
     const qrow = el('div', '');
     qrow.style.cssText = 'position:relative; display:flex; align-items:center; justify-content:space-between; gap:10px';
     qrow.appendChild(el('div', 't-eyebrow', 'قليل اليوم'));
+    qrow.appendChild(favStar('quote', quoteKey(q), null, 'left'));
     qrow.appendChild(readCircle('quote', quoteKey(q), (on) => {
       if (!on) return;
       const tq = todayState();
@@ -5279,6 +5315,7 @@ function renderBankQuote() {
       saveNow(); renderToday();
     }));
     acts.appendChild(quietLine('المجموعات', () => openGroupsSheet()));
+    acts.appendChild(quietLine('المفضلة', () => openFavs()));
     box.appendChild(acts);
   }
   todayQuiet(box);
@@ -5339,6 +5376,7 @@ function cardList(host, items) {
         '<i></i><span>' + ar(mins) + ' ' + pluralAr(mins, 'دقيقة', 'دقيقتان', 'دقائق') + '</span>' +
         ((e.vocab || []).length ? '<i></i><span>مفردات</span>' : '') +
       '</div>';
+    card.appendChild(favStar('en', e.id));
     card.appendChild(readCircle('en', e.id, (on) => {
       if (!on) return;
       const tc = todayState();
@@ -5361,6 +5399,51 @@ function libMeta() {
 }
 function libZoneLabel(n) { const m = libMeta(); return (m.zones && m.zones[n]) || n; }
 
+function favItems() {
+  const out = [];
+  const en = favMap('en');
+  Object.keys(en).forEach((id) => {
+    const e = (EN_LIB.entries || []).filter((x) => x.id === id)[0];
+    if (e) out.push({ kind: 'en', key: id, at: en[id], entry: e, title: e.title || '', by: e.by || '', sub: (e.zone || '') });
+  });
+  const q = favMap('quote');
+  Object.keys(q).forEach((k) => {
+    const item = QUOTE_BANK.filter((x) => quoteKey(x) === k)[0];
+    if (item) out.push({ kind: 'quote', key: k, at: q[k], quote: item, title: (item.text || '').slice(0, 90), by: item.author || '', sub: item.source || '' });
+  });
+  out.sort((a, b) => (b.at || 0) - (a.at || 0));
+  return out;
+}
+
+function openFavs() {
+  const items = favItems();
+  let body = '';
+  if (!items.length) {
+    body = '<div class="empty"><span class="em-title">لسه مفيش حاجة في المفضلة</span>دوس على النجمة جنب أي قصة أو اقتباس وهتلاقيه هنا.</div>';
+  } else {
+    body = '<div class="lib-list" id="favList"></div>';
+  }
+  openSheet(sheetHead('المفضلة', ar(items.length) + ' حاجة محفوظة') + body, (sh) => {
+    const host = $('#favList', sh);
+    if (!host) return;
+    items.forEach((it) => {
+      const card = el('button', 'lib-card');
+      card.innerHTML =
+        '<div class="lib-num">' + (it.kind === 'quote' ? 'اقتباس' : 'قصة') + '</div>' +
+        '<div class="lib-t" dir="auto">' + esc(it.title) + '</div>' +
+        (it.by ? '<div class="lib-by">' + esc(it.by) + '</div>' : '') +
+        (it.sub ? '<div class="lib-meta"><span>' + esc(it.sub) + '</span></div>' : '');
+      card.appendChild(favStar(it.kind, it.key, null, 'left'));
+      card.addEventListener('click', () => {
+        closeSheet();
+        if (it.kind === 'quote') openQuoteCard(it.quote);
+        else openCard(it.entry, null);
+      });
+      host.appendChild(card);
+    });
+  });
+}
+
 function openLibrary() {
   const m = libMeta();
   const total = EN_LIB.entries.length;
@@ -5370,6 +5453,7 @@ function openLibrary() {
     '<input class="sheet-ta" id="libSearch" type="search" dir="auto" placeholder="دوّر على قصة أو كاتب…" style="min-height:0;height:46px;margin-bottom:12px">' +
     '<div class="lib-list" id="libList"></div>' +
     '<div class="lib-list" id="libResults"></div>' +
+    '<button class="t-quiet" id="libFavs">المفضلة</button>' +
     '<button class="t-quiet" id="libManage">الأقسام والأسماء</button>',
     sh => {
       const list = $('#libList', sh);
@@ -5411,6 +5495,8 @@ function openLibrary() {
           body.appendChild(el('div', 'area-note', 'القسم ده فاضي. القطع بتيجي من المكتبة المدمجة.'));
         });
       });
+      const fv = $('#libFavs', sh);
+      if (fv) fv.addEventListener('click', () => { closeSheet(); openFavs(); });
       const mg = $('#libManage', sh);
       if (mg) mg.addEventListener('click', openLibAdmin);
       const inp = $('#libSearch', sh), res = $('#libResults', sh);
@@ -5598,6 +5684,7 @@ function renderToday() {
       page.addEventListener('click', () => openCard(pass, page));
       box.appendChild(page);
       box.style.position = 'relative';
+      box.appendChild(favStar('en', pass.id));
       box.appendChild(readCircle('en', pass.id, (on) => {
         if (!on) return;
         const te = todayState();
@@ -5609,6 +5696,7 @@ function renderToday() {
       const acts = el('div', 't-actions');
       acts.appendChild(quietLine('اختار قصة', () => openLibrary()));
       acts.appendChild(quietLine('المكتبة', () => openLibrary()));
+      acts.appendChild(quietLine('المفضلة', () => openFavs()));
       acts.appendChild(quietLine('قطعة تانية', () => { const t2 = todayState(); t2.enPick = null; t2.enShift = (t2.enShift || 0) + 1; saveNow(); renderToday(); }));
       box.appendChild(acts);
     }
@@ -5670,7 +5758,9 @@ function rdBuild() {
         '<button class="crd-next" id="crdNext" type="button"><span class="k" id="crdNextK"></span><span class="t" id="crdNextT"></span></button>' +
       '</div>' +
     '</div></div>' +
-    '<div class="crd-bar"><button class="chip" id="crdTr">الترجمة</button></div>' +
+    '<div class="crd-bar"><button class="chip" id="crdTr">الترجمة</button>' +
+      '<button class="chip" id="crdQNext" style="display:none">اقتباس آخر</button>' +
+      '<span id="crdQStar" style="display:none"></span></div>' +
     '<div class="crd-folio" id="crdFolio"></div>';
   document.body.appendChild(wrap);
   const back = document.createElement('div'); back.className = 'crd-back'; back.id = 'crdBack';
@@ -5683,6 +5773,14 @@ function rdBuild() {
   back.addEventListener('click', () => rdSheet(false));
   $('#crdTr', wrap).addEventListener('click', () => rdSheet(!crdState.sheet));
   $('#crdScroll', wrap).addEventListener('scroll', crdFolio, { passive: true });
+  $('#crdQNext', wrap).addEventListener('click', () => {
+    const tq = todayState();
+    tq.qShift = (tq.qShift || 0) + 1;
+    tq.quotePick = null;
+    saveNow();
+    const nq = pickBankQuote();
+    if (nq) openQuoteCard(nq);
+  });
   $('#crdNext', wrap).addEventListener('click', () => {
     if (!crdState.next) return;
     openCard(crdState.next, null);
@@ -5788,6 +5886,7 @@ function crdBodyHtml(entry) {
 
 function openQuoteCard(q) {
   if (!q) return;
+  crdState.quoteKey = quoteKey(q);
   const by = [q.author, q.source].filter(Boolean).join(' · ');
   openCard({
     id: '__quote', rtl: true, kind: 'quote', section: 'قليل اليوم', title: '',
@@ -5859,6 +5958,17 @@ function openCard(entry, fromEl) {
   const arFull = !!(entry.arFull || ((entry.en || []).length && (entry.ar || []).length === (entry.en || []).length));
   tr.innerHTML = (entry.full && !arFull ? '<div class="crd-tr-lbl">ملخص بالعربية</div>' : '') +
     (entry.ar || []).map((p) => '<p>' + esc(p) + '</p>').join('');
+  const qNext = $('#crdQNext', crdEl), qStar = $('#crdQStar', crdEl);
+  if (entry.kind === 'quote') {
+    qNext.style.display = '';
+    qStar.style.display = '';
+    qStar.innerHTML = '';
+    const curQ = QUOTE_BANK.filter((x) => quoteKey(x) === crdState.quoteKey)[0];
+    if (curQ) qStar.appendChild(favStar('quote', quoteKey(curQ), null, 'inline'));
+  } else {
+    qNext.style.display = 'none';
+    qStar.style.display = 'none';
+  }
   const trBtn = $('#crdTr', crdEl);
   trBtn.style.display = (!rtlBody && (entry.ar || []).length) ? '' : 'none';
   trBtn.textContent = (entry.full && !arFull) ? 'ملخص' : 'الترجمة';
