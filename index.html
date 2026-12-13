@@ -6364,13 +6364,32 @@ function cardListChunked(host, items) {
   let i = 0;
   const step = function () {
     const t0 = (window.performance && performance.now) ? performance.now() : Date.now();
-    while (i < items.length && (((window.performance && performance.now) ? performance.now() : Date.now()) - t0) < 4) {
+    while (i < items.length && (((window.performance && performance.now) ? performance.now() : Date.now()) - t0) < 3) {
       cardList(host, [items[i]]);
       i++;
     }
     if (i < items.length) requestAnimationFrame(step);
   };
-  step();
+  /* أول ٢٤ بطاقة على طول عشان القسم يبان مليان، والباقي لما يوصل لآخره.
+     رياض لوحده ٣٧٢ بطاقة في قايمة واحدة، وبناؤها كله كان بيعمل تقطيع.
+     بنقيس بالـ IntersectionObserver عشان القسم بيتفتح بعد البناء. */
+  const first = Math.min(items.length, 12);
+  while (i < first) { cardList(host, [items[i]]); i++; }
+  if (i >= items.length) return;
+  if (typeof IntersectionObserver !== 'function') { requestAnimationFrame(step); return; }
+  const watch = function () {
+    if (i >= items.length) return;
+    const anchor = host.lastElementChild;
+    if (!anchor) { step(); return; }
+    const io = new IntersectionObserver((recs) => {
+      if (!recs.some(r => r.isIntersecting)) return;
+      io.disconnect();
+      step();
+      watch();
+    }, { rootMargin: '600px 0px' });
+    io.observe(anchor);
+  };
+  watch();
 }
 
 function cardList(host, items) {
@@ -7924,6 +7943,7 @@ function openCard(entry, fromEl) {
       '<div class="crd-src"><span class="crd-src-k">النص الكامل</span> ' +
       esc(entry.src.name || '') + (entry.src.pd ? ' · ' + esc(entry.src.pd) : '') + '</div>');
   }
+  posRestore(entry);
   const sc0 = $('#crdScroll', crdEl);
   if (sc0 && !sc0.__posBound) {
     sc0.__posBound = 1;
@@ -7993,8 +8013,38 @@ function openCard(entry, fromEl) {
   }
 }
 
+/* موضع القراءة: كل نص/كتاب بيفتكر مكانه */
+function posSave() {
+  try {
+    if (!crdState || !crdState.entry) return;
+    const sc = $('#crdScroll', crdEl);
+    if (!sc) return;
+    const id = crdState.entry.id;
+    if (!id || id === '__quote') return;
+    if (!S.pos) S.pos = {};
+    const y = Math.round(sc.scrollTop || 0);
+    if (y <= 0) { delete S.pos[id]; } else { S.pos[id] = y; }
+    try { if (typeof saveNow === 'function') saveNow(); else saveSoon(); } catch (e) {}
+  } catch (e) {}
+}
+function posRestore(entry) {
+  try {
+    if (!entry || !entry.id || !S.pos) return;
+    const y = S.pos[entry.id];
+    if (!y) return;
+    const sc = $('#crdScroll', crdEl);
+    if (!sc) return;
+    var tries = 0;
+    (function put() {
+      try { sc.scrollTop = y; } catch (e) {}
+      if (Math.abs((sc.scrollTop || 0) - y) > 4 && tries++ < 12) setTimeout(put, 120);
+    })();
+  } catch (e) {}
+}
+
 function crdClose() {
   if (!crdState.open) return;
+  posSave();
   const page = $('#crdPage', crdEl);
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   rdSheet(false);
@@ -9093,7 +9143,8 @@ function annBind() {
     annRedraw();
     annSave();
     annCount();
-    if (done.k === 'mark' && done.p.length >= 6) annAskQuote(done);
+    /* الهايلايتر بيتحفظ في اقتباساتي على طول، ومعاه مكانه (الكتاب والصفحة) */
+    if (done.k === 'mark' && done.p.length >= 6) { try { hlAutoSave(done); } catch (e) {} }
   }
   c.addEventListener('pointerup', end);
   c.addEventListener('pointercancel', end);
@@ -9336,6 +9387,30 @@ function annDbg(box, stroke) {
     spanCount: spans.length,
     near: rows.filter(function (r) { return r.cy >= by1 - 40 && r.cy <= by2 + 40; }).slice(0, 14)
   };
+}
+
+/* حفظ التظليل في اقتباساتي بمكانه، بهدوء ومن غير سؤال */
+function hlAutoSave(stroke) {
+  if (typeof hlList !== 'function' || typeof save !== 'function') return;
+  var p = stroke.p || [];
+  var x1 = 1, y1 = 1, x2 = 0, y2 = 0;
+  for (var i = 0; i < p.length; i += 2) {
+    if (p[i] < x1) x1 = p[i];
+    if (p[i] > x2) x2 = p[i];
+    if (p[i + 1] < y1) y1 = p[i + 1];
+    if (p[i + 1] > y2) y2 = p[i + 1];
+  }
+  var box = { x: x1, y: y1, w: Math.max(0.01, x2 - x1), h: Math.max(0.005, y2 - y1) };
+  var name = (typeof openBook !== 'undefined' && openBook && openBook.name) || 'كتاب';
+  var page = AN.page || 1;
+  hlList().unshift({
+    id: uid(), bookId: AN.bookId || '', bookName: name, page: page,
+    text: 'تظليل في ' + name + ' · صفحة ' + ar(page),
+    rects: [box], kind: 'draw', at: Date.now()
+  });
+  save();
+  try { if (typeof renderHighlights === 'function') renderHighlights(); } catch (e) {}
+  try { if (typeof toast === 'function') toast('التظليل اتحفظ في اقتباساتي'); } catch (e) {}
 }
 
 function annAskQuote(stroke) {
@@ -9632,6 +9707,7 @@ function mushafMark(s, a) {
   var p = mushafPlace();
   p.s = s; p.a = a; p.at = Date.now();
   saveNow();
+  try { if (typeof refreshMushafEntry === 'function') refreshMushafEntry(); } catch (e) {}
 }
 
 /* ===== شاشة المصحف ===== */
@@ -9662,6 +9738,8 @@ function openSurah(n, ayah) {
   if (!host) return;
   var p = mushafPlace();
   var from = (ayah && ayah > 0) ? ayah : 1;
+  /* موضع القراءة بيتحفظ مع الحالة، فبيرجع له لو قفل التطبيق */
+  try { mushafMark(n, from); } catch (e) {}
   var to = QURAN.counts[n - 1];
   host.innerHTML = '';
   if (QURAN.bism[n - 1]) host.appendChild(el('div', 'mf-bism', QURAN.bism[n - 1]));
@@ -9713,6 +9791,7 @@ function openSurah(n, ayah) {
       _addAya(_ayas[_ai]); _ai++;
     }
     if (_ai < _ayas.length) { requestAnimationFrame(_step); return; }
+    try { mfTrack(host, n); } catch (e) {}
     var m2 = host.querySelector('.mf-aya.mark');
     if (m2 && m2.scrollIntoView) m2.scrollIntoView({ block: 'center' });
   }
@@ -9733,7 +9812,34 @@ function openSurah(n, ayah) {
   if (mark && mark.scrollIntoView) setTimeout(function () { mark.scrollIntoView({ block: 'center' }); }, 80);
 }
 
+/* بيتابع التمرير ويحفظ آخر آية واقف عندها، مش أول آية فتحها بس.
+   IntersectionObserver على شريط فوق الشاشة: أرخص من قراءة المواضع في كل تمرير. */
+var _mfIO = null;
+function mfTrack(host, n) {
+  if (_mfIO) { try { _mfIO.disconnect(); } catch (e) {} _mfIO = null; }
+  if (typeof IntersectionObserver !== 'function') return;
+  var seen = {};
+  var io = new IntersectionObserver(function (recs) {
+    for (var i = 0; i < recs.length; i++) {
+      var k = recs[i].target.getAttribute('data-a');
+      if (recs[i].isIntersecting) seen[k] = 1; else delete seen[k];
+    }
+    var best = 0;
+    for (var kk in seen) { var v = parseInt(kk, 10); if (v && (!best || v < best)) best = v; }
+    if (!best) return;
+    var p = mushafPlace();
+    if (p.s === n && p.a === best) return;
+    p.s = n; p.a = best; p.at = Date.now();
+    try { saveSoon(); } catch (e) {}
+    try { refreshMushafEntry(); } catch (e) {}
+  }, { root: null, rootMargin: '0px 0px -80% 0px' });
+  _mfIO = io;
+  var all = host.querySelectorAll('.mf-aya');
+  for (var i = 0; i < all.length; i++) io.observe(all[i]);
+}
+
 function mushafHome() {
+  if (_mfIO) { try { _mfIO.disconnect(); } catch (e) {} _mfIO = null; }
   var idx = $('#mfIndex'), host = $('#mfRead');
   if (host) { host.style.display = 'none'; host.innerHTML = ''; }
   if (idx) idx.style.display = '';
@@ -9753,9 +9859,21 @@ function refreshMushafEntry() {
 
 function openMushaf(range) {
   showScreen('mushaf');
-  if (range) openSurah(range.s, range.from);
-  else mushafHome();
+  if (range) { openSurah(range.s, range.from); return; }
+  /* بيرجع للمكان اللي وقف عنده، وزرار الرجوع جوه المصحف بيرجّعه للفهرس */
+  var p = mushafPlace();
+  if (p && p.s) { openSurah(p.s, p.a || 1); return; }
+  mushafHome();
 }
+
+(function () {
+  if (typeof renderShelf !== 'function') return;
+  var _rs = renderShelf;
+  renderShelf = function () {
+    _rs.apply(this, arguments);
+    try { refreshMushafEntry(); } catch (e) {}
+  };
+})();
 
 /* الآيات جوه ورقة الوِرد: الآيات الأول وبأكبر حجم، والتفسير تحتها،
    ورقم كل آية بيتلمس عشان يقول «وقفت هنا». */
@@ -9794,8 +9912,11 @@ var TAF = null, TAF_BY = null;
 
 function tafLoad() {
   if (TAF) return TAF;
-  if (!window.__TAFRAW_JSON) return null;
-  try { TAF = JSON.parse(window.__TAFRAW_JSON); } catch (e) { TAF = null; return null; }
+  if (typeof __CORPUS !== 'undefined' && __CORPUS.tafsir) TAF = __CORPUS.tafsir;
+  else if (window.__TAFRAW_JSON) {
+    try { TAF = JSON.parse(window.__TAFRAW_JSON); } catch (e) { TAF = null; }
+  }
+  if (!TAF) return null;
   TAF_BY = {};
   (TAF.blocks || []).forEach(function (b) {
     var s = b[0];
@@ -9962,6 +10083,7 @@ function tafWirdBlock(s, from, to) {
 /* الكتاب بقى في data/riyad.js، بيتحمّل أول ما تفتحه. قبل كده RIYAD فاضي. */
 var RIYAD = null;
 function riyadBind() {
+  if (!RIYAD && typeof __CORPUS !== 'undefined' && __CORPUS.riyad) RIYAD = __CORPUS.riyad;
   if (!RIYAD && window.__RIYRAW_JSON) {
     try { RIYAD = JSON.parse(window.__RIYRAW_JSON); } catch (e) { RIYAD = null; }
   }
@@ -10031,7 +10153,9 @@ function openRiyadNow() {
       var h = secs[i].querySelector('.lib-head');
       if (h && h.textContent.indexOf(RIYAD_ZONE) >= 0) {
         if (!secs[i].classList.contains('open')) h.click();
-        try { secs[i].scrollIntoView({ block: 'start' }); } catch (e) {}
+        /* التمرير بعد ما الشيت يترسم، مش في نفس الفريم اللي بتبني القسم */
+        var sec = secs[i];
+        requestAnimationFrame(function () { try { sec.scrollIntoView({ block: 'start' }); } catch (e) {} });
         return;
       }
     }
@@ -13946,15 +14070,15 @@ function renderDayLine() {
    بيتحمّلوا أول ما تحتاجهم، وبعد كده بيفضلوا في الكاش (والـ service worker
    بيحفظهم على الجهاز، فالمرة الجاية بتفتح من غير نت).
    ============================================================ */
-var __corpusBusy = {}, __corpusDone = {};
+var __CORPUS = {}, __corpusBusy = {}, __corpusDone = {};
 
-function corpusScript(name, cb) {
-  if (__corpusDone[name] === true) return cb(true);
+/* الملف بيتقرا كـ JSON خام: JSON.parse بيعمل ١٢ مللي بدل ~٣٠٠ مللي
+   لسكربت فيه نفس النص جوه string كبير. ولو الصفحة مفتوحة من ملف
+   من غير fetch، بنرجع لملف السكربت القديم. */
+function corpusLoad(name, cb) {
+  if (__CORPUS[name]) return cb(true);
   if (__corpusBusy[name]) { __corpusBusy[name].push(cb); return; }
   __corpusBusy[name] = [cb];
-  var s = document.createElement('script');
-  s.src = 'data/' + name + '.js';
-  s.async = true;
   var done = false;
   function finish(ok) {
     if (done) return;
@@ -13964,15 +14088,28 @@ function corpusScript(name, cb) {
     __corpusBusy[name] = null;
     for (var i = 0; i < q.length; i++) { try { q[i](!!ok); } catch (e) {} }
   }
-  s.onload = function () { finish(true); };
-  s.onerror = function () { finish(false); };
-  document.head.appendChild(s);
+  function legacy() {
+    var s = document.createElement('script');
+    s.src = 'data/' + name + '.js';
+    s.async = true;
+    s.onload = function () { finish(true); };
+    s.onerror = function () { finish(false); };
+    document.head.appendChild(s);
+  }
+  if (typeof fetch !== 'function') { legacy(); return; }
+  fetch('data/' + name + '.json').then(function (r) {
+    if (!r.ok) throw new Error('http ' + r.status);
+    return r.text();
+  }).then(function (t) {
+    __CORPUS[name] = JSON.parse(t);
+    finish(true);
+  }).catch(function () { legacy(); });
 }
 
 /* التفسير */
 function tafEnsure(cb) {
   if (tafLoad()) return cb(true);
-  corpusScript('tafsir', function (ok) {
+  corpusLoad('tafsir', function (ok) {
     if (ok) { try { tafInstall(); } catch (e) {} }
     cb(!!tafLoad());
   });
@@ -13981,7 +14118,7 @@ function tafEnsure(cb) {
 /* رياض الصالحين */
 function riyadEnsure(cb) {
   if (riyadBind()) return cb(true);
-  corpusScript('riyad', function (ok) {
+  corpusLoad('riyad', function (ok) {
     if (ok) { riyadBind(); try { riyadInstall(); } catch (e) {} }
     cb(!!RIYAD);
   });
@@ -14104,10 +14241,14 @@ var BOOK_DATA = {};
 
 function bookBind(def) {
   if (BOOK_DATA[def.key]) return BOOK_DATA[def.key];
-  var raw = window[def.raw];
-  if (!raw) return null;
-  try { BOOK_DATA[def.key] = JSON.parse(raw); } catch (e) { return null; }
-  return BOOK_DATA[def.key];
+  var d = (typeof __CORPUS !== 'undefined' && __CORPUS[def.key]) ? __CORPUS[def.key] : null;
+  if (!d) {
+    var raw = window[def.raw];
+    if (!raw) return null;
+    try { d = JSON.parse(raw); } catch (e) { return null; }
+  }
+  BOOK_DATA[def.key] = d;
+  return d;
 }
 
 function bookRef(c) {
@@ -14181,7 +14322,7 @@ function bookInstall(def) {
 
 function bookEnsure(def, cb) {
   if (bookBind(def)) { bookInstall(def); return cb(true); }
-  corpusScript(def.key, function (ok) {
+  corpusLoad(def.key, function (ok) {
     if (ok) bookBind(def);
     if (bookBind(def)) bookInstall(def);
     cb(!!BOOK_DATA[def.key]);
