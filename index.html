@@ -307,7 +307,7 @@ body.printing #printPage{display:block}
   --ease:cubic-bezier(.2,.7,.3,1);
 }
 html[data-theme="day"]{
-  --bg:#F2EBDE; --bg2:#F7F1E5; --card:#FAF4E7; --ink:#4A3B2C; --ink2:#6E5F4C; --ink3:#9C8D78;
+  --bg:#F2EBDE; --bg2:#F7F1E5; --card:#FAF4E7; --ink:#4A3B2C; --ink2:#60513E; --ink3:#766752;
   --line:#E1D5BF; --line2:#CDBDA1; --accent:#A9714A; --accent-ink:#8A5A38; --accent-soft:#F0E2D2;
   --paper:#FAF4E7; --rule:#E4D7C0; --rule2:#DCC3A6;
   --font-quote:'RafiqNum','Aref Ruqaa', 'Amiri', serif;
@@ -320,22 +320,22 @@ html[data-theme="night"]{
   --shadow:0 1px 2px rgba(0,0,0,.25), 0 12px 32px -24px rgba(0,0,0,.8);
 }
 html[data-theme="cream"]{
-  --bg:#F6F1E7; --bg2:#FBF7EF; --card:#FFFCF6; --ink:#3B3833; --ink2:#6E675E; --ink3:#A29A90;
+  --bg:#F6F1E7; --bg2:#FBF7EF; --card:#FFFCF6; --ink:#3B3833; --ink2:#5E574E; --ink3:#726A60;
   --line:#E7DDCB; --line2:#D9CDB7; --accent:#87977A; --accent-ink:#5E6E52; --accent-soft:#EAEEE3;
   --paper:#FFFCF4; --rule:#E6D9C3; --rule2:#E8C7AF;
 }
 html[data-theme="sand"]{
-  --bg:#F2E7D5; --bg2:#F8EFDF; --card:#FCF5E8; --ink:#3C362C; --ink2:#6F6555; --ink3:#A2967F;
+  --bg:#F2E7D5; --bg2:#F8EFDF; --card:#FCF5E8; --ink:#3C362C; --ink2:#5B5141; --ink3:#72664F;
   --line:#E3D3BA; --line2:#D3BFA0; --accent:#A9875C; --accent-ink:#7A5F3D; --accent-soft:#F0E3CE;
   --paper:#FCF4E4; --rule:#E2CDAB; --rule2:#DCB894;
 }
 html[data-theme="sage"]{
-  --bg:#ECEFE6; --bg2:#F4F6EE; --card:#F9FBF3; --ink:#343830; --ink2:#646C5B; --ink3:#98A08D;
+  --bg:#ECEFE6; --bg2:#F4F6EE; --card:#F9FBF3; --ink:#343830; --ink2:#505847; --ink3:#646C59;
   --line:#DCE2D1; --line2:#C9D2BB; --accent:#7C8D6C; --accent-ink:#57684A; --accent-soft:#E6EBDD;
   --paper:#F8FAF1; --rule:#DCE4CF; --rule2:#C9D6B6;
 }
 html[data-theme="dawn"]{
-  --bg:#F4E9E4; --bg2:#FAF2EE; --card:#FDF7F3; --ink:#43332E; --ink2:#6E5A53; --ink3:#A18C85;
+  --bg:#F4E9E4; --bg2:#FAF2EE; --card:#FDF7F3; --ink:#43332E; --ink2:#645049; --ink3:#79645D;
   --line:#E6D3CB; --line2:#D8BFB4; --accent:#B0705C; --accent-ink:#8A5342; --accent-soft:#F3E1D9;
   --paper:#FDF6F1; --rule:#E7D2C7; --rule2:#E3C3B3;
 }
@@ -376,7 +376,12 @@ svg{display:block; flex:none}
 .top{display:flex; align-items:flex-start; justify-content:space-between; padding:20px 0 6px}
 .brand{font-family:var(--font-display); font-size:22px; font-weight:500; letter-spacing:.2px; color:var(--ink); line-height:1.2}
 .top-date{font-size:13px; color:var(--ink3); margin-top:3px; letter-spacing:.1px}
-.icon-btn{width:40px; height:40px; border-radius:50%; display:grid; place-items:center; color:var(--ink2); transition:background .2s var(--ease), color .2s var(--ease); margin-top:-2px}
+.icon-btn{width:40px; height:40px; border-radius:50%; display:grid; place-items:center; color:var(--ink2);
+  background:var(--card); border:1px solid var(--line2);
+  box-shadow:0 1px 2px rgba(59,56,51,.05);
+  transition:background .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease); margin-top:-2px}
+.icon-btn svg{width:19px; height:19px; stroke-width:1.9}
+.icon-btn:active{background:var(--accent-soft); border-color:var(--accent-ink)}
 .icon-btn:active{background:var(--accent-soft)}
 
 .together{display:inline-flex; align-items:center; gap:6px; margin-top:8px; font-size:13px; color:var(--ink3); letter-spacing:.1px}
@@ -429,13 +434,15 @@ html[data-theme="night"] .quote-page{background-image:radial-gradient(rgba(231,2
 .pill svg{width:15px; height:15px; stroke-width:1.5}
 
 .suggest{
-  display:flex; align-items:center; gap:10px; margin-top:22px; padding:15px 2px 4px;
-  border-top:1px solid var(--line); color:var(--ink2); font-size:13.5px; line-height:1.6;
-  width:100%; text-align:right;
+  display:flex; align-items:center; gap:10px; margin-top:18px; padding:14px 14px;
+  border:1px solid var(--line); border-radius:14px; background:var(--card);
+  color:var(--ink); font-size:13.5px; line-height:1.6; width:100%; text-align:right;
+  box-shadow:0 1px 2px rgba(59,56,51,.04);
 }
+.suggest:active{background:var(--accent-soft); border-color:var(--accent-ink)}
 .suggest .dot{width:6px; height:6px; border-radius:50%; background:var(--accent); flex:none; opacity:.8}
 .suggest .txt{flex:1; min-width:0; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; white-space:normal}
-.suggest .go{color:var(--ink3); font-size:12px; flex:none}
+.suggest .go{color:var(--ink2); font-size:15px; font-weight:700; flex:none}
 .suggest:active{opacity:.7}
 
 /* ---------- أزرار عامة ---------- */
@@ -848,6 +855,7 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .off-bar{width:100%; height:10px; border-radius:99px; background:var(--accent-soft, #efe7d8); overflow:hidden}
 .off-bar i{display:block; height:100%; width:0; border-radius:99px; background:var(--accent); transition:width .25s ease}
 .off-line{width:100%; display:flex; justify-content:space-between; font-size:12px; color:var(--ink2); font-variant-numeric:tabular-nums}
+.off-line2{justify-content:flex-start; color:var(--ink3)}
 .off-now{font-size:12px; color:var(--ink3); min-height:18px}
 .off-retry{margin-top:6px}
 .off-skip{font-size:12.5px; color:var(--ink3)}
@@ -955,8 +963,12 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .busy-dot{width:9px; height:9px; border-radius:50%; border:1.5px solid var(--accent); border-top-color:transparent; animation:busySpin .9s linear infinite}
 @keyframes busySpin{to{transform:rotate(360deg)}}
 .lib-allb{display:block; width:100%; text-align:start; background:none; border:0; border-bottom:1px solid var(--line);
-  padding:12px 2px; font-family:inherit; font-size:13.5px; color:var(--accent); cursor:pointer}
-.lib-where{display:block; font-size:11px; color:var(--ink3); margin-top:3px}
+  padding:12px 2px; font-family:inherit; font-size:13.5px; color:var(--accent-ink); cursor:pointer}
+.lib-where{display:inline-flex; align-items:center; gap:6px; margin-top:7px; font-size:11.5px; color:var(--accent-ink);
+  background:var(--accent-soft); border:1px solid var(--line2); border-radius:999px; padding:5px 12px;
+  font-family:inherit; max-width:100%}
+.lib-where::before{content:'↩'; font-size:12px; line-height:1}
+.lib-where:active{background:var(--accent-soft); border-color:var(--accent-ink)}
 .toc-resume{margin:2px 0 6px}
 .toc-grp2{margin:8px 2px 2px; border-bottom:none; color:var(--ink2)}
 .toc-grp{font-size:11.5px; color:var(--ink3); margin:16px 2px 4px; padding-bottom:6px; border-bottom:1px solid var(--line)}
@@ -1151,11 +1163,21 @@ body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
 .tblock .t-empty{font-size:12.5px; color:var(--ink3); margin-top:12px; line-height:1.9}
 .tblock .t-actions{display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:16px}
 .tblock .t-actions .chip{font-size:12.5px}
-.tblock .t-quiet{display:block; margin:14px auto 0; background:transparent; border:0; color:var(--ink2); font-size:13px; font-family:inherit}
+.tblock .t-quiet{display:inline-flex; margin:14px auto 0; background:var(--card); border:1px solid var(--line);
+  border-radius:999px; padding:8px 16px; color:var(--ink2); font-size:12.5px; font-family:inherit}
+.tblock .t-quiet:active{background:var(--accent-soft); border-color:var(--accent-ink)}
+.wird-read .t-quiet,.t-actions .t-quiet{display:inline-flex; margin:6px 6px 0 0; background:var(--card);
+  border:1px solid var(--line); border-radius:999px; padding:8px 16px; color:var(--ink2); font-size:12.5px}
+.wird-read .t-quiet:active,.t-actions .t-quiet:active{background:var(--accent-soft); border-color:var(--accent-ink)}
 .t-portion-in{width:100%; margin-top:10px; text-align:center; font-family:inherit; font-size:13.5px; padding:11px; border-radius:12px; border:1px solid var(--line); background:transparent; color:var(--ink)}
 #todayRows{margin-top:12px}
-.trow{display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; background:transparent; border:0; border-top:1px solid var(--line); padding:14px 2px; font-family:inherit; color:var(--ink2); font-size:13px; text-align:right}
-.trow .tgo{color:var(--ink3); font-size:15px}
+.trow{display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%;
+  background:var(--card); border:1px solid var(--line); border-radius:14px;
+  padding:14px 14px; margin:0 0 9px; font-family:inherit; color:var(--ink); font-size:13.5px; text-align:right;
+  box-shadow:0 1px 2px rgba(59,56,51,.04)}
+.trow:active{background:var(--accent-soft); border-color:var(--accent-ink)}
+.trow .tgo{color:var(--ink2); font-size:16px; font-weight:700; line-height:1}
+#todayRows{padding-top:6px}
 .tdone{color:var(--accent-ink)}
 
 .en-text{font-size:14px; line-height:2; color:var(--ink); text-align:left; direction:ltr; margin-top:12px}
@@ -1180,7 +1202,7 @@ body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
 .en-tr.verse-ar{max-width:250px; margin:16px auto 0; font-size:13.5px}
 .lib-list{display:flex; flex-direction:column; margin-top:4px}
 .lib-head{display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; background:none; border:0; border-bottom:1px solid var(--line); padding:14px 2px; font-family:inherit; font-size:15px; color:var(--ink); text-align:right}
-.lib-head .lib-car{color:var(--ink3); font-size:16px; transition:transform .18s var(--ease)}
+.lib-head .lib-car{color:var(--ink2); font-size:16px; font-weight:700; transition:transform .18s var(--ease)}
 .lib-sec.open .lib-head{color:var(--accent)}
 .lib-sec.open .lib-head .lib-car{transform:rotate(-90deg); color:var(--accent)}
 .lib-body{display:none; flex-direction:column; padding:2px 0 6px}
@@ -1194,8 +1216,11 @@ body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
 
 /* ===== الوِرد: صفحة قراءة، سطر واحد للنطاق وسطر واحد للوقوف ===== */
 .wird-line-wrap{margin:8px 0 2px}
-.wird-line{display:inline-block; max-width:100%; font-family:inherit; font-size:14px; line-height:1.7;
-  color:var(--ink2); padding:7px 2px; border:0; background:none; text-align:center}
+.wird-line{display:inline-block; max-width:100%; font-family:inherit; font-size:13.5px; line-height:1.7;
+  color:var(--ink2); padding:8px 16px; border:1px dashed var(--line2); border-radius:999px;
+  background:var(--card); text-align:center}
+.wird-line::after{content:' ✎'; color:var(--ink3); font-size:12px}
+.wird-line:active{background:var(--accent-soft); border-color:var(--accent-ink)}
 .wird-line:active{opacity:.6}
 .wird-line-in{width:100%; max-width:280px; font-family:inherit; font-size:15px; text-align:center; color:var(--ink);
   background:var(--card); border:1px solid var(--line2); border-radius:11px; padding:10px 12px}
@@ -1207,7 +1232,9 @@ body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
   touch-action:manipulation; vertical-align:baseline}
 .wird-num.on{background:var(--accent-soft); color:var(--accent-ink)}
 .wird-hint{font-size:13.5px; color:var(--ink2); line-height:1.95; margin:6px 0}
-.wird-open{display:block; margin:14px auto 0; font-family:inherit; font-size:13px; color:var(--ink2); padding:8px 6px}
+.wird-open{display:inline-flex; margin:10px 6px 0 0; font-family:inherit; font-size:12.5px; color:var(--ink2);
+  padding:8px 16px; background:var(--card); border:1px solid var(--line); border-radius:999px}
+.wird-open:active{background:var(--accent-soft); border-color:var(--accent-ink)}
 .wird-foot{margin-top:20px; padding-top:14px; border-top:1px solid var(--line); text-align:center}
 .wird-done{font-family:inherit; font-size:14px; color:var(--ink2); padding:8px 10px; min-height:44px}
 .wird-done.on{color:var(--ink)}
@@ -1532,7 +1559,7 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
 .lib-sub{display:block}
 .lib-subhead{display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; background:none; border:0;
   border-bottom:1px dashed var(--line); padding:11px 6px 11px 0; font-family:inherit; font-size:13.5px; color:var(--ink2); text-align:right}
-.lib-subhead .lib-car{color:var(--ink3); font-size:15px; transition:transform .18s var(--ease)}
+.lib-subhead .lib-car{color:var(--ink2); font-size:15px; font-weight:700; transition:transform .18s var(--ease)}
 .lib-sub.open .lib-subhead{color:var(--accent)}
 .lib-sub.open .lib-subhead .lib-car{transform:rotate(-90deg); color:var(--accent)}
 .lib-subbody{display:none; padding:10px 0 6px}
@@ -7379,7 +7406,13 @@ function openLibrary() {
           const pos = (typeof bookPosGet === 'function') ? bookPosGet(z.name) : null;
           if (wrap && pos && pos.t) {
             const h = wrap.querySelector('.lib-head');
-            const line = el('span', 'lib-where', 'وقفت عند: ' + pos.t + (pos.r ? ' · ' + ar(Math.max(1, Math.round(pos.r * 100))) + '٪' : ''));
+            const line = el('button', 'lib-where', 'كمّل من حيث وقفت · ' + pos.t + (pos.r ? ' · ' + ar(Math.max(1, Math.round(pos.r * 100))) + '٪' : ''));
+            line.type = 'button';
+            line.addEventListener('click', function (ev) {
+              ev.stopPropagation();
+              try { closeSheet(); } catch (e) {}
+              if (typeof resumeBook === 'function') resumeBook(z.name);
+            });
             if (h) h.appendChild(line);
           }
         } catch (e) {}
@@ -8203,6 +8236,8 @@ function openCard(entry, fromEl) {
         if (!crdState.entry) return;
         S.crdPos = S.crdPos || {};
         S.crdPos[crdState.entry.id] = sc0.scrollTop;
+        /* موضع الكتاب كمان: أي سطر بيقف عنده بيتحفظ من غير ما يعمل حاجة */
+        try { saveCardPos(); } catch (e) {}
         save();
       }, 400);
     });
@@ -8299,6 +8334,7 @@ function posRestore(entry) {
 
 function crdClose() {
   if (!crdState.open) return;
+  try { saveCardPos(); } catch (e) {}
   posSave();
   const page = $('#crdPage', crdEl);
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -8351,8 +8387,59 @@ function crdRatio() {
 function saveCardPos() {
   var e = crdState && crdState.entry;
   if (!e || !e.zone) return;
-  bookPosSet(e.zone, { id: e.id, t: e.title || '', r: Math.round(crdRatio() * 100) / 100 });
+  var sc = crdScrollEl();
+  var y = sc ? Math.round(sc.scrollTop || 0) : 0;
+  bookPosSet(e.zone, {
+    id: e.id, t: e.title || '',
+    y: y,
+    r: Math.round(crdRatio() * 100) / 100
+  });
   try { paintPosBtn(); } catch (err) {}
+}
+
+/* ===== الرجوع لمكان القراءة بالظبط =====
+   بيفتح نفس الباب، وينزل لنفس السطر (بالبكسل)، ولو الرقم مش موجود
+   بيرجع لنسبة المكان. لو الباب نفسه اتشال، بيفتح أول الكتاب نفسه
+   وبقول له، ومش بيفتح كتاب تاني أبداً. */
+function resumeDefOf(zone) {
+  if (!zone) return null;
+  for (var i = 0; i < BOOK_DEFS.length; i++) if (BOOK_DEFS[i].zone === zone) return BOOK_DEFS[i];
+  if (zone === 'رياض الصالحين') return { key: 'riyad', zone: zone };
+  return null;
+}
+function resumeOffset(p) {
+  var tries = 0;
+  (function put() {
+    var sc = crdScrollEl();
+    if (!sc) { if (tries++ < 60) setTimeout(put, 80); return; }
+    var max = Math.max(0, sc.scrollHeight - sc.clientHeight);
+    var y = (p.y != null && p.y > 0) ? p.y : Math.round((p.r || 0) * max);
+    try { sc.scrollTop = y; } catch (e) {}
+    if (Math.abs((sc.scrollTop || 0) - y) > 6 && tries++ < 60) setTimeout(put, 90);
+  })();
+}
+function resumeBook(zone) {
+  var p = bookPosGet(zone);
+  if (!p) return false;
+  var def = resumeDefOf(zone);
+  if (!def) return false;
+  var ready = (def.key === 'riyad' && typeof riyadEnsure === 'function')
+    ? riyadEnsure
+    : function (cb) { bookEnsure(def, cb); };
+  ready(function (ok) {
+    if (!ok) { __corpusSorry(); return; }
+    var all = (def.key === 'riyad' && typeof riyadEntries === 'function') ? riyadEntries() : bookEntries(def);
+    var e = null;
+    for (var i = 0; i < all.length; i++) if (all[i].id === p.id) e = all[i];
+    if (!e) {
+      e = all[0];
+      if (e && typeof toast === 'function') toast('الباب اللي وقفت عنده مش موجود، فتحت أول الكتاب');
+    }
+    if (!e) return;
+    openCard(e, null);
+    resumeOffset(p);
+  });
+  return true;
 }
 function paintPosBtn() {
   var b = document.getElementById('crdPos');
@@ -15060,10 +15147,11 @@ function openBookToc(key, title, subline) {
       if (inp) inp.addEventListener('input', function () { paint(inp.value); });
       var rs = $('#tocResume', sh);
       if (rs) rs.addEventListener('click', function () {
+        closeSheet();
+        if (typeof resumeBook === 'function' && resumeBook(def.zone)) return;
         var p2 = bookPosGet(def.zone);
         var e2 = null;
         all.forEach(function (x) { if (x.id === (p2 && p2.id)) e2 = x; });
-        closeSheet();
         if (e2) openCard(e2, null);
       });
     });
@@ -15418,22 +15506,46 @@ function tafSurah(s, cb) {
 function tafSurahReady(s) { return !!(TAF_BY && (TAF_BY[s] || []).length); }
 /* ============================================================
    نزّل كل حاجة من أول مرة: شاشة واحدة قبل التطبيق، بشريط تقدّم
-   حقيقي (٪ وميجا)، وبترجع تكمل من مكانها لو النت قطع.
-   بعد ما تخلص، التطبيق بيشتغل من غير نت خالص.
+   حقيقي (عدد ملفات + ميجا)، وبترجع تكمل من مكانها لو النت قطع.
+   القاعدة اللي مش بتتكسر: علامة «خلص» مش بتتكتب غير بعد ما نعدّ
+   كل ملف في نفس الكاش اللي التطبيق بيقرا منه.
    ============================================================ */
-var OFF = { man: null, bytes: 0, done: 0, total: 0, running: false, fails: 0, started: 0 };
+var OFF = { man: null, running: false, fails: 0, total: 0, done: 0 };
 var OFF_KEY = 'rafiq.offline.v';
 var OFF_META = 'rafiq.offline.meta';
+var OFF_CACHE = 'rafiq-data';
 
 function offLS(k, v) {
   try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); return v; } catch (e) { return null; }
 }
 function offSeen() { return offLS(OFF_KEY) || ''; }
-
 function offMb(b) {
   var m = (b || 0) / 1048576;
   if (m >= 10) return ar(Math.floor(m)) + ' ميجا';
   return ar(Math.floor(m)) + '٫' + ar(Math.floor((m * 10) % 10)) + ' ميجا';
+}
+function offTarget() { return caches.open(OFF_CACHE); }
+
+/* ملف موجود في الكاش بتاعنا بالحجم الصح؟ (مش أي كاش تاني) */
+async function offPresent(cache, f) {
+  try {
+    var m = await cache.match(f.u);
+    if (!m) return false;
+    var b = await m.clone().blob();
+    return b.size === f.b;
+  } catch (e) { return false; }
+}
+async function offFetchOne(cache, f) {
+  var res = await fetch(f.u, { cache: 'reload' });
+  if (!res.ok) throw new Error('http ' + res.status + ' · ' + f.u);
+  var buf = await res.arrayBuffer();
+  if (buf.byteLength !== f.b) throw new Error('size · ' + f.u);
+  if (/\.json$/.test(f.u)) {
+    try { JSON.parse(new TextDecoder().decode(buf)); } catch (e) { throw new Error('json · ' + f.u); }
+  }
+  var type = /\.json$/.test(f.u) ? 'application/json; charset=utf-8'
+    : (/\.js$/.test(f.u) ? 'text/javascript; charset=utf-8' : 'font/woff2');
+  await cache.put(f.u, new Response(buf, { headers: { 'Content-Type': type } }));
 }
 
 /* ---- الشاشة ---- */
@@ -15448,37 +15560,36 @@ function offGate() {
       '<div class="off-t" id="offTitle">بنجهّز التطبيق</div>' +
       '<div class="off-s" id="offSub">بننزّل الكتب والتفسير والأذكار مرة واحدة، وبعدها بيفتح من غير نت</div>' +
       '<div class="off-bar"><i id="offFill" style="width:0%"></i></div>' +
-      '<div class="off-line"><span id="offPct">٠٪</span><span id="offSize">٠ من ٠ ميجا</span></div>' +
+      '<div class="off-line"><span id="offPct">٠٪</span><span id="offCount">٠ من ٠ ملف</span></div>' +
+      '<div class="off-line off-line2"><span id="offSize">٠ من ٠ ميجا</span></div>' +
       '<div class="off-now" id="offNow">بنجهّز…</div>' +
       '<button class="btn off-retry" id="offRetry" type="button" style="display:none">كمّل التنزيل</button>' +
       '<button class="t-quiet off-skip" id="offSkip" type="button" style="display:none">افتح التطبيق على أي حال</button>' +
     '</div>';
   document.body.appendChild(g);
   var rb = document.getElementById('offRetry');
-  if (rb) rb.addEventListener('click', function () { offStart(true); });
+  if (rb) rb.addEventListener('click', function () { offStart(); });
   var sk = document.getElementById('offSkip');
   if (sk) sk.addEventListener('click', function () { offHide(); });
   return g;
 }
-function offPaint(pct, now) {
+function offPaint(done, total, bytes, totalBytes, now) {
+  var pct = total ? (done / total) * 100 : 0;
   var f = document.getElementById('offFill');
   var pc = document.getElementById('offPct');
+  var cn = document.getElementById('offCount');
   var sz = document.getElementById('offSize');
   var nw = document.getElementById('offNow');
   if (f) f.style.width = Math.max(0, Math.min(100, pct)) + '%';
   if (pc) pc.textContent = ar(Math.floor(pct)) + '٪';
-  if (sz) sz.textContent = offMb(OFF.bytes) + ' من ' + offMb(OFF.total);
+  if (cn) cn.textContent = ar(done) + ' من ' + ar(total) + ' ملف';
+  if (sz) sz.textContent = offMb(bytes) + ' من ' + offMb(totalBytes);
   if (nw && now) nw.textContent = now;
 }
 function offHide() {
   var g = document.getElementById('offGate');
   if (g) { g.classList.add('off'); setTimeout(function () { if (g.parentNode) g.parentNode.removeChild(g); }, 400); }
 }
-
-/* ---- الكاش: نفس كاش النصوص اللي الـ sw بيقرا منه ---- */
-function offCacheName() { return 'rafiq-data'; }
-function offOpenCache() { return caches.open(offCacheName()); }
-
 function offLabel(u) {
   if (u.indexOf('data/tafsir/') === 0) return 'تفسير السعدي · سورة ' + ar(parseInt(u.split('/')[2], 10) || 0);
   if (u.indexOf('data/tafsir.index.json') === 0) return 'فهرس التفسير';
@@ -15493,17 +15604,52 @@ function offLabel(u) {
   return 'ملفات التطبيق';
 }
 
-/* الموجود أصلاً على الجهاز بيتخطّى، فالمرة الجديدة بتنزّل الناقص بس */
-async function offCached(f) {
-  try {
-    var m = await caches.match(f.u);
-    if (!m) return false;
-    var b = await m.clone().blob();
-    return b.size === f.b;
-  } catch (e) { return false; }
+/* ---- التنزيل والتحقق ---- */
+async function offEnsure(man) {
+  var files = man.files || [];
+  var total = files.length;
+  var totalBytes = man.total || files.reduce(function (n, f) { return n + f.b; }, 0);
+  var cache = await offTarget();
+  var present = [], missing = [];
+  for (var i = 0; i < files.length; i++) {
+    if (await offPresent(cache, files[i])) present.push(files[i]); else missing.push(files[i]);
+  }
+  var bytes = present.reduce(function (n, f) { return n + f.b; }, 0);
+  offPaint(present.length, total, bytes, totalBytes, missing.length ? 'بنكمّل الناقص…' : 'بنشوف اللي موجود…');
+
+  /* دورة أولى بـ٣ مسارات، والفشل مش بيوقف الباقي */
+  async function pass(list, workers) {
+    var at = 0, failed = [];
+    async function one() {
+      while (at < list.length) {
+        var f = list[at++];
+        if (await offPresent(cache, f)) { continue; }
+        try {
+          await offFetchOne(cache, f);
+          bytes += f.b; present.push(f);
+          offPaint(present.length, total, bytes, totalBytes, 'بننزّل ' + offLabel(f.u));
+        } catch (e) { failed.push(f); }
+      }
+    }
+    var ws = [];
+    for (var w = 0; w < workers; w++) ws.push(one());
+    await Promise.all(ws);
+    return failed;
+  }
+  var failed = await pass(missing, 3);
+  if (failed.length) failed = await pass(failed, 1); /* محاولة تانية، ملف ملف */
+
+  /* تحقق نهائي من نفس الكاش قبل أي علامة */
+  var bad = [];
+  var have = 0, haveBytes = 0;
+  for (var k = 0; k < files.length; k++) {
+    if (await offPresent(cache, files[k])) { have++; haveBytes += files[k].b; } else bad.push(files[k]);
+  }
+  offPaint(have, total, haveBytes, totalBytes, bad.length ? 'ناقص ' + ar(bad.length) + ' ملف' : 'خلصنا');
+  return { have: have, total: total, bytes: haveBytes, totalBytes: totalBytes, bad: bad };
 }
 
-async function offStart(manual) {
+async function offStart() {
   if (OFF.running) return;
   OFF.running = true;
   var g = offGate();
@@ -15514,73 +15660,45 @@ async function offStart(manual) {
   if (sk) sk.style.display = 'none';
   var title = document.getElementById('offTitle');
   if (title) title.textContent = 'بنجهّز التطبيق';
-  offPaint(0, 'بنجهّز…');
+  var sub = document.getElementById('offSub');
+  if (sub) sub.textContent = 'بننزّل الكتب والتفسير والأذكار مرة واحدة، وبعدها بيفتح من غير نت';
+  offPaint(0, OFF.total || 0, 0, OFF.total || 0, 'بنجهّز…');
   try {
     if (!OFF.man) {
       var r = await fetch('data/offline.manifest.json', { cache: 'reload' });
       if (!r.ok) throw new Error('manifest ' + r.status);
       OFF.man = await r.json();
-      OFF.total = OFF.man.total || 0;
     }
-    var files = OFF.man.files || [];
-    OFF.total = OFF.total || files.reduce(function (n, f) { return n + f.b; }, 0);
-    /* اللي موجود بنفس الحجم مش بنعيد تنزيله */
-    OFF.bytes = 0;
-    for (var i = 0; i < files.length; i++) {
-      if (await offCached(files[i])) OFF.bytes += files[i].b;
+    OFF.total = (OFF.man.files || []).length;
+    var res = await offEnsure(OFF.man);
+    if (res.bad.length) {
+      OFF.fails++;
+      if (title) title.textContent = 'التنزيل ناقص';
+      if (sub) sub.textContent = 'ناقص ' + ar(res.bad.length) + ' ملف من ' + ar(res.total) + '. اللي نزل محفوظ، ودوس «كمّل التنزيل».';
+      if (rb) rb.style.display = '';
+      if (sk) sk.style.display = OFF.fails >= 2 ? '' : 'none';
+      OFF.running = false;
+      return;
     }
-    offPaint(OFF.total ? (OFF.bytes / OFF.total) * 100 : 0, 'بنشوف اللي موجود…');
-    var cache = await offOpenCache();
-    var queue = files.filter(function (f) { return true; });
-    var at = 0;
-    var fail = null;
-    async function one() {
-      while (at < queue.length && !fail) {
-        var f = queue[at++];
-        if (await offCached(f)) continue;
-        var res = await fetch(f.u, { cache: 'reload' });
-        if (!res.ok) throw new Error('http ' + res.status + ' · ' + f.u);
-        var buf = await res.arrayBuffer();
-        if (buf.byteLength !== f.b) throw new Error('size · ' + f.u);
-        if (/\.json$/.test(f.u)) {
-          try { JSON.parse(new TextDecoder().decode(buf)); }
-          catch (e) { throw new Error('json · ' + f.u); }
-        }
-        var type = /\.json$/.test(f.u) ? 'application/json; charset=utf-8'
-          : (/\.js$/.test(f.u) ? 'text/javascript; charset=utf-8' : 'font/woff2');
-        await cache.put(f.u, new Response(buf, { headers: { 'Content-Type': type } }));
-        OFF.bytes += f.b;
-        offPaint(OFF.total ? (OFF.bytes / OFF.total) * 100 : 0, 'بننزّل ' + offLabel(f.u));
-      }
-    }
-    try {
-      await Promise.all([one(), one(), one()]);
-    } catch (err) { fail = err; }
-    if (fail) throw fail;
-    /* خلص: بنعلّم إن النسخة دي اتخزنت */
+    /* التحقق عدّى: دلوقتي بس بنكتب العلامة */
     offLS(OFF_KEY, OFF.man.v || '1');
-    offLS(OFF_META, JSON.stringify({ v: OFF.man.v || '1', total: OFF.total, count: (OFF.man.files || []).length, at: Date.now() }));
-    offPaint(100, 'خلصنا · كل حاجة على الجهاز');
+    offLS(OFF_META, JSON.stringify({ v: OFF.man.v || '1', total: res.totalBytes, count: res.total, at: Date.now() }));
+    offPaint(res.have, res.total, res.bytes, res.totalBytes, 'خلصنا · كل حاجة على الجهاز');
     if (title) title.textContent = 'كل حاجة نزلت';
-    var sub = document.getElementById('offSub');
-    if (sub) sub.textContent = 'التطبيق شغال من غير نت من دلوقتي';
+    if (sub) sub.textContent = ar(res.total) + ' ملف · ' + offMb(res.totalBytes) + ' · التطبيق شغال من غير نت';
     OFF.fails = 0;
     setTimeout(offHide, 900);
   } catch (e) {
     OFF.fails++;
-    var t2 = document.getElementById('offTitle');
-    if (t2) t2.textContent = 'التنزيل وقف';
-    var s2 = document.getElementById('offSub');
-    if (s2) s2.textContent = 'اللي نزل محفوظ، وبنكمّل من مكانه. اتأكد من النت ودوس «كمّل التنزيل».';
-    var n2 = document.getElementById('offNow');
-    if (n2) n2.textContent = 'واقف عند ' + offMb(OFF.bytes) + ' من ' + offMb(OFF.total);
+    if (title) title.textContent = 'التنزيل وقف';
+    if (sub) sub.textContent = 'اللي نزل محفوظ، وبنكمّل من مكانه. اتأكد من النت ودوس «كمّل التنزيل».';
     if (rb) rb.style.display = '';
     if (sk) sk.style.display = OFF.fails >= 2 ? '' : 'none';
   }
   OFF.running = false;
 }
 
-/* ---- سطر في الإعدادات: المحفوظ + فحص + تنزيل الناقص ---- */
+/* ---- سطر في الإعدادات: المحفوظ + فحص كل ملف + تنزيل الناقص ---- */
 function offSettingsRow() {
   var host = document.getElementById('s-settings');
   if (!host || document.getElementById('offSetRow')) return;
@@ -15590,27 +15708,38 @@ function offSettingsRow() {
   row.id = 'offSetRow';
   row.type = 'button';
   row.innerHTML = '<span class="sr-l">المحتوى على الجهاز</span>' +
-    '<span class="sr-r"><span>' + (meta ? offMb(meta.total) + ' · ' + ar(meta.count) + ' ملف' : 'لسه ما نزلش') + '</span></span>';
+    '<span class="sr-r"><span id="offSetMeta">' + (meta ? offMb(meta.total) + ' · ' + ar(meta.count) + ' ملف' : 'لسه ما نزلش') + '</span></span>';
   row.addEventListener('click', function () {
     openSheet(
       '<h2>المحتوى على الجهاز</h2>' +
-      '<div class="sh-sub">' + (meta ? offMb(meta.total) + ' · ' + ar(meta.count) + ' ملف' : 'لسه ما نزلش') + ' · بيشتغل من غير نت</div>' +
+      '<div class="sh-sub" id="offShSub">' + (meta ? offMb(meta.total) + ' · ' + ar(meta.count) + ' ملف' : 'لسه ما نزلش') + ' · بيشتغل من غير نت</div>' +
       '<div class="sheet-actions">' +
         '<button class="btn ghost" id="offCheck">افحص الملفات</button>' +
         '<button class="btn" id="offAgain">نزّل الناقص</button>' +
       '</div>' +
       '<div class="area-note" id="offCheckOut"></div>',
       function () {
-        document.getElementById('offAgain').addEventListener('click', function () { closeSheet(); OFF.man = null; offStart(true); });
+        document.getElementById('offAgain').addEventListener('click', function () { closeSheet(); offStart(); });
         document.getElementById('offCheck').addEventListener('click', async function () {
           var out = document.getElementById('offCheckOut');
-          if (out) out.textContent = 'بنفحص…';
+          if (out) out.textContent = 'بنفحص كل ملف…';
           try {
             if (!OFF.man) OFF.man = await (await fetch('data/offline.manifest.json')).json();
-            var files = OFF.man.files || [], bad = 0;
-            for (var i = 0; i < files.length; i++) if (!(await offCached(files[i]))) bad++;
-            if (out) out.textContent = bad ? (ar(bad) + ' ملف ناقص · دوس «نزّل الناقص»') : 'كل الملفات موجودة وسليمة';
-          } catch (e) { if (out) out.textContent = 'الفحص محتاج نت أول مرة'; }
+            var files = OFF.man.files || [];
+            var cache = await offTarget();
+            var have = 0, bytes = 0, bad = [];
+            for (var i = 0; i < files.length; i++) {
+              if (await offPresent(cache, files[i])) { have++; bytes += files[i].b; } else bad.push(files[i]);
+            }
+            if (out) out.textContent = bad.length
+              ? (ar(have) + ' من ' + ar(files.length) + ' ملف موجود · ناقص ' + ar(bad.length) + ' · دوس «نزّل الناقص»')
+              : ('كل الملفات موجودة وسليمة · ' + ar(have) + ' ملف · ' + offMb(bytes));
+            var sh = document.getElementById('offShSub');
+            if (sh) sh.textContent = ar(have) + ' من ' + ar(files.length) + ' ملف · ' + offMb(bytes);
+            var row2 = document.getElementById('offSetMeta');
+            if (row2) row2.textContent = offMb(bytes) + ' · ' + ar(have) + ' من ' + ar(files.length) + ' ملف';
+            if (!bad.length) offLS(OFF_META, JSON.stringify({ v: (OFF.man.v || '1'), total: bytes, count: files.length, at: Date.now() }));
+          } catch (e) { if (out) out.textContent = 'الفحص محتاج نت أول مرة عشان يجيب القايمة'; }
         });
       }
     );
@@ -15625,12 +15754,9 @@ function offSettingsRow() {
   function boot() {
     try { offSettingsRow(); } catch (e) {}
     var seen = offSeen();
-    var meta = null;
-    try { meta = JSON.parse(offLS(OFF_META) || 'null'); } catch (e) {}
-    if (seen && meta && meta.v === seen) return; /* النسخة دي على الجهاز خلاص */
+    if (seen) return; /* النسخة دي اتأكدت خلاص */
     offGate();
-    /* بنستنى الـ sw يبقى جاهز عشان نكتب في نفس الكاش اللي بيقرا منه */
-    var go = function () { offStart(false); };
+    var go = function () { offStart(); };
     if (navigator.serviceWorker && navigator.serviceWorker.ready) {
       navigator.serviceWorker.ready.then(function () { setTimeout(go, 60); }).catch(go);
       setTimeout(function () { if (!OFF.running && !OFF.man) go(); }, 4000);
