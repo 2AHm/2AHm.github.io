@@ -8037,7 +8037,15 @@ function openCard(entry, fromEl) {
       entry.__loading = 1;
       corpusPart(lazy.c, lazy.k, function (part) {
         entry.__loading = 0;
-        if (!part) { if (bodyEl) bodyEl.innerHTML = '<p class="crd-load">محتاج نت أول مرة عشان يفتح الباب ده.</p>'; return; }
+        if (!part) {
+          if (bodyEl) {
+            var off = (typeof navigator !== 'undefined' && navigator.onLine === false);
+            bodyEl.innerHTML = off
+              ? '<p class="crd-load">الباب ده لسه ما نزلش على الجهاز.<br>من الإعدادات › «المحتوى على الجهاز» › «نزّل الناقص».</p>'
+              : '<p class="crd-load">محتاج نت أول مرة عشان يفتح الباب ده.</p>';
+          }
+          return;
+        }
         var b = (part && part[String(lazy.n)]) ? part[String(lazy.n)] : (part && part.b ? part.b : []);
         entry.ar = b.map(function (x) { return x[2] ? toAr(x[2]) + ' · ' + x[1] : x[1]; });
         entry.arKind = b.map(function (x) { return x[0]; });
@@ -14687,17 +14695,26 @@ function corpusIndex(name, cb) {
 function corpusPart(name, key, cb) {
   var k = name + ':' + key;
   if (__PART[k]) return cb(__PART[k]);
-  fetch('data/' + name + '/' + key + '.json').then(function (r) {
-    if (!r.ok) throw new Error('http ' + r.status);
-    return r.text();
-  }).then(function (t) {
+  var url = 'data/' + name + '/' + key + '.json';
+  function take(t) {
     __PART[k] = JSON.parse(t);
     if (++__PARTN > __PARTCAP) {
       for (var kk in __PART) { delete __PART[kk]; break; }
       __PARTN = 0;
     }
     cb(__PART[k]);
-  }).catch(function () { cb(null); });
+  }
+  fetch(url).then(function (r) {
+    if (!r.ok) throw new Error('http ' + r.status);
+    return r.text();
+  }).then(take).catch(function () {
+    /* الـ sw ممكن يكون لسه على نسخة قديمة؛ بنسأل الكاش بنفسنا قبل ما نستسلم */
+    if (typeof caches === 'undefined') { cb(null); return; }
+    caches.match(url).then(function (m) {
+      if (!m) { cb(null); return; }
+      return m.text().then(take).catch(function () { cb(null); });
+    }).catch(function () { cb(null); });
+  });
 }
 
 /* التفسير */
@@ -15459,10 +15476,7 @@ function offHide() {
 }
 
 /* ---- الكاش: نفس كاش النصوص اللي الـ sw بيقرا منه ---- */
-function offCacheName() {
-  if (OFF.man && OFF.man.v) return 'rafiq-data-' + OFF.man.v;
-  return 'rafiq-data-local';
-}
+function offCacheName() { return 'rafiq-data'; }
 function offOpenCache() { return caches.open(offCacheName()); }
 
 function offLabel(u) {
