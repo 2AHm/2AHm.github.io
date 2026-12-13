@@ -282,11 +282,16 @@ body.printing #printPage{display:block}
 @media print{
   body.printing > *:not(#printPage){display:none !important}
   body.printing{background:#fff !important}
-  #printPage{display:block !important; padding:34px 30px; color:#1a1a1a; background:#fff;
+  /* الورقة بنفس هوامش صفحة القارئ، والذيل ملزوق في الهامش السفلي */
+  #printPage{display:flex !important; flex-direction:column;
+    box-sizing:border-box; min-height:269mm; padding:0 4mm;
+    color:#1a1a1a; background:#fff;
     font-family:'RafiqNum','Amiri',serif; font-size:25px; line-height:2.15}
-  #printPage h1{font-family:var(--font-display); font-size:33px; margin:0 0 18px; text-align:center; color:#111}
-  #printPage p{margin:0 0 14px; text-align:justify}
-  #printPage .pp-foot{margin-top:26px; font-size:12px; color:#888; text-align:center}
+  #printPage h1{font-family:var(--font-display); font-size:33px; margin:0 0 20px;
+    text-align:right; color:#111; line-height:1.5}
+  #printPage p{margin:0 0 14px; text-align:justify; text-align-last:right; -webkit-text-align-last:right}
+  #printPage .pp-foot{margin-top:auto; padding-top:8mm; font-size:13px; color:#8a8a8a;
+    text-align:right; break-inside:avoid; page-break-inside:avoid}
 }
 </style>
 <style>
