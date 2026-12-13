@@ -13964,6 +13964,93 @@ function openTafsirIndex() {
 function openRiyad() {
   riyadEnsure(function (ok) { if (ok) openRiyadNow(); else __corpusSorry(); });
 }
+
+/* ============================================================
+   زرار الرجوع في الموبايل
+   العقد مع الغلاف (الـ APK) والتصفح: window.RafiqBack.handle()
+   بترجع true لو قفلت حاجة، وfalse لو مفيش حاجة تتقفل (ساعتها الغلاف يقفل التطبيق).
+   الترتيب: الورقة المفتوحة، وبعدين الكارت، وبعدين المصحف يرجع للمكتبة،
+   وبعدين أي شاشة ترجع للرئيسية.
+   ============================================================ */
+(function () {
+  function on(el) { return !!(el && el.classList && el.classList.contains('on')); }
+  function screenNow() {
+    var s = document.querySelector('.screen.on');
+    return s ? s.id.replace(/^s-/, '') : 'home';
+  }
+  function edOpen() { return on(document.getElementById('editor')); }
+  function crdOpen() { return on(document.getElementById('crd')); }
+  function sheetOpen() { return on(document.getElementById('sheetWrap')); }
+
+  function handle() {
+    /* ١) محرّر الخواطر */
+    if (edOpen()) { try { closeEditor(); } catch (e) {} return true; }
+    /* ٢) كارت النص أو الاقتباس */
+    if (crdOpen()) { try { crdClose(); } catch (e) {} return true; }
+    /* ٣) أي ورقة مفتوحة فوق الشاشة */
+    if (sheetOpen()) { try { closeSheet(); } catch (e) {} return true; }
+    /* ٤) المصحف: نفس مسار زرار الرجوع اللي جوّاه (قراءة ← فهرس ← المكتبة) */
+    if (screenNow() === 'mushaf') {
+      var mb = document.getElementById('mfBack');
+      if (mb) { try { mb.click(); return true; } catch (e) {} }
+      try { showScreen('read'); } catch (e) {}
+      return true;
+    }
+    /* ٥) أي شاشة تانية ترجع للرئيسية */
+    if (screenNow() !== 'home') { try { showScreen('home'); } catch (e) {} return true; }
+    return false;
+  }
+
+  window.RafiqBack = { handle: handle };
+
+  /* ===== نفس السلوك في المتصفح: بنحط علامة في الهيستوري لكل مستوى ===== */
+  var guard = false, quiet = 0;
+  function level() {
+    var n = 0;
+    if (edOpen()) n++;
+    if (crdOpen()) n++;
+    if (sheetOpen()) n++;
+    if (screenNow() !== 'home') n++;
+    return n;
+  }
+  function arm() {
+    if (guard) return;
+    guard = true;
+    try { history.pushState({ rafiqBack: 1 }, ''); } catch (e) { guard = false; }
+  }
+  function disarm() {
+    if (!guard) return;
+    guard = false;
+    quiet++;
+    try { history.back(); } catch (e) { quiet = Math.max(0, quiet - 1); }
+  }
+  function sync() {
+    if (level() > 0) arm(); else disarm();
+  }
+  window.RafiqBack.sync = sync;
+
+  window.addEventListener('popstate', function () {
+    if (quiet > 0) { quiet--; return; }
+    guard = false;                 /* المتصفح شال العلامة بنفسه */
+    try { handle(); } catch (e) {}
+    sync();                        /* لو لسه فيه مستوى مفتوح، نحرسه من تاني */
+  });
+
+  /* بنتابع الفتح والقفل من غير ما نلمس كل دالة: تغيّر الكلاس هو الإشارة */
+  function watch() {
+    var mo = new MutationObserver(function () { setTimeout(sync, 0); });
+    ['sheetWrap', 'crd', 'editor'].forEach(function (id) {
+      var e = document.getElementById(id);
+      if (e) mo.observe(e, { attributes: true, attributeFilter: ['class'] });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.screen'), function (s) {
+      mo.observe(s, { attributes: true, attributeFilter: ['class'] });
+    });
+    sync();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch);
+  else watch();
+})();
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
 function initPdfEngine() {
