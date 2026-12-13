@@ -5262,7 +5262,48 @@ function renderQuotes() {
     }
   });
 
-  var made = [mine, bank];
+  var quranZone = zoneBlock({
+    title: 'اقتباسات قرآنية',
+    sub: (S.qSaves || []).length ? ar(S.qSaves.length) + ' آية' : 'لسه فاضي',
+    build: function (body) {
+      var list = (S.qSaves || []).slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+      if (!list.length) {
+        body.appendChild(el('div', 'lib-empty', '<span class="em-title">لسه مفيش آيات محفوظة</span>في المصحف أو في الوِرد، اضغط على رقم الآية، وفيها زرار «حفظ الآية»، وهتلاقيها هنا وتفتح على مكانها في المصحف.'));
+        return;
+      }
+      list.forEach(function (v) {
+        body.appendChild(objectCard({
+          num: ar(v.a),
+          title: 'سورة ' + quranSurahName(v.s) + ' · آية ' + ar(v.a),
+          sub: String(v.t || '').slice(0, 90),
+          onOpen: function () { openMushaf({ s: v.s, from: v.a }); }
+        }));
+      });
+    }
+  });
+
+  var hadithZone = zoneBlock({
+    title: 'اقتباسات حديثية',
+    sub: (S.hSaves || []).length ? ar(S.hSaves.length) + ' حديث' : 'لسه فاضي',
+    build: function (body) {
+      var list = (S.hSaves || []).slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+      if (!list.length) {
+        body.appendChild(el('div', 'lib-empty', '<span class="em-title">لسه مفيش أحاديث محفوظة</span>في رياض الصالحين، اضغط على الحديث نفسه، وفيها زرار «حفظ الحديث»، وهتلاقيه هنا ويفتح على بابه.'));
+        return;
+      }
+      list.forEach(function (v) {
+        var e = (EN_LIB.entries || []).filter(function (x) { return x.id === v.b; })[0];
+        body.appendChild(objectCard({
+          num: v.n || '',
+          title: (e ? e.title : 'رياض الصالحين') + (v.n ? ' · حديث ' + v.n : ''),
+          sub: String(v.t || '').slice(0, 90),
+          onOpen: function () { if (e) openCard(e, null); }
+        }));
+      });
+    }
+  });
+
+  var made = [quranZone, hadithZone, mine, bank];
   made.forEach(function (z) {
     z.querySelector('.lib-head').addEventListener('click', function () {
       var was = z.classList.contains('open');
@@ -5270,6 +5311,8 @@ function renderQuotes() {
       if (!was) z.classList.add('open');
     });
   });
+  box.appendChild(quranZone);
+  box.appendChild(hadithZone);
   box.appendChild(mine);
   box.appendChild(bank);
 }
@@ -7254,6 +7297,17 @@ function openCard(entry, fromEl) {
       if (k === 0) return '<p class="ry-text">' + esc(p) + '</p>';
       return '<p>' + esc(p) + '</p>';
     }).join('');
+    if (entry.arKind && typeof riyadHadithTap === 'function') {
+      Array.prototype.forEach.call(body.querySelectorAll('p.ry-hadith'), function (pp) {
+        pp.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var txt = pp.textContent || '';
+          var m = txt.match(/^([\u0660-\u0669]+)\s*\u00b7\s*/);
+          var num = m ? m[1] : '';
+          riyadHadithTap(entry, num, m ? txt.slice(m[0].length) : txt);
+        });
+      });
+    }
   } else {
     body.dir = 'ltr'; body.lang = 'en';
     body.innerHTML = built.html;
@@ -9281,6 +9335,24 @@ function openRiyad() {
     }
     if (tries++ < 12) setTimeout(pick, 40);
   })();
+}
+
+
+/* ===== حفظ الحديث: اضغط على الحديث في الباب ===== */
+function riyadSavedHadiths() { if (!S.hSaves) S.hSaves = []; return S.hSaves; }
+function riyadToggleHadith(e, num, text) {
+  var list = riyadSavedHadiths(), id = e.id + '#' + num, i = -1;
+  for (var k = 0; k < list.length; k++) if (list[k].id === id) i = k;
+  if (i >= 0) { list.splice(i, 1); return false; }
+  list.push({ id: id, b: e.id, n: num, t: text, at: Date.now() });
+  return true;
+}
+function riyadHadithTap(e, num, text) {
+  var added = riyadToggleHadith(e, num, text);
+  try { if (typeof save === 'function') save(); else if (typeof saveNow === 'function') saveNow(); } catch (err) {}
+  if (typeof toast === 'function') {
+    toast(added ? 'الحديث اتحفظ · هتلاقيه في اقتباساتي' : 'الحديث اتشال من المحفوظ');
+  }
 }
 
 /* التركيب + زر المكتبة */
