@@ -7530,7 +7530,7 @@ function crdInkBind(cv) {
   cv.addEventListener('pointerdown', function (ev) {
     if (!CRD_INK.mode) return;
     ev.preventDefault();
-    cv.setPointerCapture(ev.pointerId);
+    try { cv.setPointerCapture(ev.pointerId); } catch (e) {}
     const p = pt(ev);
     if (CRD_INK.mode === 'pen') {
       CRD_INK.drawing = true;
