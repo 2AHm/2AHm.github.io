@@ -784,9 +784,11 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .pomo-free input[type=number]{-moz-appearance:textfield; appearance:textfield}
 
 /* ===== الحفظ التلقائي ===== */
-#autoNote{position:fixed; left:50%; transform:translateX(-50%); top:74px; z-index:95; display:none; align-items:center; gap:10px;
+#autoNote{position:fixed; left:50%; transform:translateX(-50%); bottom:calc(96px + env(safe-area-inset-bottom)); z-index:95; display:none; align-items:center; gap:10px;
+  max-width:86vw}
   background:var(--ink); color:var(--bg); font-size:12.5px; padding:9px 10px 9px 16px; border-radius:22px; box-shadow:0 8px 24px -14px rgba(0,0,0,.6)}
 #autoNote.on{display:flex}
+body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
 .an-undo{background:rgba(255,255,255,.16); color:var(--bg); border:0; font-family:inherit; font-size:12.5px; padding:6px 12px; border-radius:16px}
 #saveWarn{position:fixed; left:12px; right:12px; top:74px; z-index:96; display:none; align-items:center; gap:10px;
   background:#2A2119; color:#F6EDE1; font-size:12.5px; line-height:1.7; padding:12px 14px; border-radius:14px; box-shadow:0 10px 30px -16px rgba(0,0,0,.7)}
@@ -1167,6 +1169,9 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
         <div class="together" id="together"><span class="tdot"></span><span id="togetherTxt"></span></div>
         <div class="together-ms" id="togetherMs" hidden></div>
       </div>
+      <button class="icon-btn" id="globalSearchBtn" aria-label="دوّر في كل حاجة">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      </button>
       <button class="icon-btn" data-open-settings aria-label="الإعدادات">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="21" height="21">
           <circle cx="12" cy="12" r="3.2"></circle>
@@ -5463,6 +5468,7 @@ function coll() {
   if (!Array.isArray(c.folders)) c.folders = [];
   if (!c.notes || typeof c.notes !== 'object') c.notes = {};
   if (!c.folderOf || typeof c.folderOf !== 'object') c.folderOf = {};
+  if (!Array.isArray(c.texts)) c.texts = [];
   return c;
 }
 function ikey(kind, key) { return kind + '|' + key; }
@@ -5506,7 +5512,7 @@ function favItems() {
     const isImg = m.type === 'image';
     out.push({
       kind: 'mine', key: m.id, at: m.at, mine: m, isImage: isImg,
-      title: isImg ? (m.name || 'صورة') : clipWords(m.text, 110), by: '', sub: ''
+      title: isImg ? (m.title || 'صورة') : clipWords(m.text, 110), by: '', sub: ''
     });
   });
   out.forEach((it) => {
@@ -5579,6 +5585,7 @@ function openItemEdit(it) {
   const box = isMine ? it.mine : null;
   let folder = isMine ? (box.folder || '') : folderOf(it.kind, it.key);
   openSheet(sheetHead(isMine ? 'كتابتي' : 'الحاجة المحفوظة', it.title || '') +
+    (isMine && it.isImage ? '<div class="field"><label>اسم الصورة</label><input class="sheet-ta" id="edTitle" style="min-height:0;height:44px" value="' + esc(box.title || 'صورة') + '"></div>' : '') +
     (isMine && !it.isImage ? '<div class="field"><label>النص</label><textarea class="sheet-ta" id="edText">' + esc(box.text) + '</textarea></div>' : '') +
     '<div class="field"><label>ملاحظة</label><textarea class="sheet-ta" id="edNote" placeholder="اكتب اللي عايزه عنها">' + esc(isMine ? (box.note || '') : noteOf(it.kind, it.key)) + '</textarea></div>' +
     '<div class="field"><label>المجلد</label><div class="t-actions wrap" id="edFolders"></div></div>' +
@@ -5592,6 +5599,7 @@ function openItemEdit(it) {
       $('#edSave', sh).addEventListener('click', () => {
         if (isMine) {
           if (!it.isImage && $('#edText', sh)) box.text = ($('#edText', sh).value || '').trim() || box.text;
+          if (it.isImage && $('#edTitle', sh)) box.title = ($('#edTitle', sh).value || '').trim() || 'صورة';
           box.note = ($('#edNote', sh).value || '').trim();
           box.folder = folder;
         } else {
@@ -5657,7 +5665,7 @@ function pasteCut(folderId) {
 }
 
 function openImageView(item) {
-  openSheet(sheetHead(item.mine.name || 'صورة', ''), (sh) => {
+  openSheet(sheetHead(item.mine.title || 'صورة', ''), (sh) => {
     const box = el('div', '');
     box.style.cssText = 'width:100%; border-radius:12px; overflow:hidden; background:var(--line)';
     const im = el('img', '');
@@ -5673,12 +5681,123 @@ function addImageFile(file, folder) {
   const id = 'm' + Date.now();
   const blobKey = 'img-' + id;
   putBlob(blobKey, file).then(() => {
-    coll().mine.push({ id: id, type: 'image', text: '', name: file.name || 'صورة', note: '', folder: folder || '', blob: blobKey, at: Date.now() });
+    coll().mine.push({ id: id, type: 'image', text: '', title: 'صورة', name: file.name || '', note: '', folder: folder || '', blob: blobKey, at: Date.now() });
     saveNow();
     closeSheet();
     openFavs();
     noteSaved('الصورة اتحفظت', true);
   }).catch(() => noteSaved('مقدرتش أحفظ الصورة'));
+}
+
+/* بحث واحد بيدوّر في كل حاجة: المكتبة، الاقتباسات، كتاباته، ملاحظاته، ومهامه */
+function globalHits(q) {
+  const ql = (q || '').toLowerCase();
+  const hit = (x) => (x || '').toLowerCase().indexOf(ql) > -1;
+  const out = [];
+  (EN_LIB.entries || []).forEach((e) => {
+    const body = [].concat(e.ar || [], e.en || []).join(' ');
+    if (hit(e.title) || hit(e.by) || hit(body)) {
+      out.push({ label: 'من المكتبة', title: e.title || '', sub: [e.by, e.zone].filter(Boolean).join(' · '), open: () => openCard(e, null) });
+    }
+  });
+  QUOTE_BANK.forEach((x) => {
+    if (hit(x.text) || hit(x.author) || hit(x.source)) {
+      out.push({ label: 'اقتباس', title: clipWords(x.text, 90), sub: [x.author, x.source].filter(Boolean).join(' · '), open: () => openQuoteCard(x) });
+    }
+  });
+  coll().mine.forEach((m) => {
+    if (hit(m.text) || hit(m.note) || hit(m.name)) {
+      out.push({
+        label: 'من كتاباتي', title: clipWords(m.text || m.name, 90), sub: m.note || '',
+        open: m.type === 'image' ? null : () => openQuoteCard({ text: m.text, author: 'من كتاباتي', source: '' })
+      });
+    }
+  });
+  (S.tasks || []).forEach((x) => {
+    if (hit(x.text)) out.push({ label: x.done ? 'مهمة خلصتها' : 'مهمة مفتوحة', title: x.text, sub: '', open: null });
+  });
+  return out.slice(0, 60);
+}
+
+function openTextEditor(edit) {
+  const isNew = !edit;
+  openSheet(sheetHead(isNew ? 'نص من عندك' : 'تعديل النص', 'ينزل في المكتبة في قسم «نصوصي»') +
+    '<div class="field"><label>العنوان</label><input class="sheet-ta" id="txTitle" style="min-height:0;height:44px" value="' + esc(isNew ? '' : edit.title) + '"></div>' +
+    '<div class="field"><label>النص</label><textarea class="sheet-ta" id="txBody" placeholder="اكتب أو الزق النص هنا">' + esc(isNew ? '' : (edit.ar || []).join('\n\n')) + '</textarea></div>' +
+    '<div class="field"><label>الكاتب (اختياري)</label><input class="sheet-ta" id="txBy" style="min-height:0;height:44px" value="' + esc(isNew ? '' : (edit.by || '')) + '"></div>' +
+    '<button class="btn wide" id="txSave">احفظ</button>' +
+    (isNew ? '' : '<button class="t-quiet" id="txDel">امسح النص</button>'),
+    (sh) => {
+      $('#txSave', sh).addEventListener('click', () => {
+        const title = ($('#txTitle', sh).value || '').trim();
+        const body = ($('#txBody', sh).value || '').trim();
+        const by = ($('#txBy', sh).value || '').trim();
+        if (!title || !body) { noteSaved('العنوان والنص لازم'); return; }
+        if (isNew) {
+          coll().texts.push({ id: 'tx' + Date.now(), title: title, body: body, by: by, at: Date.now() });
+        } else {
+          edit.title = title; edit.body = body; edit.by = by;
+        }
+        saveNow();
+        closeSheet();
+        openLibrary();
+        noteSaved('اتحفظ في المكتبة', true);
+      });
+      const d = $('#txDel', sh);
+      if (d) d.addEventListener('click', () => {
+        coll().texts = coll().texts.filter((x) => x.id !== edit.id);
+        saveNow();
+        closeSheet();
+        openLibrary();
+      });
+    });
+}
+
+function myTextsAsEntries() {
+  return coll().texts.map((x) => ({
+    id: x.id, title: x.title, by: x.by || '', zone: 'نصوصي', rtl: true,
+    ar: [x.body], en: [], kind: 'text', mine: true
+  }));
+}
+
+function openGlobalSearch() {
+  openSheet(sheetHead('دوّر في كل حاجة', 'المكتبة، الاقتباسات، كتاباتك، ملاحظاتك، ومهامك') +
+    '<input class="sheet-ta" id="gsInput" type="search" dir="auto" placeholder="اكتب كلمة…" style="min-height:0;height:46px;margin-bottom:12px">' +
+    '<div class="lib-list" id="gsList"></div>',
+    (sh) => {
+      const inp = $('#gsInput', sh), host = $('#gsList', sh);
+      let st = null;
+      const draw = () => {
+        const q = (inp.value || '').trim();
+        host.innerHTML = '';
+        if (q.length < 2) {
+          host.appendChild(el('div', 'empty', '<span class="em-title">اكتب حرفين على الأقل</span>هيدوّر في كل حاجة في رفيق.'));
+          return;
+        }
+        const hits = globalHits(q);
+        if (!hits.length) {
+          host.appendChild(el('div', 'empty', '<span class="em-title">مفيش حاجة بالكلمة دي</span>جرّب كلمة تانية.'));
+          return;
+        }
+        host.appendChild(el('div', 'lib-num', ar(hits.length) + ' نتيجة'));
+        hits.forEach((h) => {
+          const card = el('button', 'lib-card');
+          card.innerHTML =
+            '<div class="lib-num">' + esc(h.label) + '</div>' +
+            '<div class="lib-t" dir="auto">' + esc(h.title) + '</div>' +
+            (h.sub ? '<div class="lib-by">' + esc(h.sub) + '</div>' : '');
+          if (h.open) {
+            card.addEventListener('click', () => { closeSheet(); h.open(); });
+          } else {
+            card.style.opacity = '.8';
+          }
+          host.appendChild(card);
+        });
+      };
+      inp.addEventListener('input', () => { clearTimeout(st); st = setTimeout(draw, 180); });
+      draw();
+      setTimeout(() => inp.focus(), 120);
+    });
 }
 
 function openFavs() {
@@ -5812,8 +5931,10 @@ function openLibrary() {
     '<input class="sheet-ta" id="libSearch" type="search" dir="auto" placeholder="دوّر على قصة أو كاتب…" style="min-height:0;height:46px;margin-bottom:12px">' +
     '<div class="lib-list" id="libList"></div>' +
     '<div class="lib-list" id="libResults"></div>' +
-    '<button class="t-quiet" id="libFavs">المفضلة</button>' +
-    '<button class="t-quiet" id="libManage">الأقسام والأسماء</button>',
+    '<div class="t-actions wrap" style="margin-top:10px">' +
+      '<button class="chip" id="libFavs">المفضلة</button>' +
+      '<button class="chip" id="libManage">الأقسام والأسماء</button>' +
+    '</div>',
     sh => {
       const list = $('#libList', sh);
       const addZone = (label, build) => {
@@ -5856,6 +5977,31 @@ function openLibrary() {
       });
       const fv = $('#libFavs', sh);
       if (fv) fv.addEventListener('click', () => { closeSheet(); openFavs(); });
+      /* نصوصي: قسم لوحده فوق الأقسام المنسّقة */
+      const mineEntries = myTextsAsEntries();
+      const mineWrap = el('div', 'lib-sec' + (mineEntries.length ? '' : ' open'));
+      const mineHead = el('button', 'lib-head', '<span>نصوصي' + (mineEntries.length ? ' (' + ar(mineEntries.length) + ')' : '') + '</span><span class="lib-car">›</span>');
+      const mineBody = el('div', 'lib-body');
+      cardList(mineBody, mineEntries);
+      const addTx = el('button', 'chip', '+ نص من عندي');
+      addTx.addEventListener('click', () => openTextEditor(null));
+      mineBody.appendChild(addTx);
+      if (mineEntries.length) {
+        mineEntries.forEach((e, k) => {
+          const ed2 = el('span', 'lib-fav', '\u270e');
+          ed2.style.cssText = 'position:absolute; top:10px; left:44px; width:27px; height:27px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; color:var(--ink3)';
+          ed2.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); openTextEditor(coll().texts[k]); });
+          const cards = mineBody.querySelectorAll('.lib-card');
+          if (cards[k]) cards[k].appendChild(ed2);
+        });
+      }
+      mineHead.addEventListener('click', () => {
+        const was = mineWrap.classList.contains('open');
+        Array.prototype.forEach.call(list.querySelectorAll('.lib-sec'), (x) => x.classList.remove('open'));
+        if (!was) mineWrap.classList.add('open');
+      });
+      mineWrap.appendChild(mineHead); mineWrap.appendChild(mineBody);
+      list.insertBefore(mineWrap, list.firstChild);
       const mg = $('#libManage', sh);
       if (mg) mg.addEventListener('click', openLibAdmin);
       const inp = $('#libSearch', sh), res = $('#libResults', sh);
@@ -7614,12 +7760,14 @@ function openSheet(html, setup) {
   const sh = $('#sheet');
   sh.innerHTML = '<div class="sheet-grab"></div>' + html;
   $('#sheetWrap').classList.add('on');
+  document.body.classList.add('sh-open');
   document.body.style.overflow = 'hidden';
   if (setup) setup(sh);
 }
 var sheetCloseHook = null;
 function closeSheet() {
   $('#sheetWrap').classList.remove('on');
+  document.body.classList.remove('sh-open');
   if (!$('#editor').classList.contains('on')) document.body.style.overflow = '';
   var f = sheetCloseHook; sheetCloseHook = null;
   if (f) { try { f(); } catch (e) {} }
@@ -8023,6 +8171,9 @@ function bind() {
     const v = parseInt(e.target.value, 10);
     if (!isNaN(v) && v > 0) { statsDays = Math.min(3650, v); renderStats(); }
   });
+
+  const gsb = $('#globalSearchBtn');
+  if (gsb) gsb.addEventListener('click', () => openGlobalSearch());
 
   // نسخة احتياطية: كل حاجة في ملف واحد
   function blobToDataURL(bl) {
