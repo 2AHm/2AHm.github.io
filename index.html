@@ -927,8 +927,15 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
   opacity:.8; cursor:pointer; text-align:start; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .az-src-full{font-size:14px; line-height:1.9; color:var(--ink2); direction:rtl}
 /* أقسام زيادة تحت الصباح والمساء: سطور هادية، مش كنترول تاني */
+.busy-pill{position:fixed; inset-inline:0; bottom:calc(78px + env(safe-area-inset-bottom)); margin:auto; width:max-content;
+  display:none; align-items:center; gap:8px; padding:8px 14px; border-radius:999px; background:var(--paper);
+  border:1px solid var(--line); box-shadow:0 6px 20px rgba(90,70,40,.10); font-size:12px; color:var(--ink2); z-index:60; pointer-events:none}
+.busy-pill.on{display:inline-flex}
+.busy-dot{width:9px; height:9px; border-radius:50%; border:1.5px solid var(--accent); border-top-color:transparent; animation:busySpin .9s linear infinite}
+@keyframes busySpin{to{transform:rotate(360deg)}}
 .lib-where{display:block; font-size:11px; color:var(--ink3); margin-top:3px}
 .toc-resume{margin:2px 0 6px}
+.toc-grp2{margin:8px 2px 2px; border-bottom:none; color:var(--ink2)}
 .toc-grp{font-size:11.5px; color:var(--ink3); margin:16px 2px 4px; padding-bottom:6px; border-bottom:1px solid var(--line)}
 .toc-list{max-height:none}
 .toc-row{display:flex; align-items:baseline; gap:10px; width:100%; background:none; border:0; border-bottom:1px solid var(--line);
@@ -7265,7 +7272,7 @@ function openLibrary() {
           if (z.subs.length) {
             addSubs(body, z.subs, z.name);
           } else {
-            cardListChunked(body, EN_LIB.entries.filter(e => e.zone === z.name));
+            cardListChunked(body, EN_LIB.entries.filter(e => e.zone === z.name && ((e.ar || []).length + (e.en || []).length) > 0));
           }
         });
         try {
@@ -14439,6 +14446,23 @@ function renderDayLine() {
    ============================================================ */
 var __CORPUS = {}, __corpusBusy = {}, __corpusDone = {};
 
+/* مؤشّر تحميل صغير: الكتاب الكبير بياخد وقت على الموبايل،
+   والتطبيق مينفعش يبان واقف في الوقت ده. */
+var __busyEl = null, __busyN = 0;
+function corpusBusy(on, label) {
+  __busyN = Math.max(0, __busyN + (on ? 1 : -1));
+  if (!__busyEl) {
+    __busyEl = document.createElement('div');
+    __busyEl.className = 'busy-pill';
+    __busyEl.innerHTML = '<i class="busy-dot"></i><span class="busy-txt">بيفتح…</span>';
+    document.body.appendChild(__busyEl);
+  }
+  var t = __busyEl.querySelector('.busy-txt');
+  if (t && label) t.textContent = label;
+  __busyEl.classList.toggle('on', __busyN > 0);
+}
+var __CORPUS_LABEL = { riyad: 'بيفتح رياض الصالحين…', tafsir: 'بيفتح التفسير…', hayat: 'بيفتح حياة الصحابة…', jawahir: 'بيفتح جواهر الأدب…', raheeq: 'بيفتح الرحيق المختوم…' };
+
 /* الملف بيتقرا كـ JSON خام: JSON.parse بيعمل ١٢ مللي بدل ~٣٠٠ مللي
    لسكربت فيه نفس النص جوه string كبير. ولو الصفحة مفتوحة من ملف
    من غير fetch، بنرجع لملف السكربت القديم. */
@@ -14446,6 +14470,7 @@ function corpusLoad(name, cb) {
   if (__CORPUS[name]) return cb(true);
   if (__corpusBusy[name]) { __corpusBusy[name].push(cb); return; }
   __corpusBusy[name] = [cb];
+  try { corpusBusy(true, __CORPUS_LABEL[name] || 'بيفتح…'); } catch (e) {}
   var done = false;
   function finish(ok) {
     if (done) return;
@@ -14453,6 +14478,7 @@ function corpusLoad(name, cb) {
     __corpusDone[name] = !!ok;
     var q = __corpusBusy[name] || [];
     __corpusBusy[name] = null;
+    try { corpusBusy(false); } catch (e) {}
     for (var i = 0; i < q.length; i++) { try { q[i](!!ok); } catch (e) {} }
   }
   function legacy() {
@@ -14747,24 +14773,51 @@ function openBookToc(key, title, subline) {
       '<div class="toc-list" id="tocList"></div>';
     openSheet(head, function (sh) {
       var list = $('#tocList', sh);
+      /* ٤٢٤ باب في قايمة واحدة = بناء ثقيل مرة واحدة. بنرسم ٤٠ وكل ما ينزل يزيد ٤٠. */
       var paint = function (q) {
         list.innerHTML = '';
         var ql = (q || '').trim();
+        var rows = [];
         groups.forEach(function (gr) {
           var items = gr.items.filter(function (e) { return !ql || (e.title || '').indexOf(ql) > -1; });
           if (!items.length) return;
-          list.appendChild(el('div', 'toc-grp', esc(gr.name)));
+          rows.push({ grp: gr.name });
           items.forEach(function (e, ix) {
+            var hasText = ((e.ar || []).length + (e.en || []).length) > 0;
+            rows.push(hasText ? { e: e, ix: ix } : { grp: e.title, sub: 1 });
+          });
+        });
+        if (!rows.length) { list.appendChild(el('div', 'area-note', 'مفيش باب بالاسم ده.')); return; }
+        var at = 0;
+        var add = function (n) {
+          for (var k = 0; k < n && at < rows.length; k++, at++) {
+            var row = rows[at];
+            if (row.grp) { list.appendChild(el('div', 'toc-grp' + (row.sub ? ' toc-grp2' : ''), esc(row.grp))); continue; }
+            var e = row.e;
             var b = el('button', 'toc-row');
             b.type = 'button';
-            b.innerHTML = '<span class="toc-n">' + ar(ix + 1) + '</span>' +
+            b.innerHTML = '<span class="toc-n">' + ar(row.ix + 1) + '</span>' +
               '<span class="toc-t">' + esc(e.title || '') + '</span>' +
               (e.bkPage ? '<span class="toc-p">ص ' + ar(e.bkPage) + '</span>' : '');
             b.addEventListener('click', function () { closeSheet(); openCard(e, null); });
             list.appendChild(b);
-          });
-        });
-        if (!list.children.length) list.appendChild(el('div', 'area-note', 'مفيش باب بالاسم ده.'));
+          }
+        };
+        add(40);
+        if (at >= rows.length) return;
+        if (typeof IntersectionObserver !== 'function') { add(rows.length); return; }
+        (function watch() {
+          if (at >= rows.length) return;
+          var anchor = list.lastElementChild;
+          if (!anchor) return;
+          var io = new IntersectionObserver(function (recs) {
+            var hit = false;
+            for (var i = 0; i < recs.length; i++) if (recs[i].isIntersecting) hit = true;
+            if (!hit) return;
+            io.disconnect(); add(40); watch();
+          }, { rootMargin: '500px 0px' });
+          io.observe(anchor);
+        })();
       };
       paint('');
       var inp = $('#tocSearch', sh);
