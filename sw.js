@@ -1,11 +1,16 @@
 /* رفيق — service worker
    القاعدة: الصفحة نفسها دايمًا من الشبكة لو موجودة، والكاش بس لو مفيش نت. */
-const CACHE = 'rafiq-b9e3dada';
+const CACHE = 'rafiq-ec086202';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './icon-180.png'];
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).catch(() => {}));
+  /* التحميل الأول لازم يتخطى كاش المتصفح، وإلا الكاش الجديد بيتعمر من index.html قديم */
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
+      .catch(() => {})
+  );
 });
 
 self.addEventListener('activate', (e) => {
@@ -24,7 +29,7 @@ self.addEventListener('fetch', (e) => {
 
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'reload' })
         .then((res) => { caches.open(CACHE).then((c) => c.put(req, res.clone())); return res; })
         .catch(() => caches.match(req).then((m) => m || caches.match('./index.html')))
     );
