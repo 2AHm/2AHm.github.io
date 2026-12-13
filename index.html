@@ -3795,8 +3795,9 @@ function quoteLang(q) {
   var t = quoteSourceText(q);
   return (hasLatin(t) && !hasArabic(t)) ? 'en' : 'ar';
 }
-/* النص اللي بيتعرض في أي قايمة: الأصل لو الاقتباس مترجم */
-function quoteFaceText(q) { return quoteSourceText(q); }
+/* النص اللي بيتعرض في أي قايمة: العربي دايمًا، عشان القايمة تتقرا.
+   العدّ بالكلمات بيفضل على الأصل (quoteSourceText) — النص بيتحسب مرة واحدة. */
+function quoteFaceText(q) { return String((q && q.text) || ''); }
 function quoteFaceLatin(q) { var t = quoteFaceText(q); return hasLatin(t) && !hasArabic(t); }
 function allCardEntries() {
   var out = ((typeof EN_LIB !== 'undefined' && EN_LIB.entries) || []).slice();
@@ -6261,14 +6262,26 @@ function renderBankQuote() {
     /* اقتباس أصله بلغة تانية: الأصل هو اللي بيتقرا الأول وبحجم النص الأساسي،
        والترجمة العربية تحته أهدى. النص بيتحسب مرة واحدة، في لغته الأصلية. */
     if (q.translated && q.original) {
-      const origEl = el('div', 'q-line latin' + ((q.original || '').length > 100 ? ' t-long' : ''), esc(q.original));
+      /* العربي هو السطر اللي بيتقرا، والأصل الإنجليزي بزرار هادي تحته */
+      const arEl = el('div', 'q-line' + ((q.text || '').length > 100 ? ' t-long' : ''), esc(q.text));
+      arEl.dir = 'rtl';
+      arEl.addEventListener('click', () => openQuoteCard(q));
+      box.appendChild(arEl);
+      const altWrap = el('div', 'q-alt');
+      const altBtn = el('button', 't-quiet', 'الأصل');
+      altBtn.type = 'button';
+      const origEl = el('div', 'q-tr latin', esc(q.original));
       origEl.dir = 'ltr';
+      origEl.style.display = 'none';
       origEl.addEventListener('click', () => openQuoteCard(q));
-      box.appendChild(origEl);
-      const trEl = el('div', 'q-tr', esc(q.text));
-      trEl.dir = 'rtl';
-      trEl.addEventListener('click', () => openQuoteCard(q));
-      box.appendChild(trEl);
+      altBtn.addEventListener('click', () => {
+        const closed = origEl.style.display === 'none';
+        origEl.style.display = closed ? '' : 'none';
+        altBtn.textContent = closed ? 'إخفاء الأصل' : 'الأصل';
+      });
+      altWrap.appendChild(altBtn);
+      altWrap.appendChild(origEl);
+      box.appendChild(altWrap);
     } else {
       const titleCls = 'q-line' + ((q.text || '').length > 100 ? ' t-long' : '');
       const qTextEl = el('div', titleCls, esc(q.text));
@@ -7680,11 +7693,13 @@ function openQuoteCard(q) {
   /* الأصل بلغته هو متن الكارت، والترجمة العربية في شيت «الترجمة» تحته */
   const hasOrig = !!(q.translated && q.original);
   const isQuran = /سورة/.test(by);
+  /* العربي هو اللي بيتقرا، والأصل الإنجليزي تحت زرار «الأصل» */
   openCard({
     id: '__quote', kind: 'quote', section: 'قليل اليوم', title: '',
     by: by, note: '', vocab: [],
-    rtl: !hasOrig,
+    rtl: true,
     quran: isQuran,
+    alt: hasOrig ? 'الأصل' : '',
     ar: [q.text || ''],
     en: hasOrig ? [q.original] : []
   }, null);
@@ -7835,8 +7850,14 @@ function openCard(entry, fromEl) {
   } else { notes.innerHTML = ''; notes.style.display = 'none'; }
   const tr = $('#crdTrBody');
   const arFull = !!(entry.arFull || ((entry.en || []).length && (entry.ar || []).length === (entry.en || []).length));
-  tr.innerHTML = (entry.full && !arFull ? '<div class="crd-tr-lbl">ملخص بالعربية</div>' : '') +
-    (entry.ar || []).map((p) => '<p>' + esc(p) + '</p>').join('');
+  if (entry.alt && (entry.en || []).length) {
+    /* اقتباس أصله إنجليزي: العربي هو المتن، والأصل هنا تحت زرار «الأصل» */
+    tr.innerHTML = '<div class="crd-tr-lbl">' + esc(entry.alt) + '</div>' +
+      (entry.en || []).map((p) => '<p dir="ltr" style="text-align:left">' + esc(p) + '</p>').join('');
+  } else {
+    tr.innerHTML = (entry.full && !arFull ? '<div class="crd-tr-lbl">ملخص بالعربية</div>' : '') +
+      (entry.ar || []).map((p) => '<p>' + esc(p) + '</p>').join('');
+  }
   const qNext = $('#crdQNext', crdEl), qStar = $('#crdQStar', crdEl), qRead = $('#crdQRead', crdEl);
   if (entry.kind === 'quote') {
     qNext.style.display = '';
@@ -7876,8 +7897,9 @@ function openCard(entry, fromEl) {
     if (typeof crdInkOpen === 'function') crdInkOpen(inkKey);
   } catch (e) {}
   const trBtn = $('#crdTr', crdEl);
-  trBtn.style.display = (!rtlBody && (entry.ar || []).length) ? '' : 'none';
-  trBtn.textContent = (entry.full && !arFull) ? 'ملخص' : 'الترجمة';
+  const hasAlt = !!(entry.alt && (entry.en || []).length);
+  trBtn.style.display = (hasAlt || (!rtlBody && (entry.ar || []).length)) ? '' : 'none';
+  trBtn.textContent = hasAlt ? entry.alt : ((entry.full && !arFull) ? 'ملخص' : 'الترجمة');
   if (entry.full && entry.src) {
     body.insertAdjacentHTML('beforeend',
       '<div class="crd-src"><span class="crd-src-k">النص الكامل</span> ' +
