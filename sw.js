@@ -4,16 +4,20 @@
    الـ sw.js اتغير: بيعمل كاش جديد باسم البيلد الجديد ويجهّز فيه الصفحة.
    الملفات التقيلة (النص، التفسير، رياض، الاقتباسات، الخطوط) ليها كاش ثابت
    مش بيتمسح مع كل بيلد، وبتتحدث في الخلفية بهدوء. */
-const CACHE = 'rafiq-9b177e2b';
-const DATA = 'rafiq-data-1';
+const CACHE = 'rafiq-72f311d2';
+const DATA = 'rafiq-data-5df0c9aa';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './icon-180.png'];
+/* نص المصحف وبنك الاقتباسات محتاجينهم من أول فتحة، فبنحفظهم مع التثبيت.
+   التفسير ورياض بيتحفظوا أول ما يتفتحوا (في isData تحت). */
+const BOOT_DATA = ['./data/banks.js', './data/quran.js'];
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
   e.waitUntil(
-    caches.open(CACHE)
-      .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
-      .catch(() => {})
+    Promise.all([
+      caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))),
+      caches.open(DATA).then((c) => c.addAll(BOOT_DATA.map((u) => new Request(u))))
+    ]).catch(() => {})
   );
 });
 
@@ -53,18 +57,15 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  /* نص المصحف والتفسير والاقتباسات والخطوط: كاش ثابت + تحديث في الخلفية */
+  /* نص المصحف والتفسير والاقتباسات والخطوط: كاش ثابت على نسخة النصوص.
+     مش بنعيد تحميلهم في كل فتح: اسم الكاش بيتغير بس لما الملفات نفسها تتغير. */
   if (isData(url)) {
     e.respondWith(
       caches.open(DATA).then((c) =>
-        c.match(req).then((m) => {
-          const net = fetch(req).then((res) => {
-            if (res && res.ok) c.put(req, res.clone());
-            return res;
-          }).catch(() => null);
-          if (m) { e.waitUntil(net); return m; }
-          return net.then((res) => res || new Response('', { status: 504 }));
-        })
+        c.match(req).then((m) => m || fetch(req).then((res) => {
+          if (res && res.ok) c.put(req, res.clone());
+          return res;
+        }).catch(() => m || new Response('', { status: 504 })))
       )
     );
     return;
