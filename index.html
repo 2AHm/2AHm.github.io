@@ -5283,6 +5283,7 @@ function toggleFav(kind, key) {
   const m = favMap(kind);
   if (m[key]) { delete m[key]; return false; }
   m[key] = Date.now();
+  if (typeof revEnsure === 'function') revEnsure(kind, key);
   return true;
 }
 function favStar(kind, key, after, side) {
@@ -5339,7 +5340,7 @@ function renderBankQuote() {
     const qrow = el('div', '');
     qrow.style.cssText = 'position:relative; display:flex; align-items:center; justify-content:space-between; gap:10px';
     qrow.appendChild(el('div', 't-eyebrow', 'قليل اليوم'));
-    qrow.appendChild(favStar('quote', quoteKey(q), null, 'left'));
+    qrow.appendChild(favStar('quote', quoteKey(q), () => renderToday(), 'left'));
     qrow.appendChild(readCircle('quote', quoteKey(q), (on) => {
       if (!on) return;
       const tq = todayState();
@@ -5377,6 +5378,8 @@ function renderBankQuote() {
     }));
     acts.appendChild(quietLine('المجموعات', () => openGroupsSheet()));
     acts.appendChild(quietLine('المفضلة', () => openFavs()));
+    const rc = revCount();
+    if (rc) acts.appendChild(quietLine('مراجعة النهاردة · ' + ar(rc), () => openReview()));
     box.appendChild(acts);
   }
   todayQuiet(box);
@@ -5798,6 +5801,95 @@ function openGlobalSearch() {
       draw();
       setTimeout(() => inp.focus(), 120);
     });
+}
+
+/* ===== مراجعة زي Anki: كل اقتباس محفوظ بيرجع في وقته ===== */
+var REV_DAYS = [1, 3, 7, 21, 60];
+function revMap() {
+  if (!S.rev || typeof S.rev !== 'object') S.rev = {};
+  return S.rev;
+}
+function revK(kind, key) { return kind + '|' + key; }
+function revEnsure(kind, key) {
+  const m = revMap(), k = revK(kind, key);
+  if (!m[k]) m[k] = { i: 0, due: Date.now(), last: 0 };
+  return m[k];
+}
+function revDueList() {
+  const now = Date.now(), out = [];
+  const q = favMap('quote');
+  Object.keys(q).forEach((k) => {
+    const e = revEnsure('quote', k);
+    if (e.due <= now) {
+      const item = QUOTE_BANK.filter((x) => quoteKey(x) === k)[0];
+      if (item) out.push({ kind: 'quote', key: k, quote: item, text: item.text, by: [item.author, item.source].filter(Boolean).join(' · ') });
+    }
+  });
+  coll().mine.forEach((m) => {
+    if (m.type === 'image') return;
+    const e = revEnsure('mine', m.id);
+    if (e.due <= now) out.push({ kind: 'mine', key: m.id, mine: m, text: m.text, by: 'من كتاباتي' });
+  });
+  return out;
+}
+function revCount() { return revDueList().length; }
+function revAnswer(kind, key, good) {
+  const DAY = 86400000;
+  const e = revEnsure(kind, key);
+  if (good) {
+    e.due = Date.now() + REV_DAYS[Math.min(e.i || 0, REV_DAYS.length - 1)] * DAY;
+    e.i = Math.min((e.i || 0) + 1, REV_DAYS.length - 1);
+  } else {
+    e.i = Math.max(0, (e.i || 0) - 1);
+    e.due = Date.now() + DAY;
+  }
+  e.last = Date.now();
+  saveNow();
+}
+
+function openReview() {
+  let list = revDueList();
+  let idx = 0;
+  const draw = (sh) => {
+    const host = $('#revHost', sh);
+    if (!host) return;
+    host.innerHTML = '';
+    if (!list.length) {
+      host.appendChild(el('div', 'empty', '<span class="em-title">خلصت مراجعة النهاردة</span>اللي حفظته هيرجع لك في وقته، واحد واحد.'));
+      return;
+    }
+    if (idx >= list.length) idx = 0;
+    const it = list[idx];
+    const card = el('div', 'q-page');
+    card.appendChild(el('div', 't-eyebrow', 'مراجعة · ' + ar(idx + 1) + ' من ' + ar(list.length)));
+    const q = el('div', 'q-line' + ((it.text || '').length > 100 ? ' t-long' : ''));
+    q.dir = 'auto';
+    q.textContent = it.text || '';
+    card.appendChild(q);
+    if (it.by) card.appendChild(el('div', 't-portion', esc(it.by)));
+    host.appendChild(card);
+    const acts = el('div', 't-actions');
+    const good = el('button', 'chip on', 'حفظتها');
+    good.addEventListener('click', () => {
+      revAnswer(it.kind, it.key, true);
+      list = revDueList();
+      idx = 0;
+      draw(sh);
+      renderToday();
+    });
+    const bad = el('button', 'chip', 'مش متأكد');
+    bad.addEventListener('click', () => {
+      revAnswer(it.kind, it.key, false);
+      idx = idx + 1;
+      if (idx >= list.length) { list = revDueList(); idx = 0; }
+      draw(sh);
+      renderToday();
+    });
+    acts.appendChild(good);
+    acts.appendChild(bad);
+    host.appendChild(acts);
+  };
+  openSheet(sheetHead('مراجعة النهاردة', 'اللي حفظته بيرجع في وقته') + '<div id="revHost"></div>', (sh) => draw(sh));
 }
 
 function openFavs() {
