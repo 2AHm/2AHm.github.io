@@ -619,7 +619,7 @@ html[data-theme="ink"] .page.p-custom .entry-text{text-shadow:0 1px 14px rgba(0,
 
 /* ---------- مكتبتي ---------- */
 .lib-head{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:2px}
-.lib-actions{display:flex; gap:8px}
+.lib-actions{display:flex; gap:8px; margin-bottom:14px}
 .shelf{margin-top:16px; display:flex; flex-direction:column; gap:12px}
 .book{display:flex; align-items:stretch; gap:12px; padding:13px 14px; border-radius:16px; background:var(--card); border:1px solid var(--line); box-shadow:var(--shadow); width:100%; text-align:right}
 .book .spine{width:8px; border-radius:4px; background:var(--accent); opacity:.5; flex:none}
@@ -974,7 +974,11 @@ body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
 .crd-scroll{position:absolute; inset:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain}
 .crd-page{position:relative; min-height:100%; margin:0 auto; padding:0 20px 120px; max-width:620px;
   background:var(--paper); background-image:var(--paper-tex); background-repeat:repeat; transform-origin:center top}
-.crd-head{position:sticky; top:0; z-index:3; display:flex; align-items:center; justify-content:space-between; gap:12px;
+/* صفحة محدودة: الكارت بيخلص وبعده خلفية، مش صفحة ماشية لآخر الشاشة */
+.crd:not(.crd-short) .crd-page{min-height:0; padding-bottom:26px; margin-bottom:104px;
+  border-radius:0 0 20px 20px; box-shadow:0 12px 26px rgba(60,45,30,.07)}
+.crd:not(.crd-short) .crd-tail{margin-top:30px}
+.crd-head{position:sticky; top:0; z-index:7; display:flex; align-items:center; justify-content:space-between; gap:12px;
   padding:13px 0 9px; font-size:10.5px; color:var(--ink3); background:linear-gradient(to bottom, var(--paper) 72%, rgba(0,0,0,0))}
 .crd-head .crd-sec{flex:1; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .crd-head .crd-sec-t{direction:ltr; unicode-bidi:isolate}
@@ -6008,7 +6012,16 @@ function cardList(host, items) {
     }, 'inline'));
     chead.appendChild(cctl);
     card.insertBefore(chead, card.firstChild);
-    card.addEventListener('click', () => { closeSheet(); openCard(e, card); });
+    card.addEventListener('click', () => {
+      /* مكانه في المكتبة قبل ما تتقفل، عشان «رجوع» ترجعه لنفس الباب */
+      try {
+        const sh = document.getElementById('sheet');
+        const op = document.querySelector('.lib-sec.open .lib-head');
+        window.__libPos = { y: sh ? Math.round(sh.scrollTop || 0) : 0, sec: op ? op.textContent.trim() : '' };
+      } catch (err) {}
+      /* المكتبة تفضل مفتوحة ورا الباب، فـ«رجوع» ترجعه لنفس الباب ونفس المكان */
+      openCard(e, card);
+    });
     host.appendChild(card);
   });
 }
@@ -7084,6 +7097,7 @@ function rdBuild() {
         '<span class="crd-sec" id="crdSec"></span>' +
         '<span class="crd-zoom"><button class="crd-fsb" id="crdFsDown" aria-label="تصغير الخط" dir="ltr">ح−</button><button class="crd-fsb" id="crdFsUp" aria-label="تكبير الخط" dir="ltr">ح+</button>' +
           '<button class="crd-fsb crd-inkb" id="crdPen" aria-label="قلم على الاقتباس" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg></button>' +
+          '<button class="crd-fsb crd-inkb" id="crdHl" aria-label="هايلايتر على الاقتباس" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17l7-7 3 3-7 7H7z"></path><path d="M13 5l6 6"></path><path d="M4 21h16"></path></svg></button>' +
           '<button class="crd-fsb crd-inkb" id="crdErase" aria-label="استيكة على الاقتباس" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 12 8l7 7-4 4H7z"></path><path d="M20 20h-9"></path></svg></button></span>' +
       '</div>' +
       '<div class="crd-mid" id="crdMid">' +
@@ -7111,11 +7125,13 @@ function rdBuild() {
   sheet.innerHTML = '<div class="crd-grab"></div><div class="crd-sheet-scroll"><div class="crd-tr-body" id="crdTrBody"></div></div>';
   document.body.appendChild(sheet);
   crdEl = wrap;
+  try { crdLibWatch(); } catch (e) {}
   $('#crdClose', wrap).addEventListener('click', () => crdClose());
   back.addEventListener('click', () => rdSheet(false));
   $('#crdTr', wrap).addEventListener('click', () => rdSheet(!crdState.sheet));
-  const penB = $('#crdPen', wrap), erB = $('#crdErase', wrap);
+  const penB = $('#crdPen', wrap), erB = $('#crdErase', wrap), hlB = $('#crdHl', wrap);
   if (penB) penB.addEventListener('click', (ev) => { ev.stopPropagation(); crdInkSetMode('pen'); });
+  if (hlB) hlB.addEventListener('click', (ev) => { ev.stopPropagation(); crdInkSetMode('hl'); });
   if (erB) erB.addEventListener('click', (ev) => { ev.stopPropagation(); crdInkSetMode('erase'); });
   $('#crdScroll', wrap).addEventListener('scroll', crdFolio, { passive: true });
   $('#crdQNext', wrap).addEventListener('click', () => {
@@ -7269,6 +7285,44 @@ function crdFit() {
   if (need <= sc.clientHeight) crdEl.classList.add('crd-short');
 }
 
+/* مكانه في المكتبة قبل ما يفتح الباب، عشان «رجوع» ترجعه لنفس المكان */
+function crdLibWatch() {
+  /* بنسجّل آخر مكان في المكتبة وهو بيتسكرول، عشان الشيت بيتصفّر لما الباب يفتح */
+  const sh = document.getElementById('sheet');
+  if (!sh || sh.__crdWatch) return;
+  sh.__crdWatch = 1;
+  sh.addEventListener('scroll', function () {
+    if (!crdState.open) crdState.libScroll = Math.round(sh.scrollTop || 0);
+  }, { passive: true });
+}
+function crdLibSnapshot() {
+  if (window.__libPos) { const p = window.__libPos; window.__libPos = null; return p; }
+  crdLibWatch();
+  const sh = document.getElementById('sheet');
+  if (!sh || getComputedStyle(sh).display === 'none') return null;
+  const open = document.querySelector('.lib-sec.open .lib-head');
+  const y = crdState.libScroll || Math.round(sh.scrollTop || 0);
+  return { y: y, sec: open ? open.textContent.trim() : '' };
+}
+function crdLibRestore(snap) {
+  if (!snap) return;
+  const apply = function () {
+    const secs = Array.prototype.slice.call(document.querySelectorAll('.lib-sec'));
+    let target = null;
+    secs.forEach(function (z) { const h = z.querySelector('.lib-head'); if (h && h.textContent.trim() === snap.sec) target = z; });
+    if (target && !target.classList.contains('open')) { const h = target.querySelector('.lib-head'); if (h) h.click(); }
+    const sh = document.getElementById('sheet'); if (sh) sh.scrollTop = snap.y;
+  };
+  const sh0 = document.getElementById('sheet');
+  const visible = sh0 && getComputedStyle(sh0).display !== 'none';
+  /* الباب بيفتح على المكتبة مقفولة، فبنرجّع المكتبة زي ما كانت وبنوقف على نفس الباب */
+  if (!visible && typeof openLibrary === 'function') {
+    openLibrary();
+    setTimeout(apply, 140); setTimeout(apply, 420); setTimeout(apply, 800);
+    return;
+  }
+  apply(); setTimeout(apply, 200); setTimeout(apply, 520);
+}
 function openCard(entry, fromEl) {
   rdBuild();
   /* اللي اتقرأ بيتعلم مقروء ومايرجعش للمقدمة،
@@ -7277,6 +7331,7 @@ function openCard(entry, fromEl) {
   if (entry.zone && fromEl && fromEl.classList && fromEl.classList.contains('home-page')) {
     const t = todayState(); t.enPick = entry.id; t.enShift = 0; saveNow();
   }
+  if (!crdState.open && !crdState.libSnap) crdState.libSnap = crdLibSnapshot();
   crdState.entry = entry;
   const body = $('#crdBody', crdEl), title = $('#crdTitle', crdEl), by = $('#crdBy', crdEl);
   const note = $('#crdNote', crdEl), notes = $('#crdNotes', crdEl), sec = $('#crdSec', crdEl);
@@ -7450,6 +7505,8 @@ function crdClose() {
     crdEl.classList.remove('on');
     crdState.open = false;
     document.body.style.overflow = '';
+    const snap = crdState.libSnap; crdState.libSnap = null;
+    crdLibRestore(snap);
     page.style.transition = ''; page.style.transform = ''; page.style.opacity = '';
   };
   if (reduce) { done(); return; }
@@ -7495,6 +7552,11 @@ function crdInkStrokes(key) {
   if (!Array.isArray(m[key])) m[key] = [];
   return m[key];
 }
+function crdHlStrokes(key) {
+  if (!S.qhl || typeof S.qhl !== 'object') S.qhl = {};
+  if (!Array.isArray(S.qhl[key])) S.qhl[key] = [];
+  return S.qhl[key];
+}
 function crdInkCanvas() {
   const page = document.querySelector('#crdPage');
   if (!page) return null;
@@ -7518,18 +7580,28 @@ function crdInkRender() {
   const g = cv.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
-  const strokes = crdInkStrokes(CRD_INK.key);
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#A9714A';
+  const paint = function (list) {
+    list.forEach(function (st) {
+      if (!st || st.length < 4) return;
+      g.beginPath();
+      g.moveTo(st[0] * w, st[1] * h);
+      for (let i = 2; i < st.length; i += 2) g.lineTo(st[i] * w, st[i + 1] * h);
+      g.stroke();
+    });
+  };
   g.lineCap = 'round'; g.lineJoin = 'round';
-  g.strokeStyle = 'var(--accent)';
-  g.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#A9714A';
+  /* الهايلايتر الأول وتحته القلم: شفاف وبيضرب في الورق، فالكلام يفضل مقروء تحته */
+  g.globalCompositeOperation = 'multiply';
+  g.globalAlpha = 0.34;
+  g.strokeStyle = accent;
+  g.lineWidth = 15;
+  paint(crdHlStrokes(CRD_INK.key));
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = 1;
+  g.strokeStyle = accent;
   g.lineWidth = 2.2;
-  strokes.forEach(function (st) {
-    if (!st || st.length < 4) return;
-    g.beginPath();
-    g.moveTo(st[0] * w, st[1] * h);
-    for (let i = 2; i < st.length; i += 2) g.lineTo(st[i] * w, st[i + 1] * h);
-    g.stroke();
-  });
+  paint(crdInkStrokes(CRD_INK.key));
 }
 function crdInkBind(cv) {
   const pt = (ev) => {
@@ -7541,10 +7613,10 @@ function crdInkBind(cv) {
     ev.preventDefault();
     try { cv.setPointerCapture(ev.pointerId); } catch (e) {}
     const p = pt(ev);
-    if (CRD_INK.mode === 'pen') {
+    if (CRD_INK.mode === 'pen' || CRD_INK.mode === 'hl') {
       CRD_INK.drawing = true;
       CRD_INK.cur = [p[0], p[1]];
-      crdInkStrokes(CRD_INK.key).push(CRD_INK.cur);
+      (CRD_INK.mode === 'pen' ? crdInkStrokes : crdHlStrokes)(CRD_INK.key).push(CRD_INK.cur);
       crdInkRender();
     } else {
       CRD_INK.drawing = true;
@@ -7555,7 +7627,7 @@ function crdInkBind(cv) {
     if (!CRD_INK.drawing || !CRD_INK.mode) return;
     ev.preventDefault();
     const p = pt(ev);
-    if (CRD_INK.mode === 'pen') {
+    if (CRD_INK.mode === 'pen' || CRD_INK.mode === 'hl') {
       if (!CRD_INK.cur) CRD_INK.cur = [p[0], p[1]];
       CRD_INK.cur.push(p[0], p[1]);
       crdInkRender();
@@ -7579,24 +7651,26 @@ function crdInkErase(nx, ny) {
   const w = page.clientWidth, h = page.scrollHeight;
   const x = nx * w, y = ny * h;
   const th = 16;
-  const list = crdInkStrokes(CRD_INK.key);
   let removed = false;
-  for (let i = list.length - 1; i >= 0; i--) {
-    const st = list[i];
-    let hit = false;
-    for (let j = 0; j + 3 < st.length; j += 2) {
-      if (annSegDist(x, y, st[j] * w, st[j + 1] * h, st[j + 2] * w, st[j + 3] * h) < th) { hit = true; break; }
+  [crdInkStrokes(CRD_INK.key), crdHlStrokes(CRD_INK.key)].forEach(function (list) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const st = list[i];
+      let hit = false;
+      for (let j = 0; j + 3 < st.length; j += 2) {
+        if (annSegDist(x, y, st[j] * w, st[j + 1] * h, st[j + 2] * w, st[j + 3] * h) < th) { hit = true; break; }
+      }
+      if (!hit && st.length >= 2) {
+        if (Math.hypot(x - st[0] * w, y - st[1] * h) < th) hit = true;
+      }
+      if (hit) { list.splice(i, 1); removed = true; }
     }
-    if (!hit && st.length >= 2) {
-      if (Math.hypot(x - st[0] * w, y - st[1] * h) < th) hit = true;
-    }
-    if (hit) { list.splice(i, 1); removed = true; }
-  }
+  });
   if (removed) crdInkRender();
 }
 function crdInkPaintButtons() {
-  const pen = document.querySelector('#crdPen'), er = document.querySelector('#crdErase');
+  const pen = document.querySelector('#crdPen'), er = document.querySelector('#crdErase'), hl = document.querySelector('#crdHl');
   if (pen) pen.classList.toggle('on', CRD_INK.mode === 'pen');
+  if (hl) hl.classList.toggle('on', CRD_INK.mode === 'hl');
   if (er) er.classList.toggle('on', CRD_INK.mode === 'erase');
   const cv = document.querySelector('.crd-inkcv');
   if (cv) cv.classList.toggle('draw', !!CRD_INK.mode);
@@ -10123,8 +10197,6 @@ function oriPaint(mode) {
 function oriInit() {
   var bridge = oriBridge();
   if (!bridge && !oriSupported()) return;
-  if (bridge) { oriSave(oriNow()); oriPaint(); }
-  else { oriLock(oriPref()); }
   var b = el('button', 'ori-btn');
   b.id = 'oriBtn';
   b.type = 'button';
@@ -10147,6 +10219,11 @@ function oriInit() {
       else toast('المتصفح مش بيسمح بالتدوير من جوه الصفحة — اقفل الدوران من الموبايل');
     });
   });
+  /* الزر مش بيظهر غير لو الدوران شغّال فعلاً — مفيش زرار بيفتح رسالة رفض */
+  /* الزر بيفتح بس لما يكون فيه جسر أصلي بيدوّر فعلاً.
+     في المتصفح الدوران ممنوع من جوه الصفحة، فمفيش زرار بيقعد يرفض. */
+  if (!bridge) return;
+  oriSave(oriNow());
   document.body.appendChild(b);
   oriPaint();
 }
