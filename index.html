@@ -225,8 +225,15 @@
 .pill.ghost{background:transparent; border-color:var(--line); color:var(--ink2)}
 
 /* ===== ميعاد المهمة ===== */
+.tk-due-row{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:8px 0 0 34px}
 .tk-due{font-size:11px; color:var(--accent-ink); letter-spacing:.01em; white-space:nowrap}
 .tk-due-n{font-size:10.5px; color:var(--ink3); white-space:nowrap}
+
+.ses-times{display:flex; gap:10px; margin-bottom:12px}
+.ses-times .field{flex:1}
+.ses-bar{padding:2px 0 10px}
+.ses-bar-t{position:relative; height:9px; border-radius:6px; background:var(--line); overflow:hidden}
+.ses-bar-s{position:absolute; top:0; bottom:0; background:var(--accent); opacity:.75; border-radius:3px}
 </style>
 <style>
 /* ============ رفيق — كل التنسيق مضمّن هنا ============ */
@@ -1153,11 +1160,11 @@ body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
 .tk-card:active{transform:scale(.985); box-shadow:0 1px 2px rgba(59,56,51,.05)}
 .tk-card.fin{transform:scale(.955); opacity:.3}
 .tk-text{font-size:15px; line-height:1.62; word-break:break-word}
-.tk-meta{display:flex; align-items:center; gap:10px; margin-top:10px; font-size:10.5px; color:var(--ink3)}
+.tk-meta{display:flex; flex-wrap:wrap; align-items:center; gap:10px; row-gap:6px; margin-top:10px; font-size:10.5px; color:var(--ink3); max-width:100%}
 .tk-meta i{width:3px; height:3px; border-radius:50%; background:var(--rule2); flex:none}
 .tk-sz{background:transparent; border:0; padding:0; font-family:inherit; font-size:10.5px; color:var(--ink3); cursor:pointer}
 .tk-sz:active{color:var(--accent)}
-.tk-timer{margin-inline-start:auto; background:transparent; border:0; padding:2px 0 2px 2px; color:var(--ink3); display:flex; align-items:center; cursor:pointer}
+.tk-timer{margin-inline-start:auto; background:transparent; border:0; padding:2px 0 2px 2px; color:var(--ink3); display:flex; align-items:center; cursor:pointer; flex:none; max-width:100%}
 .tk-timer svg{width:14px; height:14px}
 .tk-card.done{background:none; background-image:none; box-shadow:none; padding:9px 2px 9px 0; margin:0; border-radius:0; cursor:default;
   border-bottom:1px solid var(--line); animation:softIn .38s var(--ease)}
@@ -10541,6 +10548,8 @@ function sesRecord(sc, secs) {
     secs: Math.max(1, Math.round(secs)),
     at: Date.now()
   };
+  row.end = row.at;
+  row.start = row.at - row.secs * 1000;
   sesList().push(row);
   S.sesCur = null;
   sesSave();
@@ -10610,7 +10619,8 @@ function sesSheet() {
       var days = ['الأحد', 'الاتنين', 'التلاتا', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
       var months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
       html += '<div class="ses-day"><div class="ses-day-h"><span>' + days[d.getDay()] + ' ' + ar(d.getDate()) + ' ' + months[d.getMonth()] + '</span>' +
-        '<span class="ses-day-t">' + sesFmt(total) + '</span></div>';
+        '<span class="ses-day-t">' + sesFmt(total) + '</span></div>' +
+        '<div class="ses-bar-slot" data-day="' + k + '"></div>';
       rows.forEach(function (r) {
         html += '<div class="ses-row" data-sid="' + esc(r.id) + '"><div class="ses-row-m"><span class="ses-row-n" dir="auto">' + esc(r.name || 'جلسة') + '</span>' +
           (r.taskId && sesTaskName(r.taskId) ? '<span class="ses-row-t" dir="auto">' + esc(sesTaskName(r.taskId)) + '</span>' : '') +
@@ -10623,6 +10633,12 @@ function sesSheet() {
   openSheet(
     sheetHead('الجلسات', list.length ? ar(list.length) + ' جلسة' : 'كل جلسة باسمها') + sesStats() + html,
     function (sh) {
+      /* شريط اليوم بيتحط بعد ما الشيت يفتح */
+      Array.prototype.forEach.call(sh.querySelectorAll('.ses-bar-slot'), function (slot) {
+        var k = slot.getAttribute('data-day');
+        var rowsForDay = list.filter(function (r) { return sesDayKey(r.at) === k; });
+        if (rowsForDay.length) slot.appendChild(sesDayBar(rowsForDay));
+      });
       sh.addEventListener('click', function (ev) {
         var b = ev.target.closest ? ev.target.closest('[data-edit]') : null;
         if (!b) return;
@@ -10641,25 +10657,61 @@ function sesDigits(v) {
     .replace(/[^0-9]/g, '');
 }
 
+function sesHM(ts) {
+  var d = new Date(ts);
+  var h = d.getHours(), m = d.getMinutes();
+  return ar(h < 10 ? h : h) + ':' + ar((m < 10 ? '0' : '') + m);
+}
+
+function sesParseHM(txt, baseTs) {
+  var m = String(txt || '').replace(/[\u0660-\u0669]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); }).match(/(\d{1,2})\s*[:٫.]?\s*(\d{0,2})/);
+  if (!m) return null;
+  var h = parseInt(m[1], 10), mi = m[2] ? parseInt(m[2], 10) : 0;
+  if (h > 23 || mi > 59) return null;
+  var d = new Date(baseTs);
+  d.setHours(h, mi, 0, 0);
+  return d.getTime();
+}
+
 function sesEditSheet(row) {
-  var mins = Math.max(1, Math.round((row.secs || 0) / 60));
+  var base = row.at || Date.now();
+  var st = row.start || (base - (row.secs || 0) * 1000);
+  var en = row.end || base;
   openSheet(
     sheetHead('وقت الجلسة', row.name || 'جلسة') +
-    '<div class="sh-sub">عدّل اللي اتعدّ لو الحقيقة كانت غير كده.</div>' +
-    '<div class="field"><label>الدقايق</label>' +
-      '<input id="sesMins" type="text" inputmode="numeric" dir="ltr" value="' + ar(mins) + '"></div>' +
+    '<div class="sh-sub">عدّل البداية والنهاية لو الحقيقة كانت غير كده.</div>' +
+    '<div class="ses-times">' +
+      '<div class="field"><label>من</label><input id="sesFrom" type="text" inputmode="numeric" dir="ltr" value="' + sesHM(st) + '"></div>' +
+      '<div class="field"><label>لـ</label><input id="sesTo" type="text" inputmode="numeric" dir="ltr" value="' + sesHM(en) + '"></div>' +
+    '</div>' +
+    '<div class="field"><label>أو الدقايق</label><input id="sesMins" type="text" inputmode="numeric" dir="ltr" value="' + ar(Math.max(1, Math.round((row.secs || 0) / 60))) + '"></div>' +
     '<div class="sheet-actions"><button class="btn ghost" id="sesECancel">رجوع</button><button class="btn" id="sesESave">حفظ</button></div>',
     function () {
-      var inp = document.getElementById('sesMins');
+      var from = document.getElementById('sesFrom');
+      var to = document.getElementById('sesTo');
+      var mins = document.getElementById('sesMins');
       document.getElementById('sesECancel').addEventListener('click', closeSheet);
       document.getElementById('sesESave').addEventListener('click', function () {
-        var n = parseInt(sesDigits(inp.value), 10);
-        if (!n || n < 1) { toast('اكتب عدد الدقايق'); return; }
-        if (n > 600) { toast('ده وقت كبير أوي'); return; }
-        var secs = n * 60;
+        var secs = 0, s1 = null, e1 = null;
+        var a = sesParseHM(from.value, base), b = sesParseHM(to.value, base);
+        if (a !== null && b !== null) {
+          if (b <= a) b += 86400000;
+          s1 = a; e1 = b;
+          secs = Math.round((b - a) / 1000);
+        } else {
+          var n = parseInt(sesDigits(mins.value), 10);
+          if (!n || n < 1) { toast('اكتب الوقت'); return; }
+          if (n > 600) { toast('ده وقت كبير أوي'); return; }
+          secs = n * 60;
+          e1 = base;
+          s1 = base - secs * 1000;
+        }
+        if (secs < 60) { toast('أقل من دقيقة'); return; }
         var delta = secs - (row.secs || 0);
         row.secs = secs;
-        /* وقت المهمة بيتحرك مع الجلسة، عشان الأرقام تفضل متطابقة */
+        row.start = s1;
+        row.end = e1;
+        row.at = e1;
         if (row.taskId) {
           var t = (S.tasks || []).filter(function (x) { return x.id === row.taskId; })[0];
           if (t) t.spent = Math.max(0, (t.spent || 0) + delta);
@@ -10673,6 +10725,86 @@ function sesEditSheet(row) {
         sesSheet();
         try { renderTasks(); renderAreas(); } catch (e) {}
         toast('الوقت بقى ' + sesFmt(secs));
+      });
+    }
+  );
+}
+
+/* ---------- شريط اليوم: الجلسات على مدار اليوم، والفراغ بيتسجل ---------- */
+function sesDayBar(dayRows) {
+  var wrap = el('div', 'ses-bar');
+  var track = el('div', 'ses-bar-t');
+  wrap.appendChild(track);
+  var dayStart = dueMidnight((dayRows[0] || {}).at || Date.now());
+  dayRows.forEach(function (r) {
+    var s = r.start || ((r.at || 0) - (r.secs || 0) * 1000);
+    var e = r.end || r.at || s;
+    var a = Math.max(0, (s - dayStart) / 86400000);
+    var b = Math.min(1, (e - dayStart) / 86400000);
+    if (b <= a) return;
+    var seg = el('i', 'ses-bar-s');
+    seg.style.left = (a * 100) + '%';
+    seg.style.width = Math.max(1.2, (b - a) * 100) + '%';
+    track.appendChild(seg);
+  });
+  track.addEventListener('click', function (ev) {
+    var rect = track.getBoundingClientRect();
+    var frac = (ev.clientX - rect.left) / rect.width;
+    if (frac < 0 || frac > 1) return;
+    var at = dayStart + frac * 86400000;
+    sesNewAtSheet(at);
+  });
+  return wrap;
+}
+
+/* تسجيل جلسة في فراغ: البداية من المكان اللي دوس عليه */
+function sesNewAtSheet(at) {
+  var tasks = (S.tasks || []).filter(function (t) { return t && !t.done; }).slice(0, 30);
+  var rows = tasks.map(function (t) {
+    return '<button class="ses-task" type="button" data-tid="' + esc(t.id) + '">' +
+      '<span class="ses-task-t" dir="auto">' + esc(t.text || '') + '</span></button>';
+  }).join('');
+  openSheet(
+    sheetHead('سجّل جلسة', 'من ' + sesHM(at)) +
+    '<input class="sheet-ta ses-name" id="sesNewName" type="text" dir="auto" placeholder="اسم الجلسة" style="min-height:0;height:46px;margin-bottom:12px">' +
+    '<div class="ses-times">' +
+      '<div class="field"><label>من</label><input id="sesNewFrom" type="text" inputmode="numeric" dir="ltr" value="' + sesHM(at) + '"></div>' +
+      '<div class="field"><label>لـ</label><input id="sesNewTo" type="text" inputmode="numeric" dir="ltr" value="' + sesHM(at + 25 * 60000) + '"></div>' +
+    '</div>' +
+    (rows ? '<div class="ses-lbl">على مهمة</div><div class="ses-tasks" id="sesNewTasks">' + rows + '</div>' : '') +
+    '<div class="sheet-actions"><button class="btn ghost" id="sesNewCancel">رجوع</button><button class="btn" id="sesNewSave">سجّل</button></div>',
+    function (sh) {
+      var picked = '';
+      var box = document.getElementById('sesNewTasks');
+      if (box) box.addEventListener('click', function (ev) {
+        var b = ev.target.closest ? ev.target.closest('.ses-task') : null;
+        if (!b) return;
+        picked = b.getAttribute('data-tid');
+        Array.prototype.forEach.call(box.querySelectorAll('.ses-task'), function (x) { x.classList.toggle('on', x === b); });
+      });
+      document.getElementById('sesNewCancel').addEventListener('click', closeSheet);
+      document.getElementById('sesNewSave').addEventListener('click', function () {
+        var name = (document.getElementById('sesNewName').value || '').trim() || sesTaskName(picked) || 'جلسة';
+        var a = sesParseHM(document.getElementById('sesNewFrom').value, at);
+        var b2 = sesParseHM(document.getElementById('sesNewTo').value, at);
+        if (a === null || b2 === null) { toast('اكتب الوقت'); return; }
+        if (b2 <= a) b2 += 86400000;
+        var secs = Math.round((b2 - a) / 1000);
+        if (secs < 60) { toast('أقل من دقيقة'); return; }
+        var row = {
+          id: 'se' + Date.now().toString(36), name: name, taskId: picked || '',
+          areaId: '', itemId: '', secs: secs, at: b2, start: a, end: b2
+        };
+        sesList().push(row);
+        if (picked) {
+          var t = (S.tasks || []).filter(function (x) { return x.id === picked; })[0];
+          if (t) t.spent = (t.spent || 0) + secs;
+        }
+        sesSave();
+        closeSheet();
+        sesSheet();
+        try { renderTasks(); } catch (e) {}
+        toast('اتسجلت ' + sesFmt(secs));
       });
     }
   );
@@ -11355,16 +11487,13 @@ function dueSchedule(t) {
       var c = _card.apply(this, arguments);
       if (!t || !t.due || isDone || !c) return c;
       try {
+        /* سطر الميعاد لوحده تحت عنوان المهمة، مش مدموج في سطر الأزرار */
         var meta = c.querySelector('.tk-meta');
-        if (meta) {
-          var s = el('span', 'tk-due', esc(dueText(t.due)));
-          meta.insertBefore(el('i'), meta.firstChild || null);
-          meta.insertBefore(s, meta.firstChild);
-          if (t.dueNoAlert) {
-            var n = el('span', 'tk-due-n', 'التنبيه في نسخة الأندرويد');
-            meta.insertBefore(n, s.nextSibling);
-          }
-        }
+        var line = el('div', 'tk-due-row');
+        line.appendChild(el('span', 'tk-due', esc(dueText(t.due))));
+        if (t.dueNoAlert) line.appendChild(el('span', 'tk-due-n', 'التنبيه في نسخة الأندرويد'));
+        if (meta && meta.parentNode) meta.parentNode.insertBefore(line, meta);
+        else c.appendChild(line);
       } catch (e) {}
       return c;
     };
