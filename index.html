@@ -1064,6 +1064,34 @@ body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
 
 /* ===== الخاطرة: كتل في السياق ===== */
 .ed-flow{position:relative; z-index:2}
+#edAudio{display:none !important}
+.eb-aud{display:flex; align-items:center; gap:10px; flex:1; min-width:0; height:34px}
+.eb-aud-play{flex:none; width:30px; height:30px; border-radius:50%; border:1.5px solid var(--line2);
+  background:transparent; color:var(--ink2); display:flex; align-items:center; justify-content:center; padding:0; cursor:pointer}
+.eb-aud-play svg{width:14px; height:14px}
+.eb-aud-bar{position:relative; flex:1; min-width:40px; height:2px; border-radius:2px; background:var(--line2); cursor:pointer}
+.eb-aud-fill{position:absolute; inset-block:0; inset-inline-start:0; width:0; background:var(--accent); border-radius:2px}
+.eb-aud-time{flex:none; font-size:12px; color:var(--ink3); direction:ltr; min-width:34px; text-align:center}
+.eb-voice-row{position:relative; display:flex; align-items:center; gap:8px}
+.eb-drag{flex:none; width:28px; height:34px; display:flex; align-items:center; justify-content:center;
+  background:none; border:0; padding:0; color:var(--ink3); opacity:.5; cursor:grab; touch-action:none}
+.eb-drag svg{width:16px; height:16px}
+.eb-dragging{opacity:.75; box-shadow:0 8px 22px -14px rgba(0,0,0,.5); border-radius:10px; background:var(--paper)}
+.eb-rec{margin:14px 0}
+.eb-rec-sq{width:44px; height:44px; border-radius:12px; border:1.5px solid var(--line2); background:transparent;
+  color:var(--ink3); display:flex; align-items:center; justify-content:center; padding:0; cursor:pointer}
+.eb-rec-sq svg{width:19px; height:19px}
+.eb-rec.open .eb-rec-sq{display:none}
+.eb-rec-panel{display:none; border:1px solid var(--line); border-radius:14px; padding:14px; background:var(--paper); text-align:center}
+.eb-rec.open .eb-rec-panel{display:block}
+.eb-rec-panel .rec-clock{font-size:30px; color:var(--ink); direction:ltr}
+.eb-rec-panel .rec-state{font-size:12.5px; color:var(--ink3); margin:4px 0 10px}
+.eb-rec-panel .rec-go{width:64px; height:64px; border-radius:50%; border:1.5px solid var(--accent); background:transparent;
+  color:var(--accent); display:inline-flex; align-items:center; justify-content:center; margin:4px auto}
+.eb-rec-panel .rec-go svg{width:26px; height:26px}
+.eb-rec-panel .rec-hint{font-size:12px; color:var(--ink3); margin-top:6px}
+.eb-rec-panel .rec-actions{display:flex; gap:8px; justify-content:center; margin-top:12px}
+.eb-rec-panel .t-quiet{margin-top:10px; background:none; border:0; font-family:inherit; font-size:12.5px; color:var(--ink3); cursor:pointer}
 .eb-text{outline:none; min-height:1.6em; white-space:pre-wrap; word-break:break-word; padding:0}
 .eb-text:empty::before{content:attr(data-ph); color:var(--ink3); opacity:.7}
 .eb-page{margin:16px 0; border-radius:12px; overflow:hidden; border:1px solid var(--line); background:var(--paper); position:relative}
@@ -12281,6 +12309,291 @@ function hereBoot() {
 
   window.addEventListener('load', function () {
     setTimeout(function () { try { libBoot(); } catch (e) {} }, 300);
+  });
+})();
+/* ============================================================
+   اكتب: الصوت بلوك بيتسحب بين الفقرات، والتسجيل مربع صغير بيتوسّع
+   - بلوك {t:'voice'} بقى ليه مقبض سحب على شماله، والسحب بيغيّر
+     ترتيب الكتل في الخاطرة نفسها مش في الشاشة بس.
+   - بلوك {t:'rec'}: مربع صغير فيه مايك، لما تدوس عليه يتوسّع
+     جوه الخاطرة (ساعة + ابدأ/إيقاف/إنهاء)، ولما تخلص التسجيل
+     بيتحول لمكانه في نفس البلوك اللي كنت بتسجل فيه.
+   ============================================================ */
+(function () {
+  var MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>';
+  var GRIP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01"></path></svg>';
+
+  /* ===== ترتيب الكتل من الشاشة للخاطرة ===== */
+  function commitOrder(node) {
+    if (!ed.entry) return;
+    var host = node.parentNode;
+    if (!host) return;
+    var bl = entryBlocks(ed.entry);
+    if (!bl || !bl.length) return;
+    var head = bl[0];
+    var kids = Array.prototype.slice.call(host.children).filter(function (x) {
+      return !x.classList.contains('eb-bar') && x.__blk;
+    });
+    var order = kids.map(function (k) { return k.__blk; });
+    if (!order.length) return;
+    bl.length = 0;
+    bl.push(head);
+    order.forEach(function (b) { bl.push(b); });
+    try { saveNow(); } catch (e) { try { save(); } catch (e2) {} }
+    renderFlow();
+  }
+
+  /* ===== مقبض السحب على بلوك الصوت ===== */
+  /* مشغّل الصوت بتاع التطبيق، مش بتاع المتصفح */
+  function appPlayer(node) {
+    var native = node.querySelector('audio');
+    if (!native || node.querySelector('.eb-aud')) return;
+    native.style.display = 'none';
+    native.removeAttribute('controls');
+    var box = el('div', 'eb-aud');
+    var play = el('button', 'eb-aud-play');
+    play.type = 'button';
+    play.setAttribute('aria-label', 'تشغيل');
+    play.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg>';
+    var bar = el('div', 'eb-aud-bar');
+    var fill = el('i', 'eb-aud-fill');
+    bar.appendChild(fill);
+    var time = el('span', 'eb-aud-time', '٠:٠٠');
+    box.appendChild(play); box.appendChild(bar); box.appendChild(time);
+    node.insertBefore(box, node.firstChild.nextSibling || null);
+    function two(n) { n = Math.max(0, Math.floor(n || 0)); return ar(n); }
+    function paint() {
+      var d = native.duration, t = native.currentTime || 0;
+      var pct = (d && isFinite(d)) ? Math.min(100, (t / d) * 100) : 0;
+      fill.style.width = pct + '%';
+      var mm = Math.floor(t / 60), ss = Math.floor(t % 60);
+      time.textContent = ar(mm) + ':' + (ss < 10 ? '٠' : '') + ar(ss);
+      var on = !native.paused && !native.ended;
+      play.innerHTML = on
+        ? '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="4" height="14" rx="1"></rect><rect x="13" y="5" width="4" height="14" rx="1"></rect></svg>'
+        : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg>';
+      play.setAttribute('aria-label', on ? 'إيقاف مؤقت' : 'تشغيل');
+    }
+    play.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (native.paused) { try { native.play(); } catch (e) {} } else { try { native.pause(); } catch (e) {} }
+      paint();
+    });
+    bar.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var r = bar.getBoundingClientRect();
+      var d = native.duration;
+      if (!d || !isFinite(d)) return;
+      var frac = (ev.clientX - r.left) / r.width;
+      if (document.dir === 'rtl' || getComputedStyle(box).direction === 'rtl') frac = 1 - frac;
+      native.currentTime = Math.max(0, Math.min(d, d * frac));
+      paint();
+    });
+    native.addEventListener('timeupdate', paint);
+    native.addEventListener('loadedmetadata', paint);
+    native.addEventListener('play', paint);
+    native.addEventListener('pause', paint);
+    native.addEventListener('ended', paint);
+    paint();
+  }
+
+  function voiceHandle(node) {
+    node.classList.add('eb-voice-row');
+    try { appPlayer(node); } catch (e) {}
+    if (!node.__audWatch) {
+      node.__audWatch = 1;
+      var mo = new MutationObserver(function () {
+        if (node.querySelector('audio') && !node.querySelector('.eb-aud')) {
+          try { appPlayer(node); } catch (e) {}
+        }
+      });
+      mo.observe(node, { childList: true, subtree: true });
+    }
+    var h = el('button', 'eb-drag');
+    h.type = 'button';
+    h.setAttribute('aria-label', 'اسحب التسجيل لمكان تاني');
+    h.innerHTML = GRIP;
+    node.insertBefore(h, node.firstChild);
+    var dragging = false;
+    function move(ev) {
+      if (!dragging) return;
+      var host = node.parentNode;
+      if (!host) return;
+      var sibs = Array.prototype.slice.call(host.children).filter(function (x) {
+        return x !== node && !x.classList.contains('eb-bar');
+      });
+      var before = host.querySelector('.eb-bar');
+      var placed = false;
+      for (var i = 0; i < sibs.length; i++) {
+        var r = sibs[i].getBoundingClientRect();
+        if (ev.clientY < r.top + r.height / 2) { host.insertBefore(node, sibs[i]); placed = true; break; }
+      }
+      if (!placed && before) host.insertBefore(node, before);
+    }
+    h.addEventListener('pointermove', move);
+    function drop() {
+      if (!dragging) return;
+      dragging = false;
+      node.classList.remove('eb-dragging');
+      commitOrder(node);
+    }
+    h.addEventListener('pointerdown', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      dragging = true;
+      try { h.setPointerCapture(ev.pointerId); } catch (e) {}
+      node.classList.add('eb-dragging');
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', stop, true);
+      document.addEventListener('pointercancel', stop, true);
+    });
+    function stop() {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', stop, true);
+      document.removeEventListener('pointercancel', stop, true);
+      drop();
+    }
+    h.addEventListener('pointerup', drop);
+    h.addEventListener('pointercancel', drop);
+    h.addEventListener('lostpointercapture', drop);
+  }
+
+  /* ===== بلوك التسجيل: مربع صغير بيتوسّع ===== */
+  function recNode(b) {
+    var wrap = el('div', 'eb-rec');
+    wrap.__blk = b;
+    var sq = el('button', 'eb-rec-sq');
+    sq.type = 'button';
+    sq.setAttribute('aria-label', 'تسجيل صوتي');
+    sq.innerHTML = MIC;
+    var panel = el('div', 'eb-rec-panel');
+    panel.innerHTML =
+      '<div class="rec-clock" id="recTime">٠:٠٠</div>' +
+      '<div class="rec-state" id="recState">لسه مبدأتش</div>' +
+      '<button class="rec-go" id="recGo" aria-label="ابدأ التسجيل">' + MIC + '</button>' +
+      '<div class="rec-hint" id="recHint2">اضغط عشان تبدأ</div>' +
+      '<div class="rec-actions">' +
+        '<button class="btn" id="recPause" hidden>إيقاف مؤقت</button>' +
+        '<button class="btn" id="recDone" hidden>إنهاء وحفظ</button>' +
+      '</div>' +
+      '<button class="t-quiet" id="recCancel">إلغاء</button>';
+    wrap.appendChild(sq);
+    wrap.appendChild(panel);
+
+    sq.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var open = wrap.classList.toggle('open');
+      if (open) { recMode = 'idle'; recPaint(); }
+    });
+    $('#recGo', panel).addEventListener('click', function (ev) { ev.stopPropagation(); recBegin(); });
+    $('#recPause', panel).addEventListener('click', function (ev) { ev.stopPropagation(); recTogglePause(); });
+    $('#recDone', panel).addEventListener('click', function (ev) { ev.stopPropagation(); recDoneTap(); });
+    $('#recCancel', panel).addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (rec) { recDiscard = true; var r = rec; rec = null; try { r.stop(); } catch (e) {} }
+      recMode = 'idle';
+      if (recTick) { clearInterval(recTick); recTick = null; }
+      recCleanupStream();
+      dropRecBlock();
+    });
+    return wrap;
+  }
+
+  function dropRecBlock() {
+    if (!ed.entry) return;
+    var bl = entryBlocks(ed.entry);
+    if (!bl) return;
+    for (var i = bl.length - 1; i >= 0; i--) if (bl[i] && bl[i].t === 'rec') bl.splice(i, 1);
+    try { saveNow(); } catch (e) {}
+    renderFlow();
+  }
+
+  /* التسجيل بيحط الصوت مكان المربع نفسه، مش آخر الخاطرة */
+  var _finish = recFinish;
+  recFinish = function () {
+    if (recTick) { clearInterval(recTick); recTick = null; }
+    recCleanupStream();
+    var dur = (rec && rec.__dur) || recSecs();
+    var mime = (rec && rec.mimeType) || 'audio/webm';
+    var blob = new Blob(recChunks, { type: mime });
+    var wasDiscard = recDiscard;
+    rec = null; recMode = 'idle'; recStart = 0; recPauseTotal = 0; recPauseAt = 0; recDiscard = false;
+    recChunks = [];
+    if (wasDiscard) return;
+    if (!ed.entry) { toast('مفيش خاطرة مفتوحة'); return; }
+    if (blob.size < 900) { toast('التسجيل قصير جدًا'); return; }
+    var recId = uid();
+    putBlob('audio:' + ed.entry.id + ':' + recId, blob).then(function () {
+      undoPush('تسجيل صوتي');
+      ed.entry.audio = true;
+      var bl = entryBlocks(ed.entry) || (ed.entry.blocks = [{ t: 'text', v: '' }]);
+      var at = -1;
+      for (var i = 0; i < bl.length; i++) if (bl[i] && bl[i].t === 'rec') { at = i; break; }
+      var voice = { t: 'voice', rec: recId, dur: dur };
+      if (at >= 0) bl.splice(at, 1, voice, { t: 'text', v: '' });
+      else bl.push(voice, { t: 'text', v: '' });
+      ed.entry.updated = Date.now();
+      saveNow();
+      renderFlow();
+      renderAudio(ed.entry);
+      noteSaved('التسجيل بقى مع الخاطرة', true);
+    }).catch(function () { toast('مش عارف أحفظ التسجيل'); });
+  };
+
+  /* زر المايك في شريط الأدوات: بيحط المربع الصغير جوه الخاطرة */
+  function recSquareOpen() {
+    if (!ed.entry) {
+      try { newEntry(); } catch (e) { toast('افتح خاطرة الأول'); return; }
+      setTimeout(function () { try { recSquareOpen(); } catch (e) {} }, 260);
+      return;
+    }
+    var bl = entryBlocks(ed.entry) || (ed.entry.blocks = [{ t: 'text', v: '' }]);
+    var has = false;
+    for (var i = 0; i < bl.length; i++) if (bl[i] && bl[i].t === 'rec') has = true;
+    if (!has) { bl.push({ t: 'rec' }); try { saveNow(); } catch (e) {} renderFlow(); }
+    setTimeout(function () {
+      var n = document.querySelector('.eb-rec');
+      if (n && n.scrollIntoView) n.scrollIntoView({ block: 'center' });
+    }, 80);
+  }
+  /* الزر مربوط بالدالة القديمة وقت التحميل، فبنعترض الضغطة قبلها */
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (!t || !t.closest) return;
+    if (t.closest('#recBtn')) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      recSquareOpen();
+    }
+  }, true);
+
+  /* الساعة بأرقام عربية زي باقي التطبيق */
+  var _paint = recPaint;
+  recPaint = function () {
+    _paint.apply(this, arguments);
+    var t = document.getElementById('recTime');
+    if (t) t.textContent = String(t.textContent || '').replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; });
+  };
+
+  /* ===== توصيل بلوك التسجيل برسم الكتل ===== */
+  var _bn = blockNode;
+  blockNode = function (b, idx) {
+    if (b && b.t === 'rec') return recNode(b, idx);
+    var node = _bn.apply(this, arguments);
+    if (node) node.__blk = b;
+    if (b && b.t === 'voice' && node) voiceHandle(node);
+    return node;
+  };
+
+  /* شريحة «+ تسجيل صوتي» تحت الخاطرة تفتح المربع الصغير */
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      var bar = document.querySelector('.eb-bar');
+      if (!bar || bar.__recBound) return;
+      bar.__recBound = 1;
+      var chips = bar.querySelectorAll('.chip');
+      if (chips[1]) chips[1].addEventListener('click', function () { toggleRec(); }, true);
+    }, 600);
   });
 })();
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
