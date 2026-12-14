@@ -5754,10 +5754,14 @@ function renderQuotes() {
 
   var bank = zoneBlock({
     title: 'مكتبة الاقتباسات',
-    sub: ar(QUOTE_BANK.length) + ' اقتباس · ' + ar(bankGroups().length) + ' مجموعات',
+    sub: ar((typeof quotePoolCount === 'function') ? quotePoolCount() : QUOTE_BANK.length) + ' اقتباس · ' + ar(bankGroups().length) + ' مجموعات',
     build: function (body) {
+      /* لو اختار اهتمامات، المكتبة بتعرض اللي جواها بس */
+      var allow = (typeof quoteAllowed === 'function') ? quoteAllowed : function () { return true; };
       bankGroups().forEach(function (g) {
-        subZone(body, g, QUOTE_BANK.filter(function (q) { return q.group === g; }), quoteCard);
+        var rows = QUOTE_BANK.filter(function (q) { return q.group === g && allow(q); });
+        if (!rows.length) return;
+        subZone(body, g, rows, quoteCard);
       });
     }
   });
@@ -5856,6 +5860,91 @@ function renderQuotes() {
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindCropButton);
 else bindCropButton();
+
+/* ================= اهتماماتي: الاقتباسات اللي تهمّه بس =================
+   القايمة جاية من مجموعات البنك نفسه، مش من تصنيفات مخترعة.
+   من غير اختيار = الكل. والاختيار بيتحفظ على الجهاز وبيشتغل أوفلاين. */
+function quoteInterestsLabel() {
+  var l = (typeof quoteInterests === 'function') ? quoteInterests() : [];
+  var pool = (typeof quotePoolCount === 'function') ? quotePoolCount() : 0;
+  if (!l.length) return 'الكل · ' + ar(pool) + ' اقتباس';
+  return ar(pool) + ' اقتباس · ' + ar(l.length) + ' اهتمام';
+}
+
+function quoteInterestsSheet() {
+  var groups = bankGroups();
+  var body = '<h2>اهتماماتي</h2>' +
+    '<div class="sh-sub">اختار اللي يهمك، وهتلاقي في الاقتباسات اللي جواه بس. من غير اختيار، بتشوف الكل.</div>' +
+    '<div class="sheet-actions" style="flex-wrap:wrap" id="qiChips">' +
+    '<button class="chip" id="qiAll" type="button">الكل</button>' +
+    groups.map(function (g, i) {
+      var n = QUOTE_BANK.filter(function (q) { return q.group === g; }).length;
+      return '<button class="chip" id="qi' + i + '" data-g="' + esc(g) + '" type="button">' + esc(g) + ' · ' + ar(n) + '</button>';
+    }).join('') +
+    '</div>' +
+    '<div class="area-note" id="qiCount"></div>';
+  openSheet(body, function (sh) {
+    var paint = function () {
+      var l = (typeof quoteInterests === 'function') ? quoteInterests() : [];
+      var all = document.getElementById('qiAll');
+      if (all) all.classList.toggle('on', !l.length);
+      groups.forEach(function (g, i) {
+        var b = document.getElementById('qi' + i);
+        if (b) b.classList.toggle('on', l.indexOf(g) > -1);
+      });
+      var c = document.getElementById('qiCount');
+      if (c) {
+        var pool = (typeof quotePoolCount === 'function') ? quotePoolCount() : 0;
+        c.textContent = l.length
+          ? ('الاختيار ده فيه ' + ar(pool) + ' اقتباس من ' + ar(QUOTE_BANK.length) + ' · هتشوف دول بس')
+          : ('بتشوف كل الاقتباسات · ' + ar(QUOTE_BANK.length));
+      }
+      var sub = document.getElementById('qiSub');
+      if (sub) sub.textContent = quoteInterestsLabel();
+    };
+    var save2 = function () {
+      try { saveNow(); } catch (e) { try { save(); } catch (e2) {} }
+      try { renderQuotes(); } catch (e) {}
+      try { if (typeof renderToday === 'function') renderToday(); } catch (e) {}
+      paint();
+    };
+    var allB = document.getElementById('qiAll');
+    if (allB) allB.addEventListener('click', function () { S.quoteInterests = []; save2(); });
+    groups.forEach(function (g, i) {
+      var b = document.getElementById('qi' + i);
+      if (!b) return;
+      b.addEventListener('click', function () {
+        var l = quoteInterests().slice();
+        var at = l.indexOf(g);
+        if (at > -1) l.splice(at, 1); else l.push(g);
+        S.quoteInterests = l;
+        save2();
+      });
+    });
+    paint();
+  });
+}
+
+/* سطر «اهتماماتي» فوق قايمة الاقتباسات، جنب المكتبة */
+(function () {
+  if (typeof renderQuotes !== 'function') return;
+  var _rq = renderQuotes;
+  renderQuotes = function () {
+    var r = _rq.apply(this, arguments);
+    try {
+      var host = document.getElementById('hlList');
+      if (host && !document.getElementById('qiRow')) {
+        var row = el('button', 'set-row', '<span class="sr-l">اهتماماتي</span>' +
+          '<span class="sr-r"><span id="qiSub">' + esc(quoteInterestsLabel()) + '</span></span>');
+        row.id = 'qiRow';
+        row.type = 'button';
+        row.addEventListener('click', function (ev) { ev.stopPropagation(); quoteInterestsSheet(); });
+        host.insertBefore(row, host.firstChild);
+      }
+    } catch (e) {}
+    return r;
+  };
+})();
 /* ================= بومودورو: جلسة شغل، بريك، وبريك طويل =================
    المؤقت جوه التطبيق للعرض والعدّ. الإشعار اللي بيوصل والجهاز مقفول
    بييجي من جسر الأندرويد (RafiqReminders)، مش من JavaScript. */
@@ -6301,9 +6390,25 @@ function bankGroups() {
   return seen;
 }
 function todayGroups() {
+  /* الاهتمامات اللي اختارها في «اهتماماتي» بتحكم كل حاجة بتعرض اقتباس */
+  try { if (typeof quoteInterests === 'function' && quoteInterests().length) return quoteInterests(); } catch (e) {}
   const t = todayState();
   if (!t.groups) t.groups = bankGroups();
   return t.groups;
+}
+/* اهتمامات الاقتباسات: فاضية = الكل */
+function quoteInterests() {
+  if (!Array.isArray(S.quoteInterests)) S.quoteInterests = [];
+  return S.quoteInterests;
+}
+function quoteAllowed(q) {
+  const l = quoteInterests();
+  return !l.length || l.indexOf((q && q.group) || '') > -1;
+}
+function quotePoolCount() {
+  let n = 0;
+  for (let i = 0; i < QUOTE_BANK.length; i++) if (quoteAllowed(QUOTE_BANK[i])) n++;
+  return n;
 }
 /* اللي شافه بيتأخر: بنختار من اللي لسه ماشافهوش، ولما يخلصوا نبدأ دورة جديدة */
 function seenMap(kind) {
@@ -8396,6 +8501,32 @@ function bookPosSet(zone, obj) {
   all[zone] = cur;
   try { saveSoon(); } catch (e) {}
 }
+/* موضع لكل سطح قراءة: المصحف، تفسير السعدي، وكل كتاب لوحده */
+function surfAll() {
+  if (!S.surfPos || typeof S.surfPos !== 'object') S.surfPos = {};
+  return S.surfPos;
+}
+function surfGet(k) {
+  var p = surfAll()[k];
+  return (p && (p.id || p.s)) ? p : null;
+}
+function surfSet(k, obj) {
+  if (!k) return;
+  var all = surfAll(), cur = all[k] || {};
+  for (var key in obj) if (Object.prototype.hasOwnProperty.call(obj, key)) cur[key] = obj[key];
+  cur.at = Date.now();
+  all[k] = cur;
+  try { saveSoon(); } catch (e) {}
+}
+/* آخر سطح اتقرأ فعلاً — سطر «كمّل من حيث وقفت» في المكتبة بيشاور عليه */
+function placeSet(kind, obj) {
+  var o = { kind: kind, at: Date.now() };
+  for (var k in (obj || {})) if (Object.prototype.hasOwnProperty.call(obj, k)) o[k] = obj[k];
+  S.lastPlace = o;
+  try { saveSoon(); } catch (e) {}
+}
+function placeGet() { var p = S.lastPlace; return (p && p.kind) ? p : null; }
+
 function crdScrollEl() { return document.getElementById('crdScroll'); }
 function crdRatio() {
   var sc = crdScrollEl();
@@ -8406,14 +8537,20 @@ function crdRatio() {
 }
 function saveCardPos() {
   var e = crdState && crdState.entry;
-  if (!e || !e.zone) return;
+  if (!e) return;
   var sc = crdScrollEl();
   var y = sc ? Math.round(sc.scrollTop || 0) : 0;
-  bookPosSet(e.zone, {
-    id: e.id, t: e.title || '',
-    y: y,
-    r: Math.round(crdRatio() * 100) / 100
-  });
+  var r = Math.round(crdRatio() * 100) / 100;
+  /* التفسير: موضعه لوحده (السورة + البُعد جوّاها) */
+  if (e.tf || /^tf-/.test(e.id || '')) {
+    surfSet('tafsir', { id: e.id, s: e.s || 0, t: e.title || '', y: y, r: r });
+    try { placeSet('tafsir', { id: e.id, s: e.s || 0, y: y, r: r }); } catch (err) {}
+    try { paintPosBtn(); } catch (err) {}
+    return;
+  }
+  if (!e.zone) return;
+  bookPosSet(e.zone, { id: e.id, t: e.title || '', y: y, r: r });
+  try { placeSet('book', { zone: e.zone, id: e.id, y: y, r: r }); } catch (err) {}
   try { paintPosBtn(); } catch (err) {}
 }
 
@@ -8465,7 +8602,8 @@ function paintPosBtn() {
   var b = document.getElementById('crdPos');
   if (!b) return;
   var e = crdState && crdState.entry;
-  var p = e && e.zone ? bookPosGet(e.zone) : null;
+  var isTf = !!(e && (e.tf || /^tf-/.test(e.id || '')));
+  var p = isTf ? surfGet('tafsir') : (e && e.zone ? bookPosGet(e.zone) : null);
   var same = !!(p && e && p.id === e.id && (p.r || 0) > 0.02);
   b.style.display = same ? '' : 'none';
   if (same) {
@@ -8480,7 +8618,8 @@ function bindCardPos() {
     b.addEventListener('click', function (ev) {
       ev.stopPropagation();
       var e = crdState && crdState.entry;
-      var p = e && e.zone ? bookPosGet(e.zone) : null;
+      var isTf = !!(e && (e.tf || /^tf-/.test(e.id || '')));
+      var p = isTf ? surfGet('tafsir') : (e && e.zone ? bookPosGet(e.zone) : null);
       var sc = crdScrollEl();
       if (!p || !sc) return;
       var max = sc.scrollHeight - sc.clientHeight;
@@ -10188,6 +10327,9 @@ function mushafPlace() {
 function mushafMark(s, a) {
   var p = mushafPlace();
   p.s = s; p.a = a; p.at = Date.now();
+  /* البُعد جوّا السورة بيتحفظ معاها، وسطر المكتبة بيشاور على المصحف كآخر سطح */
+  try { if (typeof surfSet === 'function') surfSet('mushaf', { s: s, a: a, y: p.y || 0 }); } catch (e) {}
+  try { if (typeof placeSet === 'function') placeSet('mushaf', { s: s, a: a, y: p.y || 0 }); } catch (e) {}
   saveNow();
   try { if (typeof refreshMushafEntry === 'function') refreshMushafEntry(); } catch (e) {}
 }
@@ -13142,21 +13284,43 @@ function hereBoot() {
 
   /* شيب المكتبة: «وصلت هنا · العنوان» فوق الأقسام، بيفتح الكتاب على وقفته */
   function libBoot() {
-    var feed = document.getElementById('libFeed');
-    if (!feed) return;
-    var row = feed.parentNode;
-    if (!row || document.getElementById('libHere')) return;
-    var en = hereEntry();
-    if (!en) return;
-    var b = el('button', 'chip lib-here', 'وصلت هنا · ' + esc(hereTitle(en)));
+    /* المكتبة شيت: الشيب بيتحط فوق خانة البحث */
+    var search = document.getElementById('libSearch');
+    var host = document.getElementById('libList');
+    if (!search && !host) return;
+    if (document.getElementById('libHere')) return;
+    var row = search ? search.parentNode : host;
+    if (!row) return;
+    /* الشيب بيشاور على آخر سطح اتقرأ فعلاً: المصحف، التفسير، ولا كتاب */
+    var pl = (typeof placeGet === 'function') ? placeGet() : null;
+    var label = '', go = null;
+    try {
+      if (pl && pl.kind === 'mushaf' && pl.s) {
+        label = 'المصحف · سورة ' + quranSurahName(pl.s) + ' · آية ' + mfNum(pl.a || 1);
+        go = function () { showScreen('mushaf'); openSurah(pl.s, 0); };
+      } else if (pl && pl.kind === 'tafsir' && pl.s) {
+        label = 'تفسير السعدي · سورة ' + quranSurahName(pl.s);
+        go = function () { if (typeof openTafsirNow === 'function') openTafsirNow(pl.s, 0); };
+      } else if (pl && pl.kind === 'book' && pl.zone) {
+        label = 'كمّل من حيث وقفت · ' + pl.zone;
+        go = function () { if (typeof resumeBook === 'function') resumeBook(pl.zone); };
+      }
+    } catch (e) {}
+    if (!go) {
+      var en = hereEntry();
+      if (!en) return;
+      label = 'وصلت هنا · ' + hereTitle(en);
+      go = function () { openCard(en, null); };
+    }
+    var b = el('button', 'chip lib-here', esc(label));
     b.id = 'libHere';
     b.type = 'button';
     b.addEventListener('click', function (ev) {
       ev.stopPropagation();
       try { closeSheet(); } catch (e) {}
-      setTimeout(function () { openCard(en, null); }, 120);
+      setTimeout(function () { try { go(); } catch (e) {} }, 120);
     });
-    row.insertBefore(b, row.firstChild);
+    if (search) row.insertBefore(b, search); else row.insertBefore(b, row.firstChild);
   }
   if (typeof openLibrary === 'function') {
     var _lib = openLibrary;
@@ -13179,6 +13343,147 @@ function hereBoot() {
   window.addEventListener('load', function () {
     setTimeout(function () { try { libBoot(); } catch (e) {} }, 300);
   });
+})();
+
+/* ================= مكان المصحف: السورة + البُعد جوّاها =================
+   كل سطح قراءة ليه موضعه: المصحف مش هياخد مكان كتاب، والتفسير مش هياخد
+   مكان المصحف. البُعد بيتحفظ مع التمرير، وبيترجع لما تفتح نفس السورة. */
+(function () {
+  /* المصحف بيتمرر على الصفحة نفسها مش على بوكس جوّاه */
+  function mfScroller() { return document.scrollingElement || document.documentElement; }
+  function mfOn() {
+    var sec = document.getElementById('s-mushaf');
+    return !!(sec && sec.classList.contains('on') && mfReadOpen());
+  }
+  function mfSetTop(y) { try { window.scrollTo(0, y); } catch (e) {} }
+  function mfReadOpen() {
+    var r = document.getElementById('mfRead');
+    return !!(r && r.style.display !== 'none');
+  }
+  function mfTopAyah() {
+    var ayas = document.querySelectorAll('#mfRead .mf-aya');
+    if (!ayas.length) return 0;
+    /* أول آية لسه ظاهرة تحت الهيدر */
+    for (var i = 0; i < ayas.length; i++) {
+      var r = ayas[i].getBoundingClientRect();
+      if (r.bottom > 90) return parseInt(ayas[i].getAttribute('data-a'), 10) || 0;
+    }
+    return 0;
+  }
+  var mfOpenedAt = 0;
+  function mfSaveY() {
+    var sc = mfScroller();
+    if (!sc || !mfOn()) return;
+    /* أول لحظة بعد الفتح: الصفحة بتبقى فوق، فمش بنكتب صفر فوق الموضع المحفوظ */
+    if (mfOpenedAt && Date.now() - mfOpenedAt < 1500) return;
+    var p = (typeof mushafPlace === 'function') ? mushafPlace() : null;
+    if (!p || !p.s) return;
+    var y = Math.round(sc.scrollTop || 0);
+    var a = mfTopAyah() || p.a;
+    /* بُعد جوّه الآية: أقرب للثبات من رقم بكسل، لأن الصفحة بتطول وهي بتترسم */
+    var off = 0;
+    try {
+      var el0 = document.querySelector('#mfRead .mf-aya[data-a="' + a + '"]');
+      if (el0) {
+        var top0 = el0.getBoundingClientRect().top + (sc.scrollTop || 0);
+        off = Math.max(0, Math.min(400, Math.round(y - top0)));
+      }
+    } catch (e) {}
+    /* فوق خالص معناها إننا لسه في أول السورة، فمش بنكتب صفر فوق بُعد محفوظ */
+    if (y > 40 || !p.y) { p.y = y; p.off = off; }
+    p.a = a; p.at = Date.now();
+    try { if (typeof surfSet === 'function') surfSet('mushaf', { s: p.s, a: a, y: p.y, off: p.off || 0 }); } catch (e) {}
+    try { if (typeof placeSet === 'function') placeSet('mushaf', { s: p.s, a: a, y: p.y, off: p.off || 0 }); } catch (e) {}
+    /* الموضع بيتكتب على طول: لو التطبيق اتقفل فجأة مايضيعش */
+    try { saveNow(); } catch (e) { try { saveSoon(); } catch (e2) {} }
+  }
+  var tmr = null;
+  function mfBind() {
+    if (window.__mfY) return;
+    window.__mfY = 1;
+    window.addEventListener('scroll', function () { clearTimeout(tmr); tmr = setTimeout(mfSaveY, 320); }, { passive: true });
+    window.addEventListener('beforeunload', mfSaveY);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') mfSaveY(); });
+  }
+  if (typeof openSurah === 'function') {
+    var _openSurah = openSurah;
+    openSurah = function (n, a) {
+      var p = (typeof mushafPlace === 'function') ? mushafPlace() : null;
+      /* بنرجع للبُعد المحفوظ بس لو بنفتح نفس السورة ومن غير آية محددة */
+      var want = (!a && p && p.s === n && p.y > 0) ? p.y : 0;
+      var r = _openSurah.apply(this, arguments);
+      mfOpenedAt = Date.now();
+      try { mfBind(); } catch (e) {}
+      if (want) {
+        var tries = 0;
+        (function put() {
+          mfSetTop(want);
+          var now = mfScroller() ? (mfScroller().scrollTop || 0) : 0;
+          if (Math.abs(now - want) > 10 && tries++ < 40) setTimeout(put, 90);
+        })();
+      }
+      return r;
+    };
+  }
+  window.addEventListener('load', function () { try { mfBind(); } catch (e) {} });
+})();
+
+/* موضع الكارت (كتاب أو تفسير) بيتحفظ مع التمرير، ولو التطبيق اتقفل فجأة */
+(function () {
+  var t = null;
+  function save() {
+    try { if (typeof saveCardPos === 'function') saveCardPos(); } catch (e) {}
+    try { if (typeof posSave === 'function') posSave(); } catch (e) {}
+  }
+  function bind() {
+    var sc = document.getElementById('crdScroll');
+    if (!sc || sc.__posW) return;
+    sc.__posW = 1;
+    sc.addEventListener('scroll', function () { clearTimeout(t); t = setTimeout(save, 500); }, { passive: true });
+    window.addEventListener('beforeunload', save);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') save(); });
+  }
+  window.addEventListener('load', function () { try { bind(); } catch (e) {} });
+  setTimeout(function () { try { bind(); } catch (e) {} }, 1200);
+})();
+
+
+/* سطور الشاشة بتاعة القراءة بتقول هو واقف فين في المصحف والتفسير */
+function readPlacePaint() {
+  try {
+    var mf = (typeof surfGet === 'function') ? surfGet('mushaf') : null;
+    var sub = document.getElementById('mfEntrySub');
+    if (sub) {
+      if (mf && mf.s) {
+        sub.textContent = 'وقفت عند · سورة ' + quranSurahName(mf.s) + ' · آية ' + mfNum(mf.a || 1);
+        sub.classList.add('on-place');
+      } else {
+        sub.textContent = '١١٤ سورة · الرسم العثماني';
+        sub.classList.remove('on-place');
+      }
+    }
+  } catch (e) {}
+  try {
+    var tf = (typeof surfGet === 'function') ? surfGet('tafsir') : null;
+    var sub2 = document.getElementById('tafEntrySub');
+    if (sub2) {
+      if (tf && tf.s) {
+        sub2.textContent = 'وقفت عند · سورة ' + quranSurahName(tf.s) + (tf.r ? ' · ' + ar(Math.max(1, Math.round(tf.r * 100))) + '٪' : '');
+        sub2.classList.add('on-place');
+      } else {
+        sub2.textContent = '١١٤ سورة · الآية وتحتها تفسيرها';
+        sub2.classList.remove('on-place');
+      }
+    }
+  } catch (e) {}
+}
+window.addEventListener('load', function () { setTimeout(function () { try { readPlacePaint(); } catch (e) {} }, 400); });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { try { readPlacePaint(); } catch (e) {} } });
+(function () {
+  if (typeof renderShelf === 'function') {
+    var _rs = renderShelf;
+    renderShelf = function () { var r = _rs.apply(this, arguments); try { readPlacePaint(); } catch (e) {} return r; };
+  }
 })();
 /* ============================================================
    اكتب: الصوت بلوك بيتسحب بين الفقرات، والتسجيل مربع صغير بيتوسّع
