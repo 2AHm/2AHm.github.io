@@ -13582,9 +13582,282 @@ function shareToNote(text, title) {
   } catch (e) {}
 })();
 /* ============================================================
-   تصدير الخاطرة PDF: بنطبعها في صفحة نضيفة بحجم كبير،
-   وأندرويد بيحوّل الطباعة لـ PDF. العربي بيتشكّل صح لأنه المتصفح.
+   تصدير الخاطرة PDF.
+   الطباعة (window.print) مابتشتغلش جوّه WebView الأندرويد: الصفحة كانت
+   بتبني ورقة الطباعة وتنده print، والـ WebView مابيعملهاش حاجة، فمفيش
+   أي ملف بيتعمل. فبقينا بنعمل الـ PDF بنفسنا:
+   ١) بنرسم الصفحات على canvas — المتصفح هو اللي بيشكّل العربي،
+      فالحروف بتوصل صح من غير أي مكتبة تانية.
+   ٢) بنلفّ كل صفحة (JPEG) في ملف PDF حقيقي.
+   ٣) بننزّله كـ blob من لينك: في المتصفح بيتنزّل عادي، وجوّه التطبيق
+      جسر أندرويد بيستلم الملف ويحفظه في التنزيلات.
    ============================================================ */
+
+var PDF_PT_W = 595, PDF_PT_H = 842;   /* A4 بالنقط */
+var PDF_SCALE = 2;                     /* دقة الرسم: ٢× عشان يطبع نضيف */
+
+function pdfArNum(n) {
+  var d = '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669';
+  return String(n).replace(/[0-9]/g, function (x) { return d.charAt(+x); });
+}
+
+/* قصّ سطر على المسافة، ولو كلمة واحدة أطول من السطر بنقصّها بالحرف */
+function pdfWrap(ctx, text, maxW) {
+  var words = String(text || '').split(/\s+/).filter(Boolean);
+  var lines = [], cur = '';
+  for (var i = 0; i < words.length; i++) {
+    var w = words[i];
+    var t = cur ? cur + ' ' + w : w;
+    if (ctx.measureText(t).width <= maxW) { cur = t; continue; }
+    if (cur) { lines.push(cur); cur = ''; }
+    if (ctx.measureText(w).width <= maxW) { cur = w; continue; }
+    var piece = '';
+    for (var c = 0; c < w.length; c++) {
+      var p2 = piece + w.charAt(c);
+      if (ctx.measureText(p2).width > maxW && piece) { lines.push(piece); piece = w.charAt(c); }
+      else piece = p2;
+    }
+    cur = piece;
+  }
+  if (cur) lines.push(cur);
+  return lines.length ? lines : [''];
+}
+
+/* الفقرات زي ما هو كاتبها: كل بلوك في سطر لوحده، من الورقة نفسها */
+function pdfNoteParas(en) {
+  var out = [];
+  var hosts = ['edText', 'edFlow'];
+  for (var h = 0; h < hosts.length; h++) {
+    var host = document.getElementById(hosts[h]);
+    if (!host) continue;
+    var kids = host.children;
+    if (kids && kids.length) {
+      for (var i = 0; i < kids.length; i++) {
+        var k = kids[i];
+        var tag = (k.tagName || '').toLowerCase();
+        if (tag === 'canvas' || tag === 'script' || tag === 'style') continue;
+        var t = (k.innerText || '').replace(/\u00a0/g, ' ').trim();
+        if (t) out.push(t);
+      }
+    } else {
+      var it = (host.innerText || '').replace(/\u00a0/g, ' ').trim();
+      if (it) it.split(/\n+/).forEach(function (x) { x = x.trim(); if (x) out.push(x); });
+    }
+  }
+  if (!out.length) {
+    var s = String((en && en.plain) || '').trim();
+    if (s) s.split(/\n+/).forEach(function (x) { x = x.trim(); if (x) out.push(x); });
+  }
+  return out;
+}
+
+function pdfNoteFont() {
+  var fam = 'Amiri, serif';
+  try {
+    var t = document.getElementById('edText');
+    if (t) { var f = getComputedStyle(t).fontFamily; if (f) fam = f; }
+  } catch (e) {}
+  return fam;
+}
+
+/* الرسم: بترجّع مصفوفة صفحات، كل صفحة JPEG خام بمقاساتها */
+function pdfRenderNote(title, paras, dateTxt, cb) {
+  var fam = pdfNoteFont();
+  var ML = 64, MR = 64, MT = 96, MB = 92;
+  var bodyPt = 13.5, titlePt = 23, LH = bodyPt * 1.95;
+  var maxW = PDF_PT_W - ML - MR;
+  var cv = document.createElement('canvas');
+  cv.width = Math.round(PDF_PT_W * PDF_SCALE);
+  cv.height = Math.round(PDF_PT_H * PDF_SCALE);
+  var ctx = cv.getContext('2d');
+  var out = [], pageNo = 0, y = 0;
+
+  function beginPage() {
+    pageNo++;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.scale(PDF_SCALE, PDF_SCALE);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, PDF_PT_W, PDF_PT_H);
+    ctx.direction = 'rtl';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    y = MT;
+  }
+
+  function endPage() {
+    /* توقيع صغير ورقم الصفحة، في سطر واحد هادي تحت */
+    ctx.font = '8.5px ' + fam;
+    ctx.fillStyle = '#9A9086';
+    ctx.direction = 'rtl';
+    ctx.textAlign = 'center';
+    ctx.fillText('\u0631\u0641\u064a\u0642 \u00b7 \u0623\u062d\u0645\u062f \u062d\u0634\u0645\u062a', PDF_PT_W / 2, PDF_PT_H - 46);
+    ctx.textAlign = 'left';
+    ctx.direction = 'ltr';
+    ctx.fillText(pdfArNum(pageNo), ML, PDF_PT_H - 46);
+    var url = cv.toDataURL('image/jpeg', 0.92);
+    var b64 = url.substring(url.indexOf(',') + 1);
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    out.push({ w: cv.width, h: cv.height, bytes: bytes });
+  }
+
+  function room() { return PDF_PT_H - MB; }
+
+  function need(hgt) {
+    if (y + hgt > room()) { endPage(); beginPage(); }
+  }
+
+  beginPage();
+
+  if (title) {
+    ctx.font = titlePt + 'px ' + fam;
+    ctx.fillStyle = '#A9714A';
+    var tl = pdfWrap(ctx, title, maxW);
+    for (var i = 0; i < tl.length && i < 3; i++) {
+      need(titlePt * 1.35);
+      ctx.font = titlePt + 'px ' + fam;
+      ctx.fillStyle = '#A9714A';
+      ctx.fillText(tl[i], PDF_PT_W - MR, y + titlePt);
+      y += titlePt * 1.35;
+    }
+    if (dateTxt) {
+      ctx.font = '9.5px ' + fam;
+      ctx.fillStyle = '#9A9086';
+      need(20);
+      ctx.fillText(dateTxt, PDF_PT_W - MR, y + 12);
+      y += 22;
+    }
+    /* خط رفيع تحت العنوان */
+    need(18);
+    ctx.strokeStyle = '#E6DFD2';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(PDF_PT_W - MR, y + 8);
+    ctx.lineTo(ML, y + 8);
+    ctx.stroke();
+    y += 22;
+  }
+
+  for (var p = 0; p < paras.length; p++) {
+    var para = String(paras[p] || '').trim();
+    if (!para) continue;
+    ctx.font = bodyPt + 'px ' + fam;
+    var lines = pdfWrap(ctx, para, maxW);
+    for (var l = 0; l < lines.length; l++) {
+      need(LH);
+      ctx.font = bodyPt + 'px ' + fam;
+      ctx.fillStyle = '#2B2724';
+      ctx.fillText(lines[l], PDF_PT_W - MR, y + bodyPt);
+      y += LH;
+    }
+    y += LH * 0.6;
+  }
+
+  if (out.length === 0 || y > MT + 2) endPage();
+  cb(out);
+}
+
+/* ملف PDF بسيط: صفحة لكل JPEG، من غير أي ضغط زيادة */
+function pdfAssemble(pages) {
+  var chunks = [], len = 0;
+  function push(x) {
+    var a;
+    if (typeof x === 'string') {
+      a = new Uint8Array(x.length);
+      for (var i = 0; i < x.length; i++) a[i] = x.charCodeAt(i) & 0xff;
+    } else a = x;
+    chunks.push(a);
+    len += a.length;
+  }
+  var n = pages.length;
+  var total = 2 + n * 3;
+  var offsets = new Array(total + 1);
+  var pageIds = [], contIds = [], imgIds = [];
+  for (var i = 0; i < n; i++) { pageIds.push(3 + i * 3); contIds.push(4 + i * 3); imgIds.push(5 + i * 3); }
+
+  function obj(id, head, stream) {
+    offsets[id] = len;
+    push(id + ' 0 obj\n' + head);
+    if (stream) { push('\nstream\n'); push(stream); push('\nendstream'); }
+    push('\nendobj\n');
+  }
+
+  push('%PDF-1.4\n%\u00E2\u00E3\u00CF\u00D3\n');
+
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>\n');
+  var kids = pageIds.map(function (p) { return p + ' 0 R'; }).join(' ');
+  obj(2, '<< /Type /Pages /Count ' + n + ' /Kids [' + kids + '] >>\n');
+
+  for (var k = 0; k < n; k++) {
+    var pg = pages[k];
+    obj(pageIds[k], '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PDF_PT_W + ' ' + PDF_PT_H + ']' +
+      ' /Resources << /XObject << /Im0 ' + imgIds[k] + ' 0 R >> /ProcSet [/PDF /ImageC] >>' +
+      ' /Contents ' + contIds[k] + ' 0 R >>\n');
+    var content = 'q ' + PDF_PT_W + ' 0 0 ' + PDF_PT_H + ' 0 0 cm /Im0 Do Q';
+    obj(contIds[k], '<< /Length ' + content.length + ' >>\n', content);
+    obj(imgIds[k], '<< /Type /XObject /Subtype /Image /Width ' + pg.w + ' /Height ' + pg.h +
+      ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + pg.bytes.length + ' >>\n', pg.bytes);
+  }
+
+  var xref = len;
+  var pad = function (v, n2) { var s = String(v); while (s.length < n2) s = '0' + s; return s; };
+  push('xref\n0 ' + (total + 1) + '\n');
+  push('0000000000 65535 f \n');
+  for (var o = 1; o <= total; o++) push(pad(offsets[o] || 0, 10) + ' 00000 n \n');
+  push('trailer\n<< /Size ' + (total + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+
+  var all = new Uint8Array(len), at = 0;
+  for (var c = 0; c < chunks.length; c++) { all.set(chunks[c], at); at += chunks[c].length; }
+  return all;
+}
+
+/* الاسم من العنوان: من غير حروف تكسر اسم الملف */
+function pdfFileName(title) {
+  var base = String(title || '').replace(/[\\/:*?"<>|\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (base.length > 60) base = base.slice(0, 60).trim();
+  if (!base) base = 'خاطرة';
+  return base + '.pdf';
+}
+
+function pdfDownload(bytes, name) {
+  var blob = new Blob([bytes], { type: 'application/pdf' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.rel = 'noopener';
+  a.style.position = 'fixed';
+  a.style.left = '-9999px';
+  document.body.appendChild(a);
+  try { a.click(); } catch (e) {}
+  setTimeout(function () {
+    try { a.remove(); } catch (e) {}
+    try { URL.revokeObjectURL(url); } catch (e) {}
+  }, 20000);
+}
+
+/* الورقة القديمة: بقت احتياطي للمتصفح بس، لو الرسم فشل لأي سبب */
+function pdfLegacyPrint(title, paras) {
+  var old = document.getElementById('printPage');
+  if (old) old.remove();
+  var pg = document.createElement('div');
+  pg.id = 'printPage';
+  pg.dir = 'rtl';
+  pg.innerHTML = (title ? '<h1>' + esc(title) + '</h1>' : '') +
+    paras.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') +
+    '<div class="pp-foot">رفيق · أحمد حشمت</div>';
+  document.body.appendChild(pg);
+  document.body.classList.add('printing');
+  setTimeout(function () {
+    try { window.print(); } catch (e) {}
+    setTimeout(function () {
+      document.body.classList.remove('printing');
+      var p2 = document.getElementById('printPage');
+      if (p2) p2.remove();
+    }, 800);
+  }, 120);
+}
 
 function printEntry() {
   var id = (typeof ed !== 'undefined' && ed) ? ed.id : null;
@@ -13602,25 +13875,48 @@ function printEntry() {
   }
   if (!text) { toast('الخاطرة فاضية'); return; }
 
-  var old = document.getElementById('printPage');
-  if (old) old.remove();
-  var pg = document.createElement('div');
-  pg.id = 'printPage';
-  pg.dir = 'rtl';
-  var paras = text.split(/\n{2,}|\n/).filter(function (x) { return x.trim(); });
-  pg.innerHTML = (title ? '<h1>' + esc(title) + '</h1>' : '') +
-    paras.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') +
-    '<div class="pp-foot">رفيق · أحمد حشمت</div>';
-  document.body.appendChild(pg);
-  document.body.classList.add('printing');
-  setTimeout(function () {
-    try { window.print(); } catch (e) {}
-    setTimeout(function () {
-      document.body.classList.remove('printing');
-      var p2 = document.getElementById('printPage');
-      if (p2) p2.remove();
-    }, 800);
-  }, 120);
+  var paras = pdfNoteParas(en);
+  if (!paras.length) paras = text.split(/\n{2,}|\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+  var dateTxt = '';
+  try {
+    if (en.created && typeof fmtDate === 'function') dateTxt = fmtDate(en.created);
+  } catch (e) {}
+
+  var busy = (typeof corpusBusy === 'function');
+  if (busy) { try { corpusBusy(true, 'بيجهّز الـ PDF…'); } catch (e) { busy = false; } }
+
+  var finish = function () {
+    if (busy) { try { corpusBusy(false); } catch (e) {} }
+  };
+
+  var go = function () {
+    try {
+      pdfRenderNote(title, paras, dateTxt, function (pages) {
+        if (!pages || !pages.length) { finish(); toast('مش عارف يعمل الـ PDF'); return; }
+        var bytes;
+        try { bytes = pdfAssemble(pages); } catch (e) { finish(); toast('مش عارف يعمل الـ PDF'); return; }
+        pdfDownload(bytes, pdfFileName(title));
+        finish();
+        /* جوّه التطبيق أندرويد بيقول «اتحفظ»، في المتصفح التنزيل بيبان لوحده */
+      });
+    } catch (e) {
+      finish();
+      if (typeof RafiqNative === 'undefined') { pdfLegacyPrint(title, paras); return; }
+      toast('مش عارف يعمل الـ PDF');
+    }
+  };
+
+  /* الخط لازم يكون محمّل قبل الرسم، وإلا بيتكتب بخط تاني */
+  try {
+    if (document.fonts && document.fonts.ready) {
+      var fam = pdfNoteFont();
+      var ready = (document.fonts.load) ? document.fonts.load('20px ' + fam).catch(function () {}) : Promise.resolve();
+      ready.then(function () { return document.fonts.ready; }).then(function () { setTimeout(go, 30); })
+        .catch(function () { setTimeout(go, 30); });
+      return;
+    }
+  } catch (e) {}
+  setTimeout(go, 30);
 }
 
 (function () {
