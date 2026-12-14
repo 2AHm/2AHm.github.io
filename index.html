@@ -707,7 +707,8 @@ html[data-theme="night"] .quote-page{background-image:radial-gradient(rgba(231,2
 .sheet h2{font-family:var(--font-display); font-size:17px; font-weight:500; margin:0 0 4px; color:var(--ink)}
 .sheet .sh-sub{font-size:12px; color:var(--ink3); margin-bottom:16px}
 .field{margin-top:14px}
-.field label{display:block; font-size:11.5px; color:var(--ink3); margin-bottom:6px}
+
+.opt-hint{font-weight:400; color:var(--ink2); font-size:12px}.field label{display:block; font-size:11.5px; color:var(--ink3); margin-bottom:6px}
 .field input,.field textarea{
   width:100%; padding:11px 13px; border-radius:12px; border:1px solid var(--line);
   background:var(--bg2); font-size:14px; color:var(--ink); resize:none;
@@ -9895,7 +9896,10 @@ function annAskQuote(stroke) {
     : 'الصفحة دي صور مش نص، فمفيش كلام بيتقري لوحده. اكتب اللي عايز تحفظه مع التظليل.';
   openSheet(
     '<h2>احفظ التظليل في اقتباساتي</h2><div class="sh-sub">' + esc(sub) + '</div>' +
-    '<textarea class="sheet-ta" id="qTa" rows="4" placeholder="اكتب الاقتباس أو الملاحظة…">' + esc(found) + '</textarea>' +
+    '<div class="field"><label>الاقتباس</label>' +
+    '<textarea class="sheet-ta" id="qTa" rows="4" placeholder="النص اللي هيتحفظ">' + esc(found) + '</textarea></div>' +
+    '<div class="field"><label>ملاحظة <span class="opt-hint">(اختياري)</span></label>' +
+    '<textarea class="sheet-ta" id="qNote" rows="2" placeholder="حاجة تحب تفتكرها عن الاقتباس"></textarea></div>' +
     '<div class="sheet-actions"><button class="btn ghost" id="qNo">من غير ما أحفظ</button><button class="btn" id="qYes">احفظ</button></div>',
     function (sh) {
       const ta = $('#qTa', sh);
@@ -9904,11 +9908,18 @@ function annAskQuote(stroke) {
       $('#qYes', sh).addEventListener('click', function () {
         const v = (ta.value || '').trim();
         const name = (openBook && openBook.name) || 'كتاب';
-        hlList().unshift({
+        const hNew = {
           id: uid(), bookId: AN.bookId, bookName: name, page: AN.page,
           text: v || (hasText ? 'تظليل على صفحة ' + ar(AN.page) : 'تظليل على صفحة من غير نص'),
           rects: [box], kind: hasText ? 'mark' : 'draw', at: Date.now()
-        });
+        };
+        hlList().unshift(hNew);
+        /* الملاحظة على نفس مفتاح «الخاطرة» اللي ورقة التعديل بتكتب فيه */
+        try {
+          const nt = $('#qNote', sh);
+          const nv = (nt && nt.value || '').trim();
+          if (nv && typeof setNote === 'function' && typeof svqKey === 'function') setNote('quote', svqKey('hl', hNew), nv);
+        } catch (e) {}
         save();
         closeSheet();
         try { if (typeof renderHighlights === 'function') renderHighlights(); } catch (e) {}
@@ -15316,6 +15327,9 @@ function bhSaveSheet() {
     '<div class="svq-q">' + esc(BH.text) + '</div>' +
     '<div class="field"><label>العنوان</label>' +
     '<input class="sheet-in" id="bhTitleIn" type="text" dir="auto" value="' + esc(defTitle) + '"></div>' +
+    /* ملاحظة اختيارية في نفس لحظة الحفظ، وبتتخزن مع الاقتباس زي ورقة التعديل */
+    '<div class="field"><label>ملاحظة <span class="opt-hint">(اختياري)</span></label>' +
+    '<textarea class="sheet-ta" id="bhNote" rows="2" placeholder="حاجة تحب تفتكرها عن الاقتباس"></textarea></div>' +
     (isHadith ? '<div class="bh-mode" id="bhMode">' +
       '<button class="chip' + (mode === 'bab' ? ' on' : '') + '" type="button" data-mode="bab">مع الباب</button>' +
       '<button class="chip' + (mode === 'alone' ? ' on' : '') + '" type="button" data-mode="alone">لوحده</button>' +
@@ -15339,14 +15353,15 @@ function bhSaveSheet() {
       }
       document.getElementById('bhCancel').addEventListener('click', function () { closeSheet(); bhHide(); });
       document.getElementById('bhDo').addEventListener('click', function () {
-        bhSave((inp && inp.value || defTitle).trim() || defTitle, mode);
+        var nt = document.getElementById('bhNote');
+        bhSave((inp && inp.value || defTitle).trim() || defTitle, mode, (nt && nt.value || '').trim());
       });
       setTimeout(function () { if (inp) { try { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {} } }, 60);
     }
   );
 }
 
-function bhSave(title, mode) {
+function bhSave(title, mode, note) {
   var v = {
     id: 'bh' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
     kind: 'book',
@@ -15370,6 +15385,13 @@ function bhSave(title, mode) {
   } else {
     bhSaves().unshift(v);
   }
+  /* الملاحظة بتمشي في نفس مكان «الخاطرة» اللي ورقة التعديل بتكتب فيه */
+  try {
+    if (note) {
+      var nk = (BH.bk === 'riyad') ? svqKey('h', hl[0]) : svqKey('s', v);
+      if (nk) setNote('quote', nk, note);
+    }
+  } catch (e) {}
   try { if (typeof svqSave === 'function') svqSave(); else save(); } catch (e) { try { save(); } catch (e2) {} }
   try { qZoneOpen = bhZoneOf(v); } catch (e) {}
   closeSheet();
