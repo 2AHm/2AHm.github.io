@@ -63,15 +63,23 @@ self.addEventListener('fetch', (e) => {
   }
 
   /* نص المصحف والتفسير والاقتباسات والخطوط: كاش ثابت على نسخة النصوص.
-     مش بنعيد تحميلهم في كل فتح: اسم الكاش بيتغير بس لما الملفات نفسها تتغير. */
+     مش بنعيد تحميلهم في كل فتح: اسم الكاش بيتغير بس لما الملفات نفسها تتغير.
+     استثناء واحد: الطلب اللي جاي بـcache:'reload' (شاشة التنزيل وهي بتتحقق،
+     وقايمة المانيفست) لازم يشوف الشبكة. من غيره نسخة قديمة في الكاش بتفضل
+     تترجّع للأبد، والعداد يفضل يقول «ناقص ملف» ومفيش حاجة تصلّحه. */
   if (isData(url)) {
+    const fresh = (req.cache === 'reload');
     e.respondWith(
-      caches.open(DATA).then((c) =>
-        c.match(req).then((m) => m || fetch(req).then((res) => {
+      caches.open(DATA).then((c) => {
+        const fromNet = () => fetch(req).then((res) => {
           if (res && res.ok) c.put(req, res.clone());
           return res;
-        }).catch(() => m || new Response('', { status: 504 })))
-      )
+        });
+        if (fresh) {
+          return fromNet().catch(() => c.match(req).then((m) => m || new Response('', { status: 504 })));
+        }
+        return c.match(req).then((m) => m || fromNet().catch(() => m || new Response('', { status: 504 })));
+      })
     );
     return;
   }
