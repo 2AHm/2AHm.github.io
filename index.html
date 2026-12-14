@@ -14108,25 +14108,28 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
       node.classList.remove('eb-dragging');
       commitOrder(node);
     }
+    /* السحب بيتم على مستوى النافذة، مش بقبضة على المقبض:
+       القبضة بتضيع أول ما البلوك يتحرك في الشجرة، فالسحب كان بيقف
+       بعد أول حركة (وده اللي خلاه ميت بماوس حقيقي) */
     h.addEventListener('pointerdown', function (ev) {
       ev.preventDefault();
       ev.stopPropagation();
       dragging = true;
-      try { h.setPointerCapture(ev.pointerId); } catch (e) {}
       node.classList.add('eb-dragging');
-      document.addEventListener('pointermove', move);
-      document.addEventListener('pointerup', stop, true);
-      document.addEventListener('pointercancel', stop, true);
+      window.addEventListener('pointermove', move, true);
+      window.addEventListener('pointerup', stop, true);
+      window.addEventListener('pointercancel', stop, true);
+      window.addEventListener('blur', stop, true);
     });
     function stop() {
-      document.removeEventListener('pointermove', move);
-      document.removeEventListener('pointerup', stop, true);
-      document.removeEventListener('pointercancel', stop, true);
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', stop, true);
+      window.removeEventListener('pointercancel', stop, true);
+      window.removeEventListener('blur', stop, true);
       drop();
     }
     h.addEventListener('pointerup', drop);
     h.addEventListener('pointercancel', drop);
-    h.addEventListener('lostpointercapture', drop);
   }
 
   /* ===== بلوك التسجيل: مربع صغير بيتوسّع ===== */
