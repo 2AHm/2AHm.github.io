@@ -1229,6 +1229,13 @@ body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
 .wird-line-in{width:100%; max-width:280px; font-family:inherit; font-size:15px; text-align:center; color:var(--ink);
   background:var(--card); border:1px solid var(--line2); border-radius:11px; padding:10px 12px}
 .wird-line-in::placeholder{color:var(--ink2); opacity:.9}
+.wird-plan{margin:2px 0 0; display:flex; flex-direction:column; align-items:flex-start; gap:2px}
+.wird-plan .t-quiet{margin:4px 0 0}
+.wird-today{font-size:12.5px; color:var(--ink2); line-height:1.9; margin:2px 0 0}
+.wird-dates{display:flex; gap:10px; flex-wrap:wrap; margin:10px 0 4px}
+.wird-date{flex:1 1 140px; display:flex; flex-direction:column; gap:6px; font-size:12.5px; color:var(--ink2)}
+.wird-date input{font-family:inherit; font-size:15px; padding:9px 10px; border-radius:12px;
+  border:1px solid var(--line2); background:var(--card); color:var(--ink); width:100%; direction:ltr; text-align:center}
 .wird-read{margin:14px 0 0}
 .wird-ayas{font-size:24px; line-height:2.15; margin:0}
 .wird-num{font-family:'RafiqNum','Amiri Quran','Amiri',serif; font-size:20px; color:var(--accent-ink);
@@ -6596,6 +6603,159 @@ function renderBankQuote() {
   todayQuiet(box);
   host.appendChild(box);
 }
+
+/* ================= خطة الوِرد: تاريخ بداية وتاريخ نهاية =================
+   التاريخين بيحددوا مقدار ورد النهاردة. لو يوم عدّى من غير قراءة،
+   الورد بيكبر لوحده على الأيام الباقية، وما بنقولوش إنه اتأخر. */
+function wirdPlan() {
+  var w = S.wirdPlan;
+  if (!w || typeof w !== 'object') w = S.wirdPlan = { from: '', to: '' };
+  if (typeof w.from !== 'string') w.from = '';
+  if (typeof w.to !== 'string') w.to = '';
+  return w;
+}
+function dISO(d) {
+  var x = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  return x.toISOString().slice(0, 10);
+}
+function dParse(iso) {
+  if (!iso) return null;
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return null;
+  return new Date(+m[1], +m[2] - 1, +m[3]);
+}
+var AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+function dLabel(iso) {
+  var d = dParse(iso);
+  if (!d) return '';
+  return ar(d.getDate()) + ' ' + AR_MONTHS[d.getMonth()];
+}
+function wirdDaysLeft(plan) {
+  var to = dParse(plan.to);
+  if (!to) return 0;
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  return Math.floor((to - today) / 86400000) + 1;
+}
+function wirdPortion(qr, plan) {
+  if (!qr) return null;
+  var left = wirdDaysLeft(plan);
+  if (left <= 0) return null;
+  var p = (typeof mushafPlace === 'function') ? mushafPlace() : { s: 0, a: 0 };
+  var cur = (p.s === qr.s && p.a >= qr.from && p.a <= qr.to) ? p.a : qr.from;
+  var remain = Math.max(1, qr.to - cur + 1);
+  var per = Math.max(1, Math.ceil(remain / left));
+  return { from: cur, to: Math.min(qr.to, cur + per - 1), days: left, per: per };
+}
+function wirdPlanBlock(qr) {
+  var wrap = el('div', 'wird-plan');
+  var plan = wirdPlan();
+  var line = el('button', 't-quiet', '');
+  line.type = 'button';
+  var paint = function () {
+    var pl = wirdPlan();
+    if (!pl.from && !pl.to) { line.textContent = 'حدّد تاريخ البداية والنهاية'; return; }
+    if (!pl.to) { line.textContent = 'من ' + dLabel(pl.from) + ' · من غير نهاية'; return; }
+    var left = wirdDaysLeft(pl);
+    if (left <= 0) { line.textContent = 'الخطة خلصت · ' + dLabel(pl.from) + ' لـ ' + dLabel(pl.to); return; }
+    line.textContent = dLabel(pl.from) + ' لـ ' + dLabel(pl.to) + ' · باقي ' + ar(left) + ' يوم';
+  };
+  line.addEventListener('click', function () { wirdPlanSheet(paint); });
+  wrap.appendChild(line);
+  if (qr) {
+    var pl = wirdPlan();
+    var part = wirdPortion(qr, pl);
+    if (part) {
+      var today = el('div', 'wird-today', part.from === part.to
+        ? ('ورد النهاردة: الآية ' + mfNum(part.from))
+        : ('ورد النهاردة: من الآية ' + mfNum(part.from) + ' إلى ' + mfNum(part.to)));
+      wrap.appendChild(today);
+    }
+  }
+  paint();
+  return wrap;
+}
+function wirdPlanSheet(after) {
+  var pl = wirdPlan();
+  var today = dISO(new Date());
+  var end = pl.to || dISO(new Date(Date.now() + 29 * 86400000));
+  openSheet(
+    sheetHead('خطة الوِرد', 'التاريخين بيحددوا مقدار ورد النهاردة. غيّر أي تاريخ، والحساب بيتظبط لوحده.') +
+    '<div class="wird-dates">' +
+      '<label class="wird-date"><span>من</span><input type="date" id="wdFrom" value="' + esc(pl.from || today) + '"></label>' +
+      '<label class="wird-date"><span>لـ</span><input type="date" id="wdTo" value="' + esc(end) + '"></label>' +
+    '</div>' +
+    '<div class="sheet-actions"><button class="btn" id="wdSave" type="button">احفظ</button>' +
+    '<button class="btn ghost" id="wdClear" type="button">امسح التواريخ</button></div>',
+    function (sh) {
+      var f = $('#wdFrom', sh), t2 = $('#wdTo', sh);
+      var save = function () {
+        var a = f ? f.value : '', b = t2 ? t2.value : '';
+        var pa = dParse(a), pb = dParse(b);
+        if (pa && pb && pb < pa) { var tmp = a; a = b; b = tmp; }
+        S.wirdPlan = { from: a || '', to: b || '' };
+        saveNow();
+        closeSheet();
+        renderToday();
+        if (after) { try { after(); } catch (e) {} }
+        noteSaved('خطة الوِرد اتظبطت', true);
+      };
+      var sv = $('#wdSave', sh); if (sv) sv.addEventListener('click', save);
+      var cl = $('#wdClear', sh);
+      if (cl) cl.addEventListener('click', function () {
+        S.wirdPlan = { from: '', to: '' };
+        saveNow(); closeSheet(); renderToday();
+        noteSaved('مسحت التواريخ', true);
+      });
+    }
+  );
+}
+
+/* رجوعه لنفس السطر في ورقة الوِرد: بنحفظ سكرول شاشة اليوم وهي على الوِرد */
+function wirdScrollMem() {
+  if (!S.wirdScroll || typeof S.wirdScroll !== 'object') S.wirdScroll = { y: 0, at: 0 };
+  return S.wirdScroll;
+}
+(function () {
+  if (typeof renderToday !== 'function') return;
+  var _rt = renderToday;
+  renderToday = function () {
+    var t = null;
+    try { t = todayState(); } catch (e) {}
+    var isWird = !!(t && t.main === 'wird');
+    var r = _rt.apply(this, arguments);
+    if (!isWird) return r;
+    try {
+      var scr = document.getElementById('s-today');
+      if (!scr) return r;
+      if (!scr.__wirdBound) {
+        scr.__wirdBound = 1;
+        var tm = null;
+        window.addEventListener('scroll', function () {
+          if (!document.querySelector('#s-today.on')) return;
+          if (tm) return;
+          tm = setTimeout(function () {
+            tm = null;
+            var t2 = todayState();
+            if (t2.main !== 'wird') return;
+            var m = wirdScrollMem();
+            var y = Math.round(window.pageYOffset || 0);
+            if (Math.abs(m.y - y) < 4) return;
+            m.y = y; m.at = Date.now();
+            try { saveSoon(); } catch (e) {}
+          }, 200);
+        }, { passive: true });
+      }
+      var mem = wirdScrollMem();
+      if (mem.y > 0) {
+        /* بعد الرسم مباشرة، وقبل ما الصورة تبان */
+        window.scrollTo(0, mem.y);
+        requestAnimationFrame(function () { try { window.scrollTo(0, mem.y); } catch (e) {} });
+      }
+    } catch (e) {}
+    return r;
+  };
+})();
+
 function openGroupsSheet() {
   const t = todayState();
   const interNow = function () {
@@ -7815,6 +7975,7 @@ function renderToday() {
       };
       drawLine();
       box.appendChild(lineWrap);
+      try { box.appendChild(wirdPlanBlock(qr)); } catch (e) {}
 
       /* القراءة: الآيات بأكبر حجم، والتفسير تحتها، وكله جوّه الورقة نفسها */
       const read = el('div', 'wird-read');
@@ -7843,6 +8004,8 @@ function renderToday() {
             bm.at = Date.now();
             saveNow();
             paintStop();
+            /* ورد النهاردة بيتحسب من الموضع، فلازم يتعاد رسمه مع العلامة */
+            try { renderToday(); } catch (e) {}
             noteSaved('وقفت عند الآية ' + mfNum(a) + ' · بكرة يفتح من هنا', true);
           }
         }));
@@ -10615,9 +10778,14 @@ function openSurah(n, ayah) {
   var host = $('#mfRead'), idx = $('#mfIndex');
   if (!host) return;
   var p = mushafPlace();
-  var from = (ayah && ayah > 0) ? ayah : 1;
-  /* موضع القراءة بيتحفظ مع الحالة، فبيرجع له لو قفل التطبيق */
-  try { mushafMark(n, from); } catch (e) {}
+  var want = (ayah && ayah > 0) ? ayah : 1;
+  var restoring = !!(ayah && ayah > 0);
+  /* بنرسم شوية آيات قبل الموضع اللي وقف عنده، عشان السطر نفسه يرجع في نفس
+     المكان بدل ما نلاقيه على أول آية */
+  var from = restoring ? Math.max(1, want - 6) : 1;
+  /* بنعلّم الموضع بس لما الفتح يكون على آية محددة. فتح السورة من الفهرس
+     مابيغيّرش «وقفت هنا» — وإلا كان أول ما يفتح السورة يضيّع مكانه */
+  if (restoring) { try { mushafMark(n, want); } catch (e) {} }
   var to = QURAN.counts[n - 1];
   host.innerHTML = '';
   if (QURAN.bism[n - 1]) host.appendChild(el('div', 'mf-bism', QURAN.bism[n - 1]));
@@ -10626,9 +10794,9 @@ function openSurah(n, ayah) {
   var txt = el('div', 'mf-text');
   host.appendChild(txt);
   var _para = null, _inPara = 0;
-  /* السور الطويلة بتترسم على دفعات: البقرة ٢٨٦ آية كانت بتعمل وقفة عند الفتح */
   var _ayas = quranAyahs(n, from, to);
   var _ai = 0;
+  var _restored = !restoring;
   function _newPara() {
     _para = el('div', 'mf-para');
     txt.appendChild(_para);
@@ -10663,15 +10831,54 @@ function openSurah(n, ayah) {
     _para.appendChild(span);
     _inPara++;
   }
+  /* الرجوع لنفس السطر: بنقيس مكان الآية اللي وقف عندها بالنسبة لأول الشاشة،
+     ونحط السكرول مرة واحدة قبل ما الشاشة تبان، مش بعد الرسم */
+  var _userMoved = false;
+  function _applyRestore() {
+    if (_userMoved) return;
+    var aEl = txt.querySelector('.mf-aya[data-a="' + want + '"]');
+    if (!aEl) return;
+    /* الصفحة كلها هي اللي بتتسكرول (مفيش سكرول جوّه الشاشة)،
+       فبنقيس مكان الآية بالنسبة لأول الشاشة ونرجّعه بنفس البُعد */
+    var er = aEl.getBoundingClientRect();
+    var frac = (p.s === n && p.a === want) ? (p.f || 0) : 0;
+    var delta = er.top + (frac * er.height);
+    if (Math.abs(delta) > 1) window.scrollTo(0, Math.max(0, mfScrollY() + delta));
+    _restored = true;
+    host.style.visibility = '';
+  }
   function _step() {
     var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
     while (_ai < _ayas.length && (((window.performance && performance.now) ? performance.now() : Date.now()) - t0) < 8) {
       _addAya(_ayas[_ai]); _ai++;
     }
+    if (!_restored) _applyRestore();
     if (_ai < _ayas.length) { requestAnimationFrame(_step); return; }
     try { mfTrack(host, n); } catch (e) {}
-    var m2 = host.querySelector('.mf-aya.mark');
-    if (m2 && m2.scrollIntoView) m2.scrollIntoView({ block: 'center' });
+    if (!_restored) { _restored = true; host.style.visibility = ''; }
+    /* الخط بيتحمّل متأخر فبيغيّر ارتفاع السطور: بنعيد نفس الموضع بعد ما يستقر */
+    if (restoring) {
+      _applyRestore();
+      try {
+        if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+          document.fonts.ready.then(function () { try { _applyRestore(); } catch (e) {} });
+        }
+      } catch (e) {}
+      setTimeout(function () { try { _applyRestore(); } catch (e) {} }, 260);
+      setTimeout(function () { try { _applyRestore(); } catch (e) {} }, 900);
+    }
+  }
+  /* الرجوع للموضع: الشاشة بتاخد مكانها بس مش بتترسم، عشان السكرول يتظبط
+     قبل أول رسم. الفتح العادي بيبان على طول. */
+  host.style.display = '';
+  host.style.visibility = restoring ? 'hidden' : '';
+  if (!restoring) window.scrollTo(0, 0);
+  if (restoring) {
+    /* أول ما إيده تلمس الشاشة، بنبطّل إعادة الضبط عشان ما نشدّهوش */
+    var off = function () { _userMoved = true; };
+    host.addEventListener('touchstart', off, { passive: true, once: true });
+    host.addEventListener('wheel', off, { passive: true, once: true });
+    host.addEventListener('pointerdown', off, { passive: true, once: true });
   }
   _step();
   if (from > 1) {
@@ -10681,39 +10888,63 @@ function openSurah(n, ayah) {
     tools.appendChild(top);
     host.appendChild(tools);
   }
-  host.style.display = '';
   if (idx) idx.style.display = 'none';
   var title = $('#mfTitle'); if (title) title.textContent = 'سورة ' + quranSurahName(n);
   var sub = $('#mfSub'); if (sub) sub.textContent = mfNum(QURAN.counts[n - 1]) + ' آية';
-  var scr = document.querySelector('#s-mushaf'); if (scr) scr.scrollTop = 0;
-  var mark = host.querySelector('.mf-aya.mark');
-  if (mark && mark.scrollIntoView) setTimeout(function () { mark.scrollIntoView({ block: 'center' }); }, 80);
+  if (!_restored) { _restored = true; host.style.visibility = ''; }
 }
 
-/* بيتابع التمرير ويحفظ آخر آية واقف عندها، مش أول آية فتحها بس.
-   IntersectionObserver على شريط فوق الشاشة: أرخص من قراءة المواضع في كل تمرير. */
+/* بيتابع التمرير ويحفظ الآية اللي في أول الشاشة وكام بكسل منها فوق،
+   مش أول آية فتحها بس. مستمع واحد على الشاشة، والحساب مرة كل ١٦٠ مللي. */
 var _mfIO = null;
+var _mfScrollT = null;
+var _mfBoundN = 0;
+function mfScrollY() {
+  return Math.round(window.pageYOffset || (document.scrollingElement || document.documentElement).scrollTop || 0);
+}
 function mfTrack(host, n) {
-  if (_mfIO) { try { _mfIO.disconnect(); } catch (e) {} _mfIO = null; }
-  if (typeof IntersectionObserver !== 'function') return;
-  var seen = {};
-  var io = new IntersectionObserver(function (recs) {
-    for (var i = 0; i < recs.length; i++) {
-      var k = recs[i].target.getAttribute('data-a');
-      if (recs[i].isIntersecting) seen[k] = 1; else delete seen[k];
+  if (_mfBoundN === n) return;
+  _mfBoundN = n;
+  /* الصفحة هي اللي بتتسكرول، فالمستمع على النافذة مش على الشاشة */
+  if (window.__mfScrollBound) return;
+  window.__mfScrollBound = 1;
+  window.addEventListener('scroll', function () {
+    if (!document.querySelector('#s-mushaf.on')) return;
+    if (_mfScrollT) return;
+    _mfScrollT = setTimeout(function () {
+      _mfScrollT = null;
+      try {
+        if (document.querySelector('#s-mushaf.on') && _mfBoundN) mfSaveScroll(_mfBoundN);
+      } catch (e) {}
+    }, 160);
+  }, { passive: true });
+}
+
+function mfSaveScroll(n) {
+  var host = document.getElementById('mfRead');
+  if (!host || !host.offsetParent) return;
+  /* الآية اللي على أول الشاشة: بنسأل النقطة نفسها بدل ما نلف على كل الآيات */
+  var el2 = document.elementFromPoint(Math.round(window.innerWidth / 2), 56);
+  var aya = (el2 && el2.closest) ? el2.closest('.mf-aya') : null;
+  if (!aya) {
+    var list = host.querySelectorAll('.mf-aya');
+    for (var i = 0; i < list.length; i++) {
+      var r0 = list[i].getBoundingClientRect();
+      if (r0.bottom > 8) { aya = list[i]; break; }
     }
-    var best = 0;
-    for (var kk in seen) { var v = parseInt(kk, 10); if (v && (!best || v < best)) best = v; }
-    if (!best) return;
-    var p = mushafPlace();
-    if (p.s === n && p.a === best) return;
-    p.s = n; p.a = best; p.at = Date.now();
-    try { saveSoon(); } catch (e) {}
-    try { refreshMushafEntry(); } catch (e) {}
-  }, { root: null, rootMargin: '0px 0px -80% 0px' });
-  _mfIO = io;
-  var all = host.querySelectorAll('.mf-aya');
-  for (var i = 0; i < all.length; i++) io.observe(all[i]);
+  }
+  if (!aya) return;
+  var a = parseInt(aya.getAttribute('data-a'), 10) || 0;
+  if (!a) return;
+  var rr = aya.getBoundingClientRect();
+  /* البُعد جوّه الآية بيتحدد بنسبة من طولها، مش برقم بكسل،
+     عشان يرجع لنفس السطر لو الخط أو المقاس اتغير */
+  var frac = (rr.height > 0) ? Math.min(1, Math.max(0, -rr.top / rr.height)) : 0;
+  var p = mushafPlace();
+  if (p.s === n && p.a === a && Math.abs((p.f || 0) - frac) < 0.02) return;
+  p.s = n; p.a = a; p.f = Math.round(frac * 1000) / 1000; p.y = 0; p.at = Date.now();
+  try { saveSoon(); } catch (e) {}
+  try { refreshMushafEntry(); } catch (e) {}
 }
 
 function mushafHome() {
@@ -10779,7 +11010,13 @@ function wirdQuranBlock(r, opts) {
   tgo.addEventListener('click', function () { if (typeof openTafsir === 'function') openTafsir(r.s, r.from); });
   box.appendChild(tgo);
   var go = el('button', 'wird-open', 'افتح في المصحف');
-  go.addEventListener('click', function () { openMushaf(r); });
+  go.addEventListener('click', function () {
+    /* بيفتح على مكان وقفته جوّه النطاق، مش على أول النطاق */
+    var p = (typeof mushafPlace === 'function') ? mushafPlace() : { s: 0, a: 0 };
+    var stop = (p.s === r.s && p.a >= r.from && p.a <= r.to) ? p.a : r.from;
+    showScreen('mushaf');
+    openSurah(r.s, stop);
+  });
   box.appendChild(go);
   return box;
 }
