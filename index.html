@@ -825,6 +825,11 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .rd-count{font-size:13px; color:var(--ink3); min-width:64px; text-align:center}
 .rd-zoom{display:flex; align-items:center; gap:6px; font-size:11px; color:var(--ink3)}
 .rd-zbtn{width:30px; height:30px; border-radius:9px; display:grid; place-items:center; color:var(--ink2); border:1px solid var(--line); font-size:15px; line-height:1}
+/* التكبير في الشريط العلوي، مش تحت النص: سطر لوحده فوق الصفحة */
+.rd-zoom-top{grid-column:1/-1; justify-self:start; display:flex; align-items:center; gap:4px; padding:2px 0 0}
+.rd-zoom-top .rd-zbtn{width:26px; height:26px; min-width:26px; flex:none; border-radius:8px; font-size:14px}
+.rd-zoom-top #rdZoomLbl{flex:none}
+.rd-zoom-top #rdZoomLbl{font-size:10.5px; min-width:30px; text-align:center}
 .hl-float{position:fixed; z-index:96; background:var(--ink); color:var(--bg); padding:9px 18px; border-radius:999px; font-size:13px; box-shadow:0 8px 24px -12px rgba(0,0,0,.5); display:none}
 .hl-float.on{display:block; animation:fadeUp .16s var(--ease)}
 
@@ -2236,6 +2241,11 @@ body.warm-read .crd-here-t{color:#B8A78F}
     <button class="rd-tool" id="rdRot" aria-label="تدوير الصفحة">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.3"></path><path d="M20 5v6h-6"></path></svg>
     </button>
+    <div class="rd-zoom rd-zoom-top">
+      <button class="rd-zbtn" id="rdZoomOut" aria-label="تصغير">−</button>
+      <span id="rdZoomLbl">١٠٠٪</span>
+      <button class="rd-zbtn" id="rdZoomIn" aria-label="تكبير">+</button>
+    </div>
     <button class="rd-tool" id="rdSound" aria-label="صوت التقليب">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10v4h3l4 3V7L8 10z"></path><path d="M16.5 9.5a4 4 0 0 1 0 5"></path><path d="M18.8 7a7 7 0 0 1 0 10"></path></svg>
     </button>
@@ -2260,11 +2270,6 @@ body.warm-read .crd-here-t{color:#B8A78F}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>
     </button>
     <div class="rd-count" id="rdCount">١ / ١</div>
-    <div class="rd-zoom">
-      <button class="rd-zbtn" id="rdZoomOut" aria-label="تصغير">−</button>
-      <span id="rdZoomLbl">١٠٠٪</span>
-      <button class="rd-zbtn" id="rdZoomIn" aria-label="تكبير">+</button>
-    </div>
     <button class="rd-nav" id="rdPrev" aria-label="السابق">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
     </button>
@@ -4032,9 +4037,10 @@ function pagesBlock(label, tally, emptyMsg) {
   var p = pagesValue(tally.words);
   var sub = pagesSubLine(tally);
   if (p < 1) {
-    /* أقل من صفحة: الكبير بالكلام، والكسر تحت في السطر الصغير */
+    /* أقل من صفحة: الكبير بالكلام. والكسر بيتكتب بس لو بيبان،
+       عشان ما نكتبش «أقل من صفحة · ٠ صفحة» على نص صغير */
     box.appendChild(el('div', 'pr-num', 'أقل من صفحة'));
-    box.appendChild(el('div', 'pr-sub', tenthLabel(p) + ' · ' + sub));
+    box.appendChild(el('div', 'pr-sub', (p >= 0.1 ? tenthLabel(p) + ' · ' : '') + sub));
     return box;
   }
   box.appendChild(el('div', 'pr-num', pagesLabel(tally.words)));
