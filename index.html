@@ -1636,6 +1636,17 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
 .pages-read .pr-block+.pr-block{margin-top:18px; padding-top:16px; border-top:1px solid var(--rule2)}
 .pages-read.pr-top{margin-top:0; padding-top:0; border-top:none; margin-bottom:18px; padding-bottom:16px; border-bottom:1px solid var(--rule2)}
 .pages-read.pr-top .pr-num{font-size:32px}
+/* الوقت المنتج: سطر هادي جوه مهامي، الرقم من اللي اتسجل مش من خانة بيكتبها */
+.prod-line{display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 10px; margin:2px 0 14px; padding:12px 14px;
+  background:var(--card); border:1px solid var(--line); border-radius:14px}
+.prod-line .pl-k{font-size:11.5px; color:var(--ink3)}
+.prod-line .pl-v{font-family:var(--font-display); font-size:17px; color:var(--ink)}
+.prod-line .pl-s{flex-basis:100%; font-size:11.5px; color:var(--ink3); line-height:1.7}
+/* عداد الكلمات في «مكتبتي»: رقم واحد لكل الكتب */
+.words-read{margin:0 0 16px; padding:14px 16px; background:var(--card); border:1px solid var(--line); border-radius:16px}
+.words-read .wr-eyebrow{font-size:11.5px; color:var(--ink3); margin-bottom:6px}
+.words-read .wr-num{font-family:var(--font-display); font-size:27px; font-weight:600; color:var(--ink); line-height:1.2}
+.words-read .wr-sub{font-size:12px; color:var(--ink3); margin-top:6px; line-height:1.7}
 .mf-entry{display:flex; flex-direction:column; gap:5px; width:100%; text-align:right; background:var(--card); border:1px solid var(--line); border-radius:17px; padding:15px 16px; margin-bottom:14px; box-shadow:var(--shadow); font-family:inherit}
 .mf-entry-t{font-family:var(--font-display); font-size:19px; color:var(--ink)}
 .mf-entry-s{font-size:12px; color:var(--ink3)}
@@ -1865,6 +1876,8 @@ body.warm-read .crd-here-t{color:#B8A78F}
 
     <div class="range-row proj-row" id="projRow"></div>
 
+    <div class="prod-line" id="prodLine" hidden></div>
+
     <div class="tasks" id="taskList"></div>
     <div id="doneWrap"></div>
 
@@ -1938,6 +1951,8 @@ body.warm-read .crd-here-t{color:#B8A78F}
         </svg>
       </button>
     </header>
+
+    <div class="words-read" id="wordsRead" hidden></div>
 
     <div class="lib-actions">
       <button class="btn" id="addPdf" style="flex:1">
@@ -3654,7 +3669,7 @@ function taskCardEl(t, isDone, opts) {
   });
   if (isDone) {
     meta.appendChild(el('span', 'tk-yes', 'تمّت'));
-    if (t.minutes) { meta.appendChild(el('i')); meta.appendChild(el('span', 'tk-time', spentText(t.minutes * 60))); }
+    if (taskSecs(t)) { meta.appendChild(el('i')); meta.appendChild(el('span', 'tk-time', spentText(taskSecs(t)))); }
     meta.appendChild(el('i')); meta.appendChild(sz);
     const back = el('button', 'tk-back', 'رجّع');
     back.type = 'button';
@@ -3668,8 +3683,9 @@ function taskCardEl(t, isDone, opts) {
     meta.appendChild(back);
   } else {
     meta.appendChild(sz);
-    /* الوقت اللي اتسجل على المهمة — بيظهر بس لما يكون فيه وقت، وبهدوء زي باقي السطر */
-    if (t.minutes) { meta.appendChild(el('i')); meta.appendChild(el('span', 'tk-time', spentText(t.minutes * 60))); }
+    /* الوقت اللي اتسجل على المهمة — رقم واحد: اللي كتبه + اللي البومودورو سجله عليها.
+       مفيش رقمين يجمعهما بنفسه، والسطر ما بيظهرش غير لما يكون فيه وقت. */
+    if (taskSecs(t)) { meta.appendChild(el('i')); meta.appendChild(el('span', 'tk-time', spentText(taskSecs(t)))); }
     if (opts.move) {
       const mv = el('div', 'pr-move');
       const up = el('button', '', '↑'); up.type = 'button'; up.setAttribute('aria-label', 'اطلع');
@@ -3878,6 +3894,58 @@ function partsProgress(all) {
   return box;
 }
 
+/* ================= الوقت المنتج: مجموع واحد =================
+   كل دقيقة بتتسجل في مكانها الأصلي: المهمة عندها دقايق سؤال «قعدت معاك قد إيه»
+   + ثواني جلسات البومودورو اللي اتعملت عليها. المجال والخطوة عندهم ثوانيهم.
+   الرقم اللي بيتعرض بيتجمع من دول كلهم، فمفيش عدادين يخالفوا بعض. */
+function taskSecs(t) {
+  if (!t) return 0;
+  return Math.max(0, Math.round(((t.minutes || 0) * 60) + (t.spent || 0)));
+}
+function prodSplit() {
+  var tasks = 0, plans = 0;
+  (S.tasks || []).forEach(function (t) { tasks += taskSecs(t); });
+  (S.areas || []).forEach(function (a) {
+    plans += Math.max(0, Math.round(a.spent || 0));
+    (a.items || []).forEach(function (it) { plans += Math.max(0, Math.round(it.spent || 0)); });
+  });
+  return { tasks: tasks, plans: plans, total: tasks + plans };
+}
+function arNum(n) {
+  var str = String(Math.max(0, Math.round(n || 0)));
+  var out = '';
+  for (var i = 0; i < str.length; i++) {
+    out += ar(str.charAt(i));
+    var left = str.length - i - 1;
+    if (left > 0 && left % 3 === 0) out += '\u066c';
+  }
+  return out;
+}
+function hoursText(secs) {
+  var m = Math.round(Math.max(0, secs || 0) / 60);
+  if (!m) return '';
+  if (m < 60) return durText(m);
+  var h = Math.floor(m / 60), r = m % 60;
+  var hs = h === 1 ? 'ساعة' : (h === 2 ? 'ساعتين' : ar(h) + ' ساعات');
+  return hs + (r ? ' و' + durText(r) : '');
+}
+function renderProdLine() {
+  var host = document.getElementById('prodLine');
+  if (!host) return;
+  var p = prodSplit();
+  if (!p.total) { host.hidden = true; host.textContent = ''; return; }
+  /* التفصيل بيظهر بس لما يكون فيه حاجتين مختلفتين يتقالوا */
+  var bits = [];
+  if (p.tasks && p.plans) {
+    bits.push(hoursText(p.tasks) + ' على المهام');
+    bits.push(hoursText(p.plans) + ' على خططك');
+  }
+  host.hidden = false;
+  host.innerHTML = '<span class="pl-k">الوقت المنتج</span>' +
+    '<span class="pl-v">' + hoursText(p.total) + '</span>' +
+    (bits.length ? '<span class="pl-s">' + bits.join(' · ') + '</span>' : '');
+}
+
 function renderTasks() {
   setTimeout(stopwatchTick, 60);
   const list = $('#taskList');
@@ -3918,6 +3986,7 @@ function renderTasks() {
   if (!onlyDone) open.forEach(t => list.appendChild(taskCardEl(t, false)));
   renderDone();
   renderTally();
+  try { renderProdLine(); } catch (e) {}
   try { renderPagesRead(); } catch (e) {}
 }
 
@@ -4009,6 +4078,46 @@ function allCardEntries() {
   return out;
 }
 function emptyTally() { return { words: 0, quotes: 0, stories: 0, mine: 0, lib: 0 }; }
+/* ================= كلمات الباب من نصه =================
+   الباب في الكتاب ما بيجيبش نصه إلا لما يتفتح، فمفيش عدّ من الفهرس.
+   بنجيب نص الباب (نفس اللي القارئ بيجيبه) ونعدّ كلماته هو، ونخزّن الرقم. */
+function wcStore(id, n) {
+  if (!id || !n) return;
+  if (!S.wc || typeof S.wc !== 'object') S.wc = {};
+  S.wc[id] = n;
+  saveSoon();
+}
+function wcGet(id) { return (S.wc && S.wc[id]) || 0; }
+function bookWordsOf(entry, cb) {
+  if (!entry || !entry.id) { if (cb) cb(0); return; }
+  var w = wordsIn((entry.ar || []).join(' '));
+  if (!w) w = wordsIn((entry.en || []).join(' '));
+  if (w) { wcStore(entry.id, w); if (cb) cb(w); return; }
+  var cached = wcGet(entry.id);
+  if (cached) { if (cb) cb(cached); return; }
+  if (!entry.lazy || typeof corpusPart !== 'function') { if (cb) cb(0); return; }
+  var lazy = entry.lazy;
+  if (entry.__wcBusy) return;
+  entry.__wcBusy = 1;
+  corpusPart(lazy.c, lazy.k, function (part) {
+    entry.__wcBusy = 0;
+    if (!part) { if (cb) cb(0); return; }
+    var b = part[String(lazy.n)] || part.b || [];
+    var lines = b.map(function (x) { return x[2] ? toAr(x[2]) + ' · ' + x[1] : x[1]; });
+    var n = wordsIn(lines.join(' '));
+    if (n) wcStore(entry.id, n);
+    if (cb) cb(n || 0);
+  });
+}
+function ensureWordsFor(entry) {
+  if (!entry || !entry.id) return;
+  bookWordsOf(entry, function (n) {
+    if (!n) return;
+    try { renderPagesRead(); } catch (e) {}
+    try { renderWordsRead(); } catch (e) {}
+  });
+}
+
 function readPagesStats() {
   var res = { ar: emptyTally(), en: emptyTally() };
   var byId = {};
@@ -4031,6 +4140,8 @@ function readPagesStats() {
       if (!countsTowardReading(e)) return;
       var l2 = entryLang(e);
       var w2 = wordsIn((l2 === 'ar' ? (e.ar || []) : (e.en || [])).join(' '));
+      /* باب الكتاب نصه مش متحمّل: بنقرا الرقم اللي اتخزن وقت ما علّمه */
+      if (!w2) w2 = wcGet(e.id);
       if (!w2) return;
       res[l2].words += w2;
       if (e.mine || e.zone === 'نصوصي') res[l2].mine += 1;
@@ -4100,6 +4211,22 @@ function renderPagesRead() {
     'لسه مفيش حاجة بالعربي. علّم بالدايرة على اقتباس أو قصة أو نص، و٣٠٠ كلمة = صفحة.'));
   host.appendChild(pagesBlock('صفحات قريتها · إنجليزي', st.en,
     'لسه مفيش حاجة بالإنجليزي. علّم بالدايرة على قصة أو نص إنجليزي، و٣٠٠ كلمة = صفحة.'));
+  try { renderWordsRead(); } catch (e) {}
+}
+
+/* عداد الكلمات في «مكتبتي»: رقم واحد لكل الكتب والنصوص اللي علّمها */
+function renderWordsRead() {
+  var host = document.getElementById('wordsRead');
+  if (!host) return;
+  var st = readPagesStats();
+  var total = (st.ar.words || 0) + (st.en.words || 0);
+  if (!total) { host.hidden = true; host.textContent = ''; return; }
+  var n = st.ar.quotes + st.ar.stories + st.ar.mine + st.ar.lib +
+          st.en.quotes + st.en.stories + st.en.mine + st.en.lib;
+  host.hidden = false;
+  host.innerHTML = '<div class="wr-eyebrow">كلمات قريتها</div>' +
+    '<div class="wr-num">' + arNum(total) + '</div>' +
+    '<div class="wr-sub">' + (n ? countedWords(n, 'من نص واحد علّمته', 'من نصين علّمتهم', 'من نصوص علّمتها', 'من نص علّمته') : '') + '</div>';
 }
 
 function renderStats() {
@@ -4108,7 +4235,8 @@ function renderStats() {
   const days = Math.max(1, Math.min(3650, Math.round(statsDays) || 7));
   const from = today - (days - 1) * DAY;
   const done = S.tasks.filter(t => t.done && t.doneAt >= from);
-  const mins = done.reduce((a, t) => a + (t.minutes || 0), 0);
+  /* نفس المجموع اللي في «الوقت المنتج»: دقايق السؤال + ثواني البومودورو */
+  const mins = Math.round(done.reduce((a, t) => a + taskSecs(t), 0) / 60);
 
   $('#statNum').textContent = ar(done.length);
   const dayWord = days <= 10 ? ' أيام' : ' يومًا';
@@ -6105,8 +6233,48 @@ function pomoNotifTitle(t) {
   if (t.kind === 'long') return 'البريك الطويل خلص. جلسة جديدة لما تكون جاهز';
   return 'البريك خلص. جلسة جديدة لما تكون جاهز';
 }
+/* ---------- جسر المؤقت في نسخة الأندرويد ----------
+   window.RafiqTimer.start({ id, endAt, kind, title, body }) · status() · cancel(id)
+   endAt وقت مطلق بالمللي ثانية، محسوب من Date.now() وقت البدء،
+   فالويب والتطبيق بيتفقوا على نفس الثانية. لو الجسر مش موجود (متصفح)
+   كل حاجة بتشتغل زي ما هي: صوت واهتزاز والتطبيق مفتوح، ومن غير أي وعد بإشعار. */
+function pomoBridge() {
+  try {
+    var br = (typeof window !== 'undefined') ? window.RafiqTimer : null;
+    return (br && typeof br.start === 'function') ? br : null;
+  } catch (e) { return null; }
+}
+function pomoNotifBody(t) {
+  if (t.kind === 'focus') return 'الوقت خلص. خُد بريك ' + ar(pomoSettings().short) + ' دقيقة.';
+  return 'البريك خلص. جلسة جديدة لما تكون جاهز.';
+}
+function pomoBridgeDone(t, res) {
+  if (!S.pomo || !S.pomo.on || S.pomo.start !== t.start) return;
+  var err = (res && (res.error || res.code)) || '';
+  S.pomo.notifOk = !!(res && res.ok !== false && !err);
+  S.pomo.notifErr = err ? String(err) : '';
+  save();
+  try { tmPaintNotifLine(); } catch (e) {}
+}
 function pomoSchedule(t) {
   if (!t || !t.on) return;
+  var br = pomoBridge();
+  if (br) {
+    try {
+      /* من غير title/body: التطبيق عنده صياغته العربية بنفسه */
+      var res = br.start({
+        id: 'pomo',
+        endAt: t.end,
+        kind: t.kind === 'focus' ? 'focus' : 'break'
+      });
+      if (res && typeof res.then === 'function') {
+        res.then(function (r) { pomoBridgeDone(t, r); }).catch(function () { pomoBridgeDone(t, null); });
+      } else {
+        pomoBridgeDone(t, res);
+      }
+    } catch (e) { pomoBridgeDone(t, null); }
+    return;
+  }
   if (!rmAvailable()) { t.notifOk = false; return; }
   const id = 'pomo-' + t.sid + '-' + t.start;
   const payload = { id: id, at: t.end, title: pomoNotifTitle(t), repeat: '' };
@@ -6124,6 +6292,8 @@ function pomoSchedule(t) {
   });
 }
 function pomoCancelNotif() {
+  var br = pomoBridge();
+  if (br && typeof br.cancel === 'function') { try { br.cancel('pomo'); } catch (e) {} }
   const t = S.pomo;
   if (!t || !t.notif || !t.notif.length || !rmAvailable()) return;
   const ids = t.notif.slice();
@@ -6131,15 +6301,47 @@ function pomoCancelNotif() {
   save();
   ids.forEach(id => { try { rmSend('cancel', { id: id }).catch(() => {}); } catch (e) {} });
 }
+/* الجسر عنده جلسة شغالة والصفحة لسه ما تعرفش: بنمشي عليها بدل ما نبدأ واحدة جديدة.
+   ولو وقتها عدّى، خلصت خلاص: بنشيل تنبيهها وما بنعملش جلسة جديدة. */
+function pomoAdoptStatus(st) {
+  try {
+    if (!st || !st.active) return;
+    var at = Number(st.at || 0);
+    if (!at) return;
+    if (at <= Date.now()) {
+      var br0 = pomoBridge();
+      if (br0 && typeof br0.cancel === 'function') { try { br0.cancel('pomo'); } catch (e) {} }
+      return;
+    }
+    /* عندنا جلسة مخزّنة؟ هي الأصل. الجسر بيمسح جلسته بنفسه لما التنبيه يضرب،
+       فمش بنعتمد عليه عشان نعرف إن الجلسة خلصت — بنقارن وقتها المحفوظ بالساعة. */
+    if (S.pomo) return;
+    var mins = Math.max(1, Math.round((at - Date.now()) / 60000));
+    S.pomo = {
+      on: true, ready: false, sid: Date.now().toString(36), cycle: 0, scope: null,
+      kind: st.kind === 'break' ? 'short' : 'focus', len: mins,
+      start: Date.now(), end: at, recorded: false, notif: [], notifOk: true, adopted: true
+    };
+    save();
+    renderTimer();
+    var box = $('#timer');
+    if (box && !box.classList.contains('on')) openTimer(null);
+  } catch (e) {}
+}
 function tmPaintNotifLine() {
   const el2 = $('#tmNotif');
   if (!el2) return;
   const t = S.pomo;
   if (!t || !t.on) { el2.textContent = ''; el2.hidden = true; return; }
   el2.hidden = false;
-  el2.textContent = t.notifOk === true
-    ? 'هنبّهك بالإشعار حتى لو الشاشة مقفولة'
-    : (rmAvailable() ? 'الإشعار مش متاح دلوقتي — المؤقت شغال والتطبيق مفتوح' : 'المتصفح ماينبّهش والتطبيق مقفول. نسخة الأندرويد هي اللي بتنبه.');
+  var br = pomoBridge();
+  var why = t.notifErr === 'too_far' ? 'الجلسة أطول من ٢٤ ساعة، فالتطبيق مش هينبّهك عليها'
+    : (t.notifErr === 'past_time' ? 'وقت الجلسة عدّى، فالتطبيق مش هينبّهك عليها' : '');
+  el2.textContent = br
+    ? (why || (t.notifOk === false ? 'التطبيق شايل الجلسة، بس التنبيه مش مضبوط دلوقتي' : 'هنبّهك بالإشعار حتى لو التطبيق مقفول'))
+    : (t.notifOk === true
+      ? 'هنبّهك بالإشعار حتى لو الشاشة مقفولة'
+      : (rmAvailable() ? 'الإشعار مش متاح دلوقتي — المؤقت شغال والتطبيق مفتوح' : 'المتصفح ماينبّهش والتطبيق مقفول. نسخة الأندرويد هي اللي بتنبه.'));
 }
 
 /* ---------- بدء وإدارة المراحل ---------- */
@@ -6262,13 +6464,17 @@ function renderTimer() {
     const p = pomoSettings();
     if (t.kind === 'focus') {
       const areaOnly = !!(t.scope && t.scope.areaId && !t.scope.itemId && !t.scope.taskId);
+      const onTask = !!(t.scope && t.scope.taskId);
       line.textContent = 'الجلسة ' + ar(((t.cycle || 0) % p.every) + 1) + ' من ' + ar(p.every) +
-        (tmScopeText(t.scope) ? (areaOnly ? ' · الوقت بيتسجل على المجال' : ' · الوقت بيتسجل على الخطوة') : '');
+        (tmScopeText(t.scope) ? (' · الوقت بيتسجل على ' + (onTask ? 'المهمة' : (areaOnly ? 'المجال' : 'الخطوة'))) : '');
       const more = el('button', 'tm-btn ghost', 'كمّل ' + ar(5) + ' دقايق');
       more.addEventListener('click', () => {
         if (!S.pomo) return;
         S.pomo.end += 5 * 60000; S.pomo.len += 5;
-        save(); renderTimer();
+        save();
+        /* الوقت اتغيّر: بنبلّغ الجسر بالوقت الجديد عشان التنبيه يطلع صح */
+        try { pomoSchedule(S.pomo); } catch (e) {}
+        renderTimer();
       });
       acts.appendChild(more);
       /* لو الجلسة مربوطة بخطوة: الوقت بيتحفظ، والكلمة بتقول اتحفظ إيه.
@@ -6343,6 +6549,31 @@ function renderTimer() {
     }
     if (chips.parentNode) chips.parentNode.insertBefore(row, chips.nextSibling);
   }
+  /* المهام كمان، جنب المجالات: الجلسة تنسب لمهمة، ووقتها بيروح لنفس المجموع
+     اللي بيظهر في مهامي — مش عداد تاني. */
+  const openTasks = (S.tasks || []).filter(function (x) { return !x.done; }).slice(0, 6);
+  if (openTasks.length) {
+    const trow = el('div', 'tm-areas');
+    trow.appendChild(el('span', 'tm-areas-l', 'المهمة'));
+    const curT = (tmScope && tmScope.taskId) ? tmScope.taskId : '';
+    openTasks.forEach(function (t) {
+      const c = el('button', 'chip' + (t.id === curT ? ' on' : ''), esc(t.text));
+      c.type = 'button';
+      c.addEventListener('click', () => {
+        const on = !!(tmScope && tmScope.taskId === t.id);
+        tmScope = on ? null : { taskId: t.id };
+        renderTimer();
+      });
+      trow.appendChild(c);
+    });
+    if (curT) {
+      const noneT = el('button', 'chip', 'بدون مهمة');
+      noneT.type = 'button';
+      noneT.addEventListener('click', () => { tmScope = null; renderTimer(); });
+      trow.appendChild(noneT);
+    }
+    if (chips.parentNode) chips.parentNode.insertBefore(trow, chips.nextSibling);
+  }
   const start = el('button', 'tm-btn', 'ابدأ ' + ar(p.focus) + ' دقيقة');
   start.addEventListener('click', () => { pomoStartFocus(tmScope); });
   acts.appendChild(start);
@@ -6394,6 +6625,15 @@ function bindTimer() {
   const e = $('#tmEnd');
   if (e) e.addEventListener('click', () => { if (S.pomo && S.pomo.on) pomoEndPhaseNow(); else closeTimer(); });
   pomoReconcile();
+  /* نسأل الجسر عن جلسة شغالة من قبل ما الصفحة تتفتح */
+  var br = pomoBridge();
+  if (br && typeof br.status === 'function') {
+    try {
+      var st = br.status();
+      if (st && typeof st.then === 'function') st.then(pomoAdoptStatus).catch(function () {});
+      else pomoAdoptStatus(st);
+    } catch (e) {}
+  }
   if (S.pomo && S.pomo.on) {
     tmScope = S.pomo.scope || null;
     /* المرحلة اللي لسه شغالة بعد الرجوع: بنجدول إشعارها من تاني */
@@ -6958,6 +7198,7 @@ function cardList(host, items) {
     cctl.appendChild(favStar('en', e.id, null, 'inline'));
     cctl.appendChild(readCircle('en', e.id, (on) => {
       if (!on) return;
+      if (typeof ensureWordsFor === 'function') ensureWordsFor(e);
       const tc = todayState();
       if (tc.enPick === e.id) tc.enPick = null;
       saveNow();
@@ -7385,6 +7626,7 @@ function openFeed(startId, scope) {
     fctl.appendChild(favStar('en', e.id, null, 'inline'));
     fctl.appendChild(readCircle('en', e.id, (on) => {
       if (!on) return;
+      if (typeof ensureWordsFor === 'function') ensureWordsFor(e);
       const t2 = todayState();
       if (t2.enPick === e.id) t2.enPick = null;
       saveNow();
@@ -8598,7 +8840,8 @@ function openCard(entry, fromEl) {
     if (qRead) {
       qRead.style.display = '';
       qRead.innerHTML = '';
-      qRead.appendChild(readCircle('en', entry.id, function () {
+      qRead.appendChild(readCircle('en', entry.id, function (on) {
+        if (on && typeof ensureWordsFor === 'function') ensureWordsFor(entry);
         if (typeof renderPagesRead === 'function') { try { renderPagesRead(); } catch (e) {} }
         if (typeof renderToday === 'function') { try { renderToday(); } catch (e) {} }
       }, 'inline'));
@@ -12123,13 +12366,14 @@ function pomoAlertShow(kind, len) {
   if (typeof pomoReconcile === 'function') {
     var _rec = pomoReconcile;
     pomoReconcile = function () {
-      var before = S.pomo ? { on: S.pomo.on, kind: S.pomo.kind } : null;
+      var before = S.pomo ? { on: S.pomo.on, kind: S.pomo.kind, len: S.pomo.len } : null;
       _rec.apply(this, arguments);
       if (!before || !before.on) return;
+      /* الطول الحقيقي للجلسة اللي خلصت وهو برّه، مش صفر */
       if (before.kind === 'focus' && S.pomo && S.pomo.on && S.pomo.kind !== 'focus') {
-        pomoAlertShow('focus', 0);
+        pomoAlertShow('focus', before.len || 0);
       } else if (before.kind !== 'focus' && S.pomo && S.pomo.ready) {
-        pomoAlertShow('break', 0);
+        pomoAlertShow('break', before.len || 0);
       }
     };
   }
