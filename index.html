@@ -1647,6 +1647,10 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
 .words-read .wr-eyebrow{font-size:11.5px; color:var(--ink3); margin-bottom:6px}
 .words-read .wr-num{font-family:var(--font-display); font-size:27px; font-weight:600; color:var(--ink); line-height:1.2}
 .words-read .wr-sub{font-size:12px; color:var(--ink3); margin-top:6px; line-height:1.7}
+.words-read .wr-two{display:flex; gap:22px; align-items:flex-end}
+.words-read .wr-cell{display:flex; flex-direction:column; gap:3px}
+.words-read .wr-lbl{font-size:11px; color:var(--ink3)}
+.words-read .wr-cell+.wr-cell .wr-num{font-size:21px}
 .mf-entry{display:flex; flex-direction:column; gap:5px; width:100%; text-align:right; background:var(--card); border:1px solid var(--line); border-radius:17px; padding:15px 16px; margin-bottom:14px; box-shadow:var(--shadow); font-family:inherit}
 .mf-entry-t{font-family:var(--font-display); font-size:19px; color:var(--ink)}
 .mf-entry-s{font-size:12px; color:var(--ink3)}
@@ -4001,12 +4005,15 @@ function renderDone() {
 }
 
 /* ================= الإحصاءات ================= */
-/* الصفحات اللي قريتها: ٣٠٠ كلمة = صفحة.
-   الرقم ده وسيط عدد كلمات الصفحة، مقاس على 1,989 كتاب.
+/* الصفحات اللي قريتها: WORDS_PER_PAGE كلمة = صفحة.
+   الرقم ده مكان واحد بس — أي تصحيح جاي بيتغيّر هنا وبس،
+   وكل الكلام اللي بيقوله (مهامي، أقرأ، الاقتباسات) بياخده من هنا.
    الحساب مبني على العلامة: أي حاجة علّم عليها بالدايرة بتتحسب مرة واحدة،
    وكل حاجة في لغتها: العربي في العدّاد العربي، والإنجليزي في عدّاد الإنجليزي،
    والبطاقة اللي فيها اللغتين بتتحسب في لغتها الأصلية بس، مش مرتين. */
-var WORDS_PER_PAGE = 300;
+var WORDS_PER_PAGE = 270;
+/* كلام الصفحة في الواجهة: نفس الرقم، مكتوب عربي */
+function wordsPerPageAr() { return ar(WORDS_PER_PAGE); }
 var SHIPPED_IDS = null;
 
 /* الحاجات اللي جوه التطبيق من الأول: بنقفل عليها مرة واحدة قبل أي إضافة */
@@ -4027,7 +4034,7 @@ function entryOrigin(e) {
 }
 /* الكتاب اللي بيوصل من «أضف كتاب» من ملفاته هو اللي برّه الحساب.
    أما كتاب إحنا اللي جبناه ورتّبناه فبيتحسب
-   بنفس طريقة الاقتباس: بكلماته، ٣٠٠ كلمة = صفحة، وفي لغته. */
+   بنفس طريقة الاقتباس: بكلماته، WORDS_PER_PAGE كلمة = صفحة، وفي لغته. */
 function isUserBook(e) {
   if (!e) return true;
   var bs = (typeof S !== 'undefined' && S.books) || [];
@@ -4208,9 +4215,9 @@ function renderPagesRead() {
   var st = readPagesStats();
   host.innerHTML = '';
   host.appendChild(pagesBlock('صفحات قريتها · عربي', st.ar,
-    'لسه مفيش حاجة بالعربي. علّم بالدايرة على اقتباس أو قصة أو نص، و٣٠٠ كلمة = صفحة.'));
+    'لسه مفيش حاجة بالعربي. علّم بالدايرة على اقتباس أو قصة أو نص، و' + wordsPerPageAr() + ' كلمة = صفحة.'));
   host.appendChild(pagesBlock('صفحات قريتها · إنجليزي', st.en,
-    'لسه مفيش حاجة بالإنجليزي. علّم بالدايرة على قصة أو نص إنجليزي، و٣٠٠ كلمة = صفحة.'));
+    'لسه مفيش حاجة بالإنجليزي. علّم بالدايرة على قصة أو نص إنجليزي، و' + wordsPerPageAr() + ' كلمة = صفحة.'));
   try { renderWordsRead(); } catch (e) {}
 }
 
@@ -4224,9 +4231,17 @@ function renderWordsRead() {
   var n = st.ar.quotes + st.ar.stories + st.ar.mine + st.ar.lib +
           st.en.quotes + st.en.stories + st.en.mine + st.en.lib;
   host.hidden = false;
+  /* الصفحات بنفس الحساب اللي في مهامي والاقتباسات: pagesValue،
+     رقم واحد لأعشار الصفحة وبيتقرّب لتحت. الرقمين ما يتخالفوش. */
+  var pg = pagesValue(total);
+  var pgTxt = pg < 1 ? 'أقل من صفحة' : tenthLabel(pg);
   host.innerHTML = '<div class="wr-eyebrow">كلمات قريتها</div>' +
-    '<div class="wr-num">' + arNum(total) + '</div>' +
-    '<div class="wr-sub">' + (n ? countedWords(n, 'من نص واحد علّمته', 'من نصين علّمتهم', 'من نصوص علّمتها', 'من نص علّمته') : '') + '</div>';
+    '<div class="wr-two">' +
+      '<div class="wr-cell"><div class="wr-num">' + arNum(total) + '</div><div class="wr-lbl">كلمة</div></div>' +
+      '<div class="wr-cell"><div class="wr-num">' + pgTxt + '</div><div class="wr-lbl">صفحة</div></div>' +
+    '</div>' +
+    '<div class="wr-sub">' + (n ? countedWords(n, 'من نص واحد علّمته', 'من نصين علّمتهم', 'من نصوص علّمتها', 'من نص علّمته') + ' · ' : '') +
+      wordsPerPageAr() + ' كلمة = صفحة</div>';
 }
 
 function renderStats() {
@@ -11551,7 +11566,7 @@ function tafWirdBlock(s, from, to) {
 /* ================= رياض الصالحين — كتاب في المكتبة =================
    الكتاب كامل: ٣٧٢ باب و١٨٩٦ حديث، بترتيب الكتاب زي المطبوع.
    كل باب بطاقة في المكتبة، بعلامة قراءة، وبيتحسب في الإحصاءات
-   بالكلمات العربية (٣٠٠ كلمة = صفحة) في العدّاد العربي.
+   بالكلمات العربية (WORDS_PER_PAGE كلمة = صفحة) في العدّاد العربي.
    المصدر: رياض الصالحين — ت الفحل، دار ابن كثير، ١٤٢٨هـ · المكتبة الشاملة */
 /* الكتاب بقى في data/riyad.js، بيتحمّل أول ما تفتحه. قبل كده RIYAD فاضي. */
 var RIYAD = null;
