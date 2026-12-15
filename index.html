@@ -1268,6 +1268,18 @@ body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
 .wird-done.on{color:var(--ink)}
 .wird-done.on::after{content:' \2713'; font-size:13px; color:var(--accent-ink)}
 .wird-stop{font-size:13px; color:var(--ink2); margin-top:4px; line-height:1.7}
+/* الورد هو الشاشة: عنوان أكبر، وحالة حقيقية، وأكشن واحد واضح، والآيات أوسع */
+.wird-hero .t-title{font-size:27px; line-height:1.45}
+.wird-hero .t-eyebrow{font-size:12.5px; letter-spacing:.03em}
+.wird-state{font-size:13.5px; color:var(--ink2); line-height:1.9; margin:4px 0 0}
+.wird-go{margin:12px 0 4px; padding:12px 18px; min-height:46px; border-radius:14px;
+  background:var(--accent-soft); color:var(--accent-ink); border:1px solid var(--line);
+  font-family:inherit; font-size:15px; line-height:1.5}
+.wird-go:active{opacity:.7}
+.wird-hero .wird-ayas{font-size:26px; line-height:2.2}
+.wird-hero .wird-line{font-size:12.5px; opacity:.9}
+.wird-hero .wird-line-wrap{margin:10px 0 2px}
+.wird-hero .wird-read{margin-top:18px}
 .en-tr{margin-top:12px; font-size:14px; line-height:2; color:var(--ink2); text-align:right; direction:rtl}
 .en-text p{margin:0 0 10px}
 .en-text p:last-child{margin-bottom:0}
@@ -8298,13 +8310,39 @@ function renderToday() {
     renderBankQuote();
   } else {
     if (qp) qp.style.display = 'none';
-    const box = el('div', 'tblock' + (t.main === 'wird' ? ' paper-surface' : ''));
+    const box = el('div', 'tblock' + (t.main === 'wird' ? ' paper-surface wird-hero' : ''));
     if (t.main === 'wird') {
       const bm = S.wirdBookmark || (S.wirdBookmark = { place: '', at: 0 });
       const start = (t.wird.start || bm.place || '').trim();
       const qr = (start && typeof parseQuranRange === 'function') ? parseQuranRange(start) : null;
       box.appendChild(el('div', 't-eyebrow', 'الوِرد'));
       box.appendChild(el('div', 't-title', 'وِرد القرآن'));
+
+      /* الحالة الحقيقية للورد، مش لافتة: هو واقف فين، أو تمّ خلاص */
+      const place0 = (typeof mushafPlace === 'function') ? mushafPlace() : { s: 0, a: 0 };
+      const inRange0 = !!(qr && place0.s === qr.s && place0.a >= qr.from && place0.a <= qr.to);
+      const stateLn = el('div', 'wird-state');
+      stateLn.textContent = t.wird.doneAt
+        ? ('تمّ النهاردة' + (qr ? ' · ' + quranRangeLabel(qr) : ''))
+        : inRange0
+          ? ('واقف عند ' + quranSurahName(place0.s) + ' ' + mfNum(place0.a))
+          : (qr ? ('الوِرد النهاردة: ' + quranRangeLabel(qr)) : 'لسه مفيش ورد محدد');
+      box.appendChild(stateLn);
+
+      /* أكشن واحد واضح: يكمّل من اللي وقف عنده، أو يحدّد الورد لو لسه */
+      const goBtn = el('button', 'wird-go', inRange0 ? ('كمّل من ' + quranSurahName(place0.s) + ' ' + mfNum(place0.a))
+        : (qr ? 'ابدأ وِرد النهاردة' : 'حدّد وِردك'));
+      goBtn.type = 'button';
+      goBtn.addEventListener('click', () => {
+        const rd0 = box.querySelector('.wird-read');
+        const stopN = rd0 ? (rd0.querySelector('.wird-num.on') || rd0.querySelector('.wird-aya')) : null;
+        if (!qr || !rd0) {
+          const ln0 = box.querySelector('.wird-line');
+          if (ln0) { ln0.click(); return; }
+        }
+        if (stopN && stopN.scrollIntoView) { try { stopN.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }
+      });
+      box.appendChild(goBtn);
 
       /* النطاق في سطر واحد: هو نفسه اللي بيتعدّل، من غير خانة زيادة فوقه */
       const lineWrap = el('div', 'wird-line-wrap');
@@ -13183,7 +13221,8 @@ function khPaint() {
   b.id = 'khLine';
   b.type = 'button';
   b.addEventListener('click', khSheet);
-  host.insertBefore(b, host.firstChild);
+  /* تحت الورد مش فوقه: الشاشة بتبدأ بالورد، والختمة سطر هادي تحته */
+  host.appendChild(b);
   } catch (e) {}
 }
 
