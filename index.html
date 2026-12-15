@@ -107,6 +107,11 @@
   border:1px solid var(--line); border-radius:13px; padding:6px 8px; background:var(--bg)}
 .rm-hm-l{font-size:11px; color:var(--ink3)}
 .rm-hm-row b{font-size:19px; color:var(--ink); font-variant-numeric:tabular-nums; min-width:34px; text-align:center}
+.nt-any{margin:14px 0 4px; padding-top:12px; border-top:1px solid var(--line)}
+.nt-any-h{font-size:12px; color:var(--ink3); margin-bottom:10px}
+.rm-hmn{width:46px; text-align:center; font-size:19px; color:var(--ink); font-variant-numeric:tabular-nums;
+  background:transparent; border:none; border-bottom:1px solid var(--line); padding:2px 0; font-family:inherit}
+.rm-hmn:focus{outline:none; border-bottom-color:var(--accent)}
 .rm-step{width:28px; height:28px; border-radius:8px; border:1px solid var(--line); background:var(--card);
   color:var(--ink2); font-size:15px; line-height:1; display:grid; place-items:center}
 .rm-whenbtn{width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px;
@@ -219,6 +224,7 @@
 .kh-j{font-size:13.5px; color:var(--ink); flex:none}
 .kh-r{flex:1; min-width:0; font-size:12px; color:var(--ink3); text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .kh-acts{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px}
+.kh-more{margin:4px 0 10px; padding-top:10px; border-top:1px solid var(--line)}
 .kh-acts .chip{font-size:12px}
 
 .ses-last{margin:0 0 10px; width:100%; text-align:right}
@@ -456,6 +462,8 @@ html[data-theme="night"] .quote-page{background-image:radial-gradient(rgba(231,2
 .btn:active{transform:scale(.98)}
 .btn.primary{background:var(--accent); color:#fff; border-color:transparent; font-weight:600}
 .btn.ghost{background:transparent; border-color:var(--line2); color:var(--ink2); font-weight:400}
+/* الزر المملوء في شيت المنبه = الاختيار المتسجّل، مش أول زر في القايمة */
+.btn.ghost.on{border-color:var(--accent); color:var(--accent-ink); background:var(--accent-soft)}
 .btn.wide{width:100%}
 .btn svg{width:17px; height:17px; stroke-width:1.6}
 
@@ -1139,6 +1147,9 @@ body.has-bg{background-attachment:fixed}
 .tm-bar{height:3px; border-radius:2px; background:var(--line); overflow:hidden; width:70%; margin:2px auto 0}
 .tm-bar i{display:block; height:100%; background:var(--accent); width:0}
 .tm-notif{font-size:12.5px; color:var(--ink3); text-align:center; line-height:1.8; max-width:86%; margin:2px auto 0}
+.ses-areas{display:flex; gap:8px; flex-wrap:wrap; margin:2px 0 12px}
+.tm-areas{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0 2px}
+.tm-areas-l{font-size:11.5px; color:var(--ink3); margin-inline-end:2px}
 .pomo-free{display:grid; grid-template-columns:1fr 1fr; gap:10px 12px; margin:14px 0 0}
 .pomo-free label{display:flex; flex-direction:column; gap:6px; font-size:11px; color:var(--ink3)}
 .pomo-free input{width:100%; box-sizing:border-box; height:50px; text-align:center; font-family:inherit; font-size:18px; color:var(--ink);
@@ -1460,6 +1471,8 @@ body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
 .tk-meta i{width:3px; height:3px; border-radius:50%; background:var(--rule2); flex:none}
 .tk-sz{background:transparent; border:0; padding:0; font-family:inherit; font-size:10.5px; color:var(--ink3); cursor:pointer}
 .tk-sz:active{color:var(--accent)}
+.tk-del{background:transparent; border:0; padding:0; font-family:inherit; font-size:10.5px; color:var(--ink3); cursor:pointer; opacity:.8; margin-inline-start:2px}
+.tk-del.armed{color:#8A3B2E; opacity:1}
 .tk-timer{margin-inline-start:auto; background:transparent; border:0; padding:2px 0 2px 2px; color:var(--ink3); display:flex; align-items:center; cursor:pointer; flex:none; max-width:100%}
 .tk-timer svg{width:14px; height:14px}
 .tk-bell{margin-inline-start:2px; background:transparent; border:0; padding:2px 0 2px 4px; color:var(--ink2); display:flex; align-items:center; cursor:pointer; flex:none}
@@ -3708,6 +3721,30 @@ function taskCardEl(t, isDone, opts) {
       tick.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); finish(); } });
     }
   }
+  /* حذف المهمة: زيّ باقي التطبيق — أول ضغطة بتسأل «متأكد؟»، والتانية بتشيل،
+     وبعدها سطر هادي بيقول «اتشالت» ومعاه «تراجع». مفيش مودال ومفيش زحمة أزرار. */
+  (function () {
+    const del = el('button', 'tk-del', 'حذف');
+    del.type = 'button';
+    del.setAttribute('aria-label', 'حذف المهمة');
+    let armed = false, tmr = null;
+    del.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (!armed) {
+        armed = true; del.textContent = 'متأكد؟'; del.classList.add('armed');
+        tmr = setTimeout(function () { armed = false; del.textContent = 'حذف'; del.classList.remove('armed'); }, 4000);
+        return;
+      }
+      clearTimeout(tmr);
+      undoPush('حذف مهمة');
+      S.tasks = (S.tasks || []).filter(function (x) { return x.id !== t.id; });
+      if (S.stopwatch && S.stopwatch.id === t.id) S.stopwatch = null;
+      saveNow();
+      renderTasks(); renderStats();
+      noteSaved('اتشالت المهمة', true);
+    });
+    meta.appendChild(del);
+  })();
   c.appendChild(meta);
   return c;
 }
@@ -5990,12 +6027,19 @@ function tmScopeText(sc) {
     const t = (S.tasks || []).filter(x => x.id === sc.taskId)[0];
     return t ? t.text : '';
   }
+  /* مجال من غير بند: الاسم بيتقري من خططه كل مرة،
+     فلو غيّر اسم المجال، البومودورو بيقول الاسم الجديد */
+  if (sc.areaId && !sc.itemId) {
+    const a = (S.areas || []).filter(x => x.id === sc.areaId)[0];
+    return a ? a.name : '';
+  }
   const it = findItem(sc.areaId, sc.itemId);
   return it ? it.text : '';
 }
 function tmFindScope(sc) {
   if (!sc) return null;
   if (sc.taskId) return (S.tasks || []).filter(x => x.id === sc.taskId)[0] || null;
+  if (sc.areaId && !sc.itemId) return (S.areas || []).filter(x => x.id === sc.areaId)[0] || null;
   return findItem(sc.areaId, sc.itemId);
 }
 function tmRecord(sc, secs) {
@@ -6003,7 +6047,8 @@ function tmRecord(sc, secs) {
   if (!o || !secs) return;
   o.spent = (o.spent || 0) + Math.max(1, Math.round(secs));
   save();
-  if (!($('#timer') && $('#timer').classList.contains('on'))) toast('اتسجلت ' + spentText(secs) + ' على الخطوة');
+  const onArea = !!(sc && sc.areaId && !sc.itemId && !sc.taskId);
+  if (!($('#timer') && $('#timer').classList.contains('on'))) toast('اتسجلت ' + spentText(secs) + (onArea ? ' على المجال' : ' على الخطوة'));
   renderAreas(); renderTasks();
 }
 function tmFmt(secs) {
@@ -6213,8 +6258,9 @@ function renderTimer() {
 
     const p = pomoSettings();
     if (t.kind === 'focus') {
+      const areaOnly = !!(t.scope && t.scope.areaId && !t.scope.itemId && !t.scope.taskId);
       line.textContent = 'الجلسة ' + ar(((t.cycle || 0) % p.every) + 1) + ' من ' + ar(p.every) +
-        (tmScopeText(t.scope) ? ' · الوقت بيتسجل على الخطوة' : '');
+        (tmScopeText(t.scope) ? (areaOnly ? ' · الوقت بيتسجل على المجال' : ' · الوقت بيتسجل على الخطوة') : '');
       const more = el('button', 'tm-btn ghost', 'كمّل ' + ar(5) + ' دقايق');
       more.addEventListener('click', () => {
         if (!S.pomo) return;
@@ -6269,6 +6315,31 @@ function renderTimer() {
   const edit = el('button', 'chip', 'غيّر الأوقات');
   edit.addEventListener('click', () => pomoTimesSheet());
   chips.appendChild(edit);
+  /* المجال من خططه: نفس الأسماء، وبتتقري من S.areas كل مرة —
+     مفيش قايمة تانية تتفرّع عنها، ولو غيّر الاسم بيتغير هنا معاه. */
+  const areas = (S.areas || []);
+  if (areas.length) {
+    const row = el('div', 'tm-areas');
+    row.appendChild(el('span', 'tm-areas-l', 'المجال'));
+    const curId = (tmScope && tmScope.areaId && !tmScope.itemId) ? tmScope.areaId : '';
+    areas.forEach((a) => {
+      const c = el('button', 'chip' + (a.id === curId ? ' on' : ''), esc(a.name));
+      c.type = 'button';
+      c.addEventListener('click', () => {
+        const on = !!(tmScope && tmScope.areaId === a.id && !tmScope.itemId);
+        tmScope = on ? null : { areaId: a.id };
+        renderTimer();
+      });
+      row.appendChild(c);
+    });
+    if (curId) {
+      const none = el('button', 'chip', 'بدون مجال');
+      none.type = 'button';
+      none.addEventListener('click', () => { tmScope = null; renderTimer(); });
+      row.appendChild(none);
+    }
+    if (chips.parentNode) chips.parentNode.insertBefore(row, chips.nextSibling);
+  }
   const start = el('button', 'tm-btn', 'ابدأ ' + ar(p.focus) + ' دقيقة');
   start.addEventListener('click', () => { pomoStartFocus(tmScope); });
   acts.appendChild(start);
@@ -12113,20 +12184,49 @@ function sesAskSheet(scope) {
     rows += (rows ? '<div class="ses-plbl">من غير مشروع</div>' : '') + loose.map(taskRow).join('');
   }
 
+  var planAreas = (typeof S !== 'undefined' && Array.isArray(S.areas)) ? S.areas : [];
+  var areaChips = planAreas.map(function (a) {
+    return '<button class="chip ses-area" type="button" data-aid="' + esc(a.id) + '">' + esc(a.name) + '</button>';
+  }).join('');
   openSheet(
     sheetHead('جلسة ' + ar(p.focus) + ' دقيقة', 'اسمها إيه، وهي على إيه؟') +
     '<input class="sheet-ta ses-name" id="sesName" type="text" dir="auto" placeholder="اسم الجلسة" value="' + esc(defName) + '" style="min-height:0;height:46px;margin-bottom:12px">' +
     '<div class="ses-lbl">على مهمة</div>' +
     '<div class="ses-tasks" id="sesTasks">' + (rows || '<div class="ses-none">مفيش مهام مفتوحة دلوقتي</div>') + '</div>' +
+    /* المجالات من خططه نفسها: نفس الاسم، ومن غير قايمة تانية تتفرّع عنها */
+    '<div class="ses-lbl">أو على مجال من خططك</div>' +
+    '<div class="ses-areas" id="sesAreas">' + (areaChips || '<div class="ses-none">مفيش مجالات في خططي لسه</div>') + '</div>' +
     '<div class="sheet-actions"><button class="btn ghost" id="sesCancel">رجوع</button><button class="btn" id="sesGo">ابدأ</button></div>',
     function () {
       var picked = scope && scope.taskId ? scope.taskId : '';
+      var pickedArea = (scope && scope.areaId && !scope.taskId) ? scope.areaId : '';
       var tasksBox = document.getElementById('sesTasks');
+      var areasBox = document.getElementById('sesAreas');
       var nameInp = document.getElementById('sesName');
 
       function paint() {
         Array.prototype.forEach.call(tasksBox.querySelectorAll('.ses-task'), function (b) {
           b.classList.toggle('on', b.getAttribute('data-tid') === picked);
+        });
+        if (areasBox) {
+          Array.prototype.forEach.call(areasBox.querySelectorAll('.ses-area'), function (b) {
+            b.classList.toggle('on', b.getAttribute('data-aid') === pickedArea);
+          });
+        }
+      }
+      if (areasBox) {
+        areasBox.addEventListener('click', function (ev) {
+          var b = ev.target.closest ? ev.target.closest('.ses-area') : null;
+          if (!b) return;
+          var id = b.getAttribute('data-aid');
+          pickedArea = (pickedArea === id) ? '' : id;
+          if (pickedArea) picked = '';
+          if (nameInp && !nameInp.value.trim()) {
+            var an = '';
+            for (var i = 0; i < planAreas.length; i++) if (planAreas[i].id === pickedArea) an = planAreas[i].name;
+            if (an) nameInp.value = an;
+          }
+          paint();
         });
       }
       if (tasksBox) {
@@ -12135,6 +12235,7 @@ function sesAskSheet(scope) {
           if (!b) return;
           var id = b.getAttribute('data-tid');
           picked = (picked === id) ? '' : id;
+          if (picked) pickedArea = '';
           /* لو الاسم فاضي، بناخد اسم المهمة */
           if (nameInp && !nameInp.value.trim()) nameInp.value = sesTaskName(picked);
           paint();
@@ -12145,7 +12246,7 @@ function sesAskSheet(scope) {
       document.getElementById('sesGo').addEventListener('click', function () {
         var name = (nameInp && nameInp.value || '').trim();
         if (!name) name = sesTaskName(picked) || 'جلسة تركيز';
-        var sc = picked ? { taskId: picked } : (scope || tmScope || null);
+        var sc = picked ? { taskId: picked } : (pickedArea ? { areaId: pickedArea } : (scope || tmScope || null));
         closeSheet();
         sesStart(name, sc);
       });
@@ -12448,7 +12549,14 @@ function sesPaintTimer() {
   var acts = document.getElementById('tmActions');
   if (!acts) return;
   var on = !!(S.pomo && S.pomo.on);
-  if (on && line && S.sesCur && S.sesCur.name) line.textContent = S.sesCur.name;
+  /* الاسم اللي فوق بيتقري من مصدره كل مرة: مجال اتغيّر اسمه بيبان بالجديد،
+     ومهمة اتغيّرت بيبان نصها. ولو مفيش مجال ولا مهمة، اسم الجلسة زي ما هو. */
+  if (on && line) {
+    var scNow = (S.pomo && S.pomo.scope) || (S.sesCur && S.sesCur.scope) || null;
+    var live = (typeof tmScopeText === 'function') ? tmScopeText(scNow) : '';
+    var nm = (S.sesCur && S.sesCur.name) || '';
+    if (live || nm) line.textContent = live || nm;
+  }
   if (acts.querySelector('#sesOpen')) return;
   var n = sesList().length;
   if (!n) return;
@@ -12693,7 +12801,14 @@ function khSheet() {
     '<div class="kh-list">' + rows + '</div>' +
     '<div class="kh-acts">' +
       '<button class="chip" id="khOpen">افتح المصحف على أول جزء</button>' +
+      '<button class="chip" id="khDays2">عدّل المدة</button>' +
       '<button class="chip" id="khStop">وقف الختمة</button>' +
+    '</div>' +
+    '<div class="kh-more" id="khMore" hidden>' +
+      '<div class="field"><label>عايز تخلصها في كام يوم؟</label>' +
+        '<input id="khDaysIn2" type="text" inputmode="numeric" dir="ltr" value="' + ar(k.days || 30) + '"></div>' +
+      '<div class="area-note" id="khMoreNote">الباقي ' + ar(khRemainingJuz()) + ' جزء على ' + ar(khRemainingDays()) + ' يوم · اللي قرأته بيفضل زي ما هو</div>' +
+      '<div class="sheet-actions"><button class="btn" id="khDaysGo">ظبط المدة</button></div>' +
     '</div>' +
     '<div class="sheet-actions"><button class="btn ghost" id="khClose">تمام</button></div>',
     function (sh) {
@@ -12716,6 +12831,38 @@ function khSheet() {
         var p = (JUZ_MAP[j - 1] || [[1, 1, 7]])[0];
         closeSheet();
         openMushaf({ s: p[0], from: p[1] });
+      });
+      var d2 = document.getElementById('khDays2');
+      if (d2) d2.addEventListener('click', function () {
+        var more = document.getElementById('khMore');
+        if (more) more.hidden = !more.hidden;
+        var inp2 = document.getElementById('khDaysIn2');
+        if (inp2 && !more.hidden) { try { inp2.focus(); inp2.setSelectionRange(inp2.value.length, inp2.value.length); } catch (e) {} }
+      });
+      var go2 = document.getElementById('khDaysGo');
+      if (go2) go2.addEventListener('click', function () {
+        var inp3 = document.getElementById('khDaysIn2');
+        var raw = String((inp3 && inp3.value) || '').replace(/[\u0660-\u0669]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); }).replace(/[^0-9]/g, '');
+        var dnew = parseInt(raw, 10);
+        var st2 = khState();
+        if (!st2) return;
+        if (!dnew || dnew < 1) { if (typeof toast === 'function') toast('اكتب عدد الأيام'); return; }
+        if (dnew > 365) { if (typeof toast === 'function') toast('ده طويل أوي'); return; }
+        /* المدة بتتغير، والبداية واللي خلص بيفضلوا زي ما هم */
+        var elapsed = Math.floor((Date.now() - (st2.start || Date.now())) / 86400000);
+        var minDays = Math.max(1, elapsed + 1);
+        if (dnew < minDays) {
+          dnew = minDays;
+          if (typeof toast === 'function') toast('أقل مدة ممكنة ' + ar(minDays) + ' يوم، عشان الأيام اللي عدّت');
+        }
+        st2.days = dnew;
+        st2.at = Date.now();
+        khSave();
+        closeSheet();
+        khPaint();
+        var per = khPerDay();
+        if (typeof noteSaved === 'function') noteSaved('المدة بقت ' + ar(dnew) + ' يوم · وردك ' + (per === 1 ? 'جزء' : ar(per) + ' أجزاء') + ' في اليوم');
+        setTimeout(khSheet, 320);
       });
       var stp = document.getElementById('khStop');
       if (stp) stp.addEventListener('click', function () {
@@ -17406,8 +17553,15 @@ function ntPrune() {
   return removed;
 }
 
-function ntItemWhen(which) {
+function ntItemWhen(which, minsOfDay) {
   var d = new Date();
+  /* وقت حر بالدقيقة: أقرب مرة جاية على الساعة دي */
+  if (which === 'hm') {
+    var mm = Math.max(0, Math.min(1439, Math.round(minsOfDay || 0)));
+    d.setHours(Math.floor(mm / 60), mm % 60, 0, 0);
+    if (d.getTime() <= Date.now() + 20000) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  }
   if (which === 'hour') return Date.now() + 3600000;
   if (which === 'tonight') { d.setHours(21, 0, 0, 0); if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1); return d.getTime(); }
   if (which === 'morning') { d.setDate(d.getDate() + 1); d.setHours(7, 0, 0, 0); return d.getTime(); }
@@ -17430,14 +17584,75 @@ function ntItemSheet(kind, id, title) {
   var chips = kind === 'wird'
     ? [['كل يوم ٦:٣٠ ص', 'wird', 'daily'], ['بعد ساعة', 'hour', ''], ['الليلة ٩', 'tonight', '']]
     : [['بعد ساعة', 'hour', ''], ['الليلة ٩', 'tonight', ''], ['بكرة الصبح', 'morning', '']];
+  /* الوقت الحر: نفس سطر الساعة والدقيقة اللي في شاشة التنبيهات،
+     وبيتقري كمان من الكيبورد عشان ٤:١٧ تتكتب في ثانية */
+  /* الزر المملوء معناه «ده اللي متسجّل فعلًا»، مش «ده الأول في القايمة».
+     وقت حر = مفيش زر مملوء خالص. */
+  var presetSel = null;
+  if (cur) {
+    var curHm = ntHm(cur), curDaily = (cur.repeat === 'daily');
+    if (kind === 'wird' && curDaily && curHm === '06:30') presetSel = 'wird';
+    else if (!curDaily && curHm === '21:00') presetSel = 'tonight';
+    else if (!curDaily && curHm === '07:00') presetSel = 'morning';
+  }
+  var seed = cur ? new Date(ntAt(cur)) : new Date();
+  var seedH = cur ? seed.getHours() : 21;
+  var seedM = cur ? seed.getMinutes() : 0;
+  var two = function (n) { return ('0' + (n % 60)).slice(-2); };
   var html = '<h2>منبه على ' + esc(ntShort(title, 40)) + '</h2>' +
     '<div class="sh-sub">' + esc(label) + ' · هيوصلك إشعار والتطبيق مقفول</div>' + curLine +
     '<div class="sheet-actions" style="flex-wrap:wrap">' +
-    chips.map(function (c, i) { return '<button class="btn' + (i ? ' ghost' : '') + '" id="nti' + i + '">' + esc(c[0]) + '</button>'; }).join('') +
+    chips.map(function (c, i) { return '<button class="btn ghost nt-chip' + (presetSel && c[1] === presetSel ? ' on' : '') + '" id="nti' + i + '" data-p="' + esc(c[1]) + '">' + esc(c[0]) + '</button>'; }).join('') +
+    '</div>' +
+    '<div class="nt-any"><div class="nt-any-h">أو اختار وقتك</div>' +
+      '<div class="rm-hm">' +
+        '<div class="rm-hm-row"><span class="rm-hm-l">الساعة</span>' +
+          '<button class="rm-step" type="button" id="ntiHd" aria-label="الساعة أقل">−</button>' +
+          '<input class="rm-hmn" id="ntiH" type="text" inputmode="numeric" maxlength="2" dir="ltr" value="' + two(seedH) + '" aria-label="الساعة">' +
+          '<button class="rm-step" type="button" id="ntiHu" aria-label="الساعة أكتر">+</button></div>' +
+        '<div class="rm-hm-row"><span class="rm-hm-l">الدقيقة</span>' +
+          '<button class="rm-step" type="button" id="ntiMd" aria-label="الدقيقة أقل">−</button>' +
+          '<input class="rm-hmn" id="ntiM" type="text" inputmode="numeric" maxlength="2" dir="ltr" value="' + two(seedM) + '" aria-label="الدقيقة">' +
+          '<button class="rm-step" type="button" id="ntiMu" aria-label="الدقيقة أكتر">+</button></div>' +
+      '</div>' +
+      '<div class="sheet-actions">' +
+        '<button class="btn" id="ntiOnce">ظبط على الوقت ده</button>' +
+        '<button class="btn ghost" id="ntiEvery">كل يوم كده</button>' +
+      '</div>' +
     '</div>' +
     (cur ? '<div class="sheet-actions"><button class="btn ghost" id="ntiOff">شيل المنبه</button></div>' : '') +
     '<div class="area-note" id="ntiOut"></div>';
   openSheet(html, function () {
+    /* الحركة: زرار ± بيعدّل الرقم، والرقم نفسه بيتكتب */
+    var hIn = document.getElementById('ntiH'), mIn = document.getElementById('ntiM');
+    var getH = function () { var v = parseInt(String(hIn && hIn.value || '').replace(/[^0-9]/g, ''), 10); return isFinite(v) ? Math.min(23, Math.max(0, v)) : 0; };
+    var getM = function () { var v = parseInt(String(mIn && mIn.value || '').replace(/[^0-9]/g, ''), 10); return isFinite(v) ? Math.min(59, Math.max(0, v)) : 0; };
+    var setHM = function (h, m) {
+      h = ((h % 24) + 24) % 24; m = ((m % 60) + 60) % 60;
+      if (hIn) hIn.value = two(h);
+      if (mIn) mIn.value = two(m);
+    };
+    var bindStep = function (id, fn) {
+      var b = document.getElementById(id);
+      if (b) b.addEventListener('click', function (ev) { ev.preventDefault(); fn(); });
+    };
+    bindStep('ntiHd', function () { setHM(getH() - 1, getM()); });
+    bindStep('ntiHu', function () { setHM(getH() + 1, getM()); });
+    bindStep('ntiMd', function () { setHM(getH(), getM() - 1); });
+    bindStep('ntiMu', function () { setHM(getH(), getM() + 1); });
+    var apply = function (daily) {
+      var h = getH(), m = getM();
+      setHM(h, m);
+      var at = ntItemWhen('hm', h * 60 + m);
+      ntUpsert({ id: key, at: at, hm: two(h) + ':' + two(m), title: ntShort(title), body: label, repeat: daily ? 'daily' : '', src: 'item' });
+      ntStatusPaint();
+      closeSheet();
+      if (typeof toast === 'function') toast('المنبه اتظبط · ' + ntWhenText(at) + (daily ? ' · كل يوم' : ''));
+    };
+    var once = document.getElementById('ntiOnce');
+    if (once) once.addEventListener('click', function () { apply(false); });
+    var every = document.getElementById('ntiEvery');
+    if (every) every.addEventListener('click', function () { apply(true); });
     chips.forEach(function (c, i) {
       var b = document.getElementById('nti' + i);
       if (!b) return;
@@ -17463,10 +17678,11 @@ function ntWhenText(ms) {
   if (!ms) return '—';
   try {
     var d = new Date(ms), n = new Date();
-    var hm = d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2);
+    var A = function (x) { return (typeof ar === 'function') ? ar(x) : String(x); };
+    var hm = A(d.getHours()) + ':' + A(('0' + d.getMinutes()).slice(-2));
     var sameDay = d.toDateString() === n.toDateString();
     var tmr = new Date(n.getTime() + 86400000).toDateString() === d.toDateString();
-    return (sameDay ? 'النهاردة' : tmr ? 'بكرة' : (d.getDate() + '/' + (d.getMonth() + 1))) + ' · ' + hm;
+    return (sameDay ? 'النهاردة' : tmr ? 'بكرة' : (A(d.getDate()) + '/' + A(d.getMonth() + 1))) + ' · ' + hm;
   } catch (e) { return '—'; }
 }
 
