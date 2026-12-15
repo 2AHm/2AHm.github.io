@@ -1510,6 +1510,9 @@ body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
 .tk-tick{flex:none; width:23px; height:23px; margin-top:1px; padding:0; border-radius:50%; border:1.5px solid var(--line2);
   background:transparent; display:flex; align-items:center; justify-content:center; cursor:pointer; -webkit-tap-highlight-color:transparent;
   transition:transform .16s var(--ease), border-color .2s var(--ease), background .2s var(--ease)}
+.tk-tick{position:relative}
+/* مساحة اللمس ٤٤px والدوايرة نفسها ٢٣px — الإيد على الموبايل مش بتصيب ٢٣ بالظبط */
+.tk-tick::after{content:''; position:absolute; inset:-10px; border-radius:50%}
 .tk-tick:active{transform:scale(.9)}
 .tk-tick svg{width:13px; height:13px; opacity:0; transition:opacity .16s var(--ease)}
 .tk-tick.on{background:var(--accent); border-color:var(--accent)}
@@ -17755,9 +17758,26 @@ function openSheet(html, setup) {
   document.body.style.overflow = 'hidden';
   if (setup) setup(sh);
 }
+/* لوحة المفاتيح: الشيت بيطلع فوقها بدل ما أزراره تستخبى تحتها.
+   من غير ده، أي شيت فيه خانة كتابة بياخد focus وبتبقى أزراره تحت الكيبورد. */
+(function () {
+  if (!window.visualViewport) return;
+  var vv = window.visualViewport;
+  function lift() {
+    var sh = document.getElementById('sheet');
+    if (!sh) return;
+    var covered = Math.round(window.innerHeight - vv.height - vv.offsetTop);
+    if (covered > 40) sh.style.bottom = (covered + 8) + 'px';
+    else sh.style.bottom = '';
+  }
+  vv.addEventListener('resize', lift);
+  vv.addEventListener('scroll', lift);
+  window.__sheetLift = lift;
+})();
 var sheetCloseHook = null;
 function closeSheet() {
   $('#sheetWrap').classList.remove('on');
+  var shEl = document.getElementById('sheet'); if (shEl) shEl.style.bottom = '';
   document.body.classList.remove('sh-open');
   if (!$('#editor').classList.contains('on')) document.body.style.overflow = '';
   var f = sheetCloseHook; sheetCloseHook = null;
