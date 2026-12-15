@@ -2666,13 +2666,26 @@ function toast(msg) {
 
 /* ================= اليوم ================= */
 function hashStr(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 100000; return h; }
+/* قليل اليوم بياخد من اقتباسات التطبيق بس، ومش بيرجّع اللي هو حفظه:
+   اللي في «محفوظاتي» مكانه هناك، ومايتعرضش عليه تاني في قراية اليوم. */
+function quoteSavedIds() {
+  if (!Array.isArray(S.saved)) S.saved = [];
+  return S.saved;
+}
+function quoteFreshPool() {
+  const saved = quoteSavedIds();
+  const pool = QUOTES.filter(x => saved.indexOf(x.id) === -1);
+  return pool.length ? pool : QUOTES.slice();
+}
 function quoteOfDay() {
   const k = dayKey();
-  if (S.daily.date === k && S.daily.id) {
+  const saved = quoteSavedIds();
+  if (S.daily.date === k && S.daily.id && saved.indexOf(S.daily.id) === -1) {
     const q = QUOTES.filter(x => x.id === S.daily.id)[0];
     if (q) return q;
   }
-  const q = QUOTES[hashStr(k) % QUOTES.length];
+  const pool = quoteFreshPool();
+  const q = pool[hashStr(k) % pool.length];
   S.daily = { date: k, id: q.id };
   save();
   return q;
@@ -6848,10 +6861,29 @@ function favStar(kind, key, after, side) {
 
 function quoteKey(q) { return (q.group || '') + '|' + (q.text || '').slice(0, 40); }
 
+/* اقتباس من بركة التطبيق، مش من اللي هو حفظه أو ظلّله */
+function quoteIsMine(q) {
+  if (!q) return false;
+  try { if (favMap('quote')[quoteKey(q)]) return true; } catch (e) {}
+  const txt = String(q.text || '').trim();
+  if (!txt) return false;
+  try {
+    const hl = (typeof hlList === 'function') ? hlList() : [];
+    for (let i = 0; i < hl.length; i++) {
+      const t2 = String((hl[i] && hl[i].text) || '').trim();
+      if (!t2) continue;
+      if (t2 === txt || t2.indexOf(txt) > -1 || txt.indexOf(t2) > -1) return true;
+    }
+  } catch (e) {}
+  return false;
+}
 function pickBankQuote() {
   const t = todayState();
   const on = todayGroups();
-  const pool = QUOTE_BANK.filter(x => on.indexOf(x.group) > -1);
+  let pool = QUOTE_BANK.filter(x => on.indexOf(x.group) > -1 && !quoteIsMine(x));
+  /* لو كل المجموعات المفتوحة بقت من محفوظاته، بنوسّع للبركة كلها بدل ما نرجّعله حاجة هو حفظها */
+  if (!pool.length) pool = QUOTE_BANK.filter(x => !quoteIsMine(x));
+  if (!pool.length) pool = QUOTE_BANK.filter(x => on.indexOf(x.group) > -1);
   if (!pool.length) return null;
   if (t.quotePick) {
     const pinned = pool.filter(x => quoteKey(x) === t.quotePick)[0];
@@ -18329,7 +18361,10 @@ function bind() {
 
   // اليوم
   $('#qAnother').addEventListener('click', () => {
-    const others = QUOTES.filter(q => q.id !== S.daily.id);
+    /* «اقتباس آخر» كمان مايجيبش حاجة هو حفظها */
+    const saved = Array.isArray(S.saved) ? S.saved : [];
+    let others = QUOTES.filter(q => q.id !== S.daily.id && saved.indexOf(q.id) === -1);
+    if (!others.length) others = QUOTES.filter(q => q.id !== S.daily.id);
     const q = others[Math.floor(Math.random() * others.length)];
     S.daily = { date: dayKey(), id: q.id };
     save(); renderQuote(true);
