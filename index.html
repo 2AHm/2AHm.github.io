@@ -837,15 +837,23 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 /* التكبير في الشريط العلوي، مش تحت النص: سطر لوحده فوق الصفحة */
 .rd-zoom-top{grid-column:1/-1; justify-self:start; display:flex; align-items:center; gap:4px; padding:2px 0 0}
 .rd-zoom-top .rd-zbtn{width:26px; height:26px; min-width:26px; flex:none; border-radius:8px; font-size:14px}
+/* زوج تكبير/تصغير واحد، بيتحط في هيدر أي سطح قراءة */
+.zoom-pair{display:inline-flex; align-items:center; gap:2px; flex:none}
+/* جوّه هيدر القرآن: تحت العنوان، مش في وش التنقّل بين السور */
+#s-mushaf #mfZoom{margin-top:6px}
+#s-mushaf #mfZoom .crd-fsb{font-size:12px; padding:5px 8px; min-height:30px}
+.zoom-pair .crd-fsb{background:none; border:1px solid var(--line); border-radius:11px; color:var(--ink2);
+  font-family:inherit; font-size:13px; padding:6px 9px; min-height:34px; line-height:1}
+.zoom-pair .crd-fsb:active{background:var(--accent-soft); border-color:var(--accent-ink)}
 .rd-zoom-top #rdZoomLbl{flex:none}
 .rd-zoom-top #rdZoomLbl{font-size:10.5px; min-width:30px; text-align:center}
 .hl-float{position:fixed; z-index:96; background:var(--ink); color:var(--bg); padding:9px 18px; border-radius:999px; font-size:13px; box-shadow:0 8px 24px -12px rgba(0,0,0,.5); display:none}
 .hl-float.on{display:block; animation:fadeUp .16s var(--ease)}
 
 /* تفسير السعدي: الآية بسطرها والتفسير تحتها */
-.crd.rtl-body .crd-body p.tf-aya-line{font-family:'RafiqQuran',serif; font-size:20px; line-height:2.5;
+.crd.rtl-body .crd-body p.tf-aya-line{font-family:'RafiqQuran',serif; font-size:calc(20px * var(--crd-scale, 1)); line-height:2.5;
   text-align:right; color:var(--ink); margin:0 0 6px}
-.crd.rtl-body .crd-body p.tf-para{font-family:'RafiqNum','Amiri',serif; font-size:18.5px; line-height:2.05;
+.crd.rtl-body .crd-body p.tf-para{font-family:'RafiqNum','Amiri',serif; font-size:calc(18.5px * var(--crd-scale, 1)); line-height:2.05;
   text-align:justify; color:var(--ink2); margin:0 0 20px; padding:0 2px}
 /* زرار حفظ المقطع: بيظهر بس لما يكون في تظليل جوه حديث */
 .ry-selbar{position:fixed; left:50%; bottom:104px; z-index:95; display:none; align-items:center; gap:8px;
@@ -960,7 +968,7 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
   color:transparent; display:flex; align-items:center; justify-content:center; padding:0; cursor:pointer; transition:.18s var(--ease)}
 .az-tick svg{width:15px; height:15px}
 .az-tick.on{border-color:var(--accent); background:var(--accent); color:#fff}
-.az-text{font-family:'RafiqQuran','Amiri',serif; font-size:19px; line-height:2.05; color:var(--ink); white-space:pre-wrap}
+.az-text{font-family:'RafiqQuran','Amiri',serif; font-size:calc(19px * var(--rd-scale, 1)); line-height:2.05; color:var(--ink); white-space:pre-wrap}
 .az-foot{display:flex; align-items:center; gap:12px; margin-top:12px; flex-wrap:wrap}
 .az-mis{display:inline-flex; align-items:center; gap:8px; background:none; border:0; padding:0; cursor:pointer; font-family:inherit}
 .az-mis-ring{width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center;
@@ -1679,10 +1687,10 @@ button:active,.chip:active,.tb:active{transform:scale(.985)}
 .mf-sura-meta{font-size:11.5px; color:var(--ink3); margin-top:5px}
 .mf-bism{font-family:'RafiqNum','Amiri Quran','Amiri',serif; font-size:21px; text-align:center; color:var(--ink2); margin:6px 0 16px; line-height:1.95}
 .mf-para{content-visibility:auto; contain-intrinsic-size:auto 900px}
-.mf-text{font-family:'RafiqNum','RafiqQuran',serif; font-size:23px; line-height:2.62; color:var(--ink); text-align:right; direction:rtl; padding:0 2px}
+.mf-text{font-family:'RafiqNum','RafiqQuran',serif; font-size:calc(23px * var(--rd-scale, 1)); line-height:2.62; color:var(--ink); text-align:right; direction:rtl; padding:0 2px}
 .mf-aya{cursor:pointer; border-radius:9px; padding:1px 2px; transition:background .18s var(--ease)}
 .mf-aya.mark{box-shadow:inset 0 -3px 0 var(--accent-soft); border-radius:0}
-.mf-aya-n{font-family:'RafiqNum','Amiri Quran','Amiri',serif; font-size:19px; color:var(--accent-ink); margin:0 3px; white-space:nowrap}
+.mf-aya-n{font-family:'RafiqNum','Amiri Quran','Amiri',serif; font-size:calc(19px * var(--rd-scale, 1)); color:var(--accent-ink); margin:0 3px; white-space:nowrap}
 .mf-tools{display:flex; gap:8px; margin-top:18px; flex-wrap:wrap}
 .wird-quran{margin-top:10px}
 .mf-wird-ayas{font-family:'RafiqNum','Amiri Quran','Amiri',serif; font-size:19px; line-height:2.05; color:var(--ink); text-align:justify; direction:rtl; margin:8px 0 12px}
@@ -2036,8 +2044,11 @@ body.warm-read .crd-here-t{color:#B8A78F}
       <div>
         <div class="screen-title" id="mfTitle">القرآن الكريم</div>
         <div class="screen-sub" id="mfSub">١١٤ سورة · الرسم العثماني</div>
+        <span class="zoom-pair" id="mfZoom">
+          <button class="crd-fsb" id="mfFsDown" type="button" aria-label="تصغير الخط" dir="ltr">ح−</button>
+          <button class="crd-fsb" id="mfFsUp" type="button" aria-label="تكبير الخط" dir="ltr">ح+</button>
+        </span>
       </div>
-      <span class="icon-btn" aria-hidden="true"></span>
     </header>
     <div class="mf-index" id="mfIndex"></div>
     <div class="mf-read" id="mfRead" style="display:none"></div>
@@ -13914,17 +13925,36 @@ function rdFontStore() {
   return S.rdFontBy;
 }
 
-function rdFontFor(key) {
+/* ===== حجم خط واحد لكل سطح قراءة =====
+   قبل كده كان كل كتاب بيفتكر حجمه لوحده، فالتكبير في كتاب مش بيمشي معاه للتاني،
+   وده اللي كان بيلخبط. القاعدة دلوقتي: رقم واحد في S.rdFont بيمشي على كل حاجة،
+   وكل سطح بيطبّقه على مقاسه الأصلي (calc(Npx * var(--rd-scale))). */
+function rdBaseSize() { return 21; }
+
+/* مرة واحدة: لو عنده مقاسات قديمة لكل كتاب، بناخد أكبرها كبداية للمقاس الموحّد */
+function rdMigrateOnce() {
+  if (S.rdFontMerged) return;
+  S.rdFontMerged = 1;
   var by = rdFontStore();
-  if (key && by[key]) return by[key];
+  var vals = Object.keys(by).map(function (k) { return Number(by[k]) || 0; }).filter(function (n) { return n > 0; });
+  if (!S.rdFont && vals.length) S.rdFont = Math.max.apply(null, vals);
+  try { saveSoon(); } catch (e) {}
+}
+
+function rdFontFor() {
+  rdMigrateOnce();
   return S.rdFont || 0;
 }
 
 function rdApplyFont() {
+  if (typeof S === 'undefined' || !S) return;   /* لسه الحالة ما اتحمّلتش */
+  var fs = rdFontFor();
+  var scale = fs ? Math.round((fs / rdBaseSize()) * 1000) / 1000 : 1;
+  /* المقاس المشترك على الجذر: المصحف والأذكار والتفسير كلهم بيقروا منه */
+  try { document.documentElement.style.setProperty('--rd-scale', String(scale)); } catch (e) {}
   var body = document.querySelector('#crdBody');
   if (!body) return;
   var rtl = document.getElementById('crd') && document.getElementById('crd').classList.contains('rtl-body');
-  var fs = rdFontFor(rdFontKey());
   var base = rtl ? 21 : 19.5;
   body.style.fontSize = fs ? (fs + 'px') : '';
   body.style.setProperty('--crd-scale', fs ? String(Math.round((fs / base) * 1000) / 1000) : '1');
@@ -13937,19 +13967,33 @@ function rdApplyFont() {
 
   if (typeof bumpCardFs === 'function') {
     bumpCardFs = function (d) {
-      var key = rdFontKey();
-      var rtl = document.getElementById('crd') && document.getElementById('crd').classList.contains('rtl-body');
-      var base = rtl ? 21 : 19.5;
-      var cur = rdFontFor(key) || base;
+      var cur = rdFontFor() || rdBaseSize();
       var next = Math.round(Math.min(30, Math.max(14, cur + d)) * 10) / 10;
       if (next === cur) { toast('دي آخر درجة'); return; }
-      var by = rdFontStore();
-      if (key) by[key] = next; else S.rdFont = next;
+      /* مكان واحد للحفظ: المقاس الموحّد */
+      S.rdFont = next;
       try { saveNow(); } catch (e) { try { save(); } catch (e2) {} }
       rdApplyFont();
       toast('حجم الخط ' + ar(Math.round(next)));
     };
   }
+
+  /* المصحف: نفس الزوج، ونفس المقاس. اللمس بيتقرا على مستوى الصفحة
+     عشان يشتغل مهما كان الشاشة اترسمت إمتى */
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('#mfFsUp, #mfFsDown') : null;
+    if (!t) return;
+    e.preventDefault(); e.stopPropagation();
+    bumpCardFs(t.id === 'mfFsUp' ? 1 : -1);
+  }, true);
+
+  /* المقاس المشترك أول ما الحالة تبقى موجودة (وبعد الرسم كمان) */
+  function rdBoot() { try { rdApplyFont(); } catch (e) {} }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', rdBoot);
+  else rdBoot();
+  window.addEventListener('load', rdBoot);
+  setTimeout(rdBoot, 400);
+  setTimeout(rdBoot, 1200);
 
   if (typeof openCard === 'function') {
     var _o = openCard;
