@@ -1979,7 +1979,7 @@ body.warm-read .crd-here-t{color:#B8A78F}
     </div>
 
         <button class="mf-entry" id="openMushaf">
-      <span class="mf-entry-t">المصحف</span>
+      <span class="mf-entry-t">القرآن الكريم</span>
       <span class="mf-entry-s" id="mfEntrySub">١١٤ سورة · الرسم العثماني</span>
     </button>
 
@@ -2034,7 +2034,7 @@ body.warm-read .crd-here-t{color:#B8A78F}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="21" height="21"><path d="M9 6l6 6-6 6"></path></svg>
       </button>
       <div>
-        <div class="screen-title" id="mfTitle">المصحف</div>
+        <div class="screen-title" id="mfTitle">القرآن الكريم</div>
         <div class="screen-sub" id="mfSub">١١٤ سورة · الرسم العثماني</div>
       </div>
       <span class="icon-btn" aria-hidden="true"></span>
@@ -4070,8 +4070,20 @@ function isUserBook(e) {
 /* اللي بيتحسب: اللي التطبيق جابه ورتّبه، ونصوصه هو. اللي ضافه بنفسه من ملفاته لأ */
 function countsTowardReading(e) {
   if (!e || isUserBook(e)) return false;
+  /* القرآن الكريم مش داخل عدّاد القراءة: قرايته وِرده، مش صفحات كتاب.
+     الحارس هنا عشان أي حاجة جاية من المصحف ما تدخلش العدّاد ولا بالغلط. */
+  if (isQuranEntry(e)) return false;
   if (entryOrigin(e) === 'app') return true;
   return !!e.mine || e.zone === 'نصوصي';
+}
+/* أي حاجة جاية من القرآن الكريم (المصحف) */
+function isQuranEntry(e) {
+  if (!e) return false;
+  if (e.quran || e.mushaf) return true;
+  const z = String(e.zone || '');
+  if (z === 'القرآن الكريم' || z === 'المصحف') return true;
+  const id = String(e.id || '');
+  return /^quran[|:-]/i.test(id) || /^mf[|:-]/i.test(id) || /^qs[|:-]/i.test(id);
 }
 
 function wordsIn(t) {
@@ -4170,6 +4182,8 @@ function readPagesStats() {
       }
       var e = byId[k];
       if (!countsTowardReading(e)) return;
+      /* مفتاح من المصحف؟ برّه العدّاد */
+      if (typeof k === 'string' && (k.indexOf('quran') === 0 || k.indexOf('mf-') === 0 || k.indexOf('qs-') === 0)) return;
       var l2 = entryLang(e);
       var w2 = wordsIn((l2 === 'ar' ? (e.ar || []) : (e.en || [])).join(' '));
       /* باب الكتاب نصه مش متحمّل: بنقرا الرقم اللي اتخزن وقت ما علّمه */
@@ -6000,7 +6014,7 @@ function renderQuotes() {
     build: function (body) {
       var list = (S.qSaves || []).slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
       if (!list.length) {
-        body.appendChild(el('div', 'lib-empty', '<span class="em-title">لسه مفيش آيات محفوظة</span>في المصحف أو في الوِرد، اضغط على رقم الآية، وفيها زرار «حفظ الآية»، وهتلاقيها هنا وتفتح على مكانها في المصحف.'));
+        body.appendChild(el('div', 'lib-empty', '<span class="em-title">لسه مفيش آيات محفوظة</span>في القرآن الكريم أو في الوِرد، اضغط على رقم الآية، وفيها زرار «حفظ الآية»، وهتلاقيها هنا وتفتح على مكانها في القرآن الكريم.'));
         return;
       }
       list.forEach(function (v) {
@@ -11372,7 +11386,7 @@ function mushafHome() {
   var idx = $('#mfIndex'), host = $('#mfRead');
   if (host) { host.style.display = 'none'; host.innerHTML = ''; }
   if (idx) idx.style.display = '';
-  var title = $('#mfTitle'); if (title) title.textContent = 'المصحف';
+  var title = $('#mfTitle'); if (title) title.textContent = 'القرآن الكريم';
   var sub = $('#mfSub'); if (sub) sub.textContent = '١١٤ سورة · الرسم العثماني';
   renderMushafIndex();
   var scr = document.querySelector('#s-mushaf'); if (scr) scr.scrollTop = 0;
@@ -11429,7 +11443,7 @@ function wirdQuranBlock(r, opts) {
   var tgo = el('button', 'wird-open', 'افتح تفسير السعدي');
   tgo.addEventListener('click', function () { if (typeof openTafsir === 'function') openTafsir(r.s, r.from); });
   box.appendChild(tgo);
-  var go = el('button', 'wird-open', 'افتح في المصحف');
+  var go = el('button', 'wird-open', 'افتح في القرآن الكريم');
   go.addEventListener('click', function () {
     /* بيفتح على مكان وقفته جوّه النطاق، مش على أول النطاق */
     var p = (typeof mushafPlace === 'function') ? mushafPlace() : { s: 0, a: 0 };
@@ -13132,7 +13146,7 @@ function khSheet() {
     sheetHead('ختمة · باقي ' + ar(khRemainingDays()) + ' يوم', 'النهاردة ' + ar(today.length) + ' من ٣٠ جزء') +
     '<div class="kh-list">' + rows + '</div>' +
     '<div class="kh-acts">' +
-      '<button class="chip" id="khOpen">افتح المصحف على أول جزء</button>' +
+      '<button class="chip" id="khOpen">افتح القرآن الكريم على أول جزء</button>' +
       '<button class="chip" id="khDays2">عدّل المدة</button>' +
       '<button class="chip" id="khStop">وقف الختمة</button>' +
     '</div>' +
@@ -13199,7 +13213,7 @@ function khSheet() {
       var stp = document.getElementById('khStop');
       if (stp) stp.addEventListener('click', function () {
         closeSheet();
-        confirmSheet('وقف الختمة؟', 'الخطة هتتشال، واللي قرأته مش بيتشال من المصحف.', 'وقف', function () {
+        confirmSheet('وقف الختمة؟', 'الخطة هتتشال، واللي قرأته مش بيتشال من القرآن الكريم.', 'وقف', function () {
           S.khatma = null;
           khSave();
           khPaint();
@@ -14581,7 +14595,7 @@ function hereBoot() {
     var label = '', go = null;
     try {
       if (pl && pl.kind === 'mushaf' && pl.s) {
-        label = 'المصحف · سورة ' + quranSurahName(pl.s) + ' · آية ' + mfNum(pl.a || 1);
+        label = 'القرآن الكريم · سورة ' + quranSurahName(pl.s) + ' · آية ' + mfNum(pl.a || 1);
         go = function () { showScreen('mushaf'); openSurah(pl.s, 0); };
       } else if (pl && pl.kind === 'tafsir' && pl.s) {
         label = 'تفسير السعدي · سورة ' + quranSurahName(pl.s);
@@ -17368,7 +17382,7 @@ function offLabel(u) {
   if (u.indexOf('data/hayat') === 0) return 'حياة الصحابة';
   if (u.indexOf('data/jawahir') === 0) return 'جواهر الأدب';
   if (u.indexOf('data/raheeq') === 0) return 'الرحيق المختوم';
-  if (u.indexOf('data/quran') === 0) return 'نص المصحف';
+  if (u.indexOf('data/quran') === 0) return 'نص القرآن الكريم';
   if (u.indexOf('data/banks') === 0) return 'مكتبة الاقتباسات';
   if (u.indexOf('data/bookmeta') === 0) return 'أعداد الكتب';
   if (u.indexOf('fonts/') === 0) return 'الخطوط';
@@ -18874,7 +18888,7 @@ whenDomReady(function aboutBind() {
         '</div>' +
         '<div class="about-ver">' + esc(aboutVersionText()) + ' · كل حاجة محفوظة على جهازك لوحده</div>' +
         '<div class="about-credit">' +
-          '<div class="ac-ar">نص المصحف: مشروع تنزيل — <a href="https://tanzil.net" target="_blank" rel="noopener">tanzil.net</a></div>' +
+          '<div class="ac-ar">نص القرآن الكريم: مشروع تنزيل — <a href="https://tanzil.net" target="_blank" rel="noopener">tanzil.net</a></div>' +
           '<div class="ac-en" dir="ltr">Tanzil Quran Text (Uthmani, Version 1.1). Copyright (C) 2007-2026 Tanzil Project. License: Creative Commons Attribution 3.0.</div>' +
           '<div class="ac-ar">النص منقول بالحرف من نسخة تنزيل المنشورة، وتغييره غير مسموح.</div>' +
           '<div class="ac-ar ac-taf">رياض الصالحين: الإمام يحيى بن شرف النووي — بتحقيق د. ماهر ياسين الفحل، دار ابن كثير، ١٤٢٨هـ/٢٠٠٧م (٥٣٢ صفحة). النص من <a href="https://shamela.ws/book/2348" target="_blank" rel="noopener">المكتبة الشاملة</a>، وترتيب الأبواب والأحاديث زي المطبوع.</div>' +
