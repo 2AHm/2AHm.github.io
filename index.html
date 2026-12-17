@@ -1491,7 +1491,7 @@ body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
 .tk-meta i{width:3px; height:3px; border-radius:50%; background:var(--rule2); flex:none}
 .tk-sz{background:transparent; border:0; padding:0; font-family:inherit; font-size:10.5px; color:var(--ink3); cursor:pointer}
 .tk-sz:active{color:var(--accent)}
-.tk-del{background:transparent; border:0; padding:0; font-family:inherit; font-size:10.5px; color:var(--ink3); cursor:pointer; opacity:.8; margin-inline-start:2px}
+.tk-del,.tk-edit{background:transparent; border:0; padding:0; font-family:inherit; font-size:10.5px; color:var(--ink3); cursor:pointer; opacity:.8; margin-inline-start:2px}
 .tk-del.armed{color:#8A3B2E; opacity:1}
 .tk-timer{margin-inline-start:auto; background:transparent; border:0; padding:2px 0 2px 2px; color:var(--ink3); display:flex; align-items:center; cursor:pointer; flex:none; max-width:100%}
 .tk-timer svg{width:14px; height:14px}
@@ -3566,8 +3566,11 @@ let asking = null;
 function addTask(text) {
   text = (text || '').trim();
   if (!text) return;
-  S.tasks.unshift({ id: uid(), text: text, done: false, created: Date.now(), doneAt: null, minutes: null, size: 'med' });
+  const t = { id: uid(), text: text, done: false, created: Date.now(), doneAt: null, minutes: null, size: 'med' };
+  S.tasks.unshift(t);
   save();
+  /* قايمة عادية؟ كارت واحد بيتحط في مكانه بدل ما نبني كل الكروت تاني */
+  if (typeof window.__taskQuickAdd === 'function' && window.__taskQuickAdd(t)) { renderStats(); return; }
   renderTasks(); renderStats();
 }
 function completeTask(id) {
@@ -13549,20 +13552,39 @@ function dueParse(raw) {
     }
   }
 
+  /* الوقت لازم يبقى شكله وقت: يا دقايق («٩:٣٠») يا كلمة فترة
+     («٩ الصبح»، «٥ بالليل»). رقم لوحده في وسط الكلام مش وقت،
+     عشان «اشتري ٢ كيلو» ما تبقاش مهمة الساعة ٢. */
+  var PART = '(الصبح|صباحا|الظهر|العصر|المغرب|بالليل|مساء|بالعشا)';
   var hour = null, min = 0;
-  var tre = new RegExp('(^|\\s)(' + D + '{1,2})(?::(' + D + '{2}))?(\\s*(الصبح|صباحا|الظهر|العصر|المغرب|بالليل|مساء|بالعشا))?(\\s|$)');
-  var tm = cut(tre);
-  if (tm) {
-    var h = parseInt(dueDigits(tm[2]), 10);
-    min = tm[3] ? parseInt(dueDigits(tm[3]), 10) : 0;
-    var part = tm[5] || '';
-    if (h >= 1 && h <= 23 && min >= 0 && min < 60) {
-      if (/الظهر|العصر|المغرب|بالليل|مساء|بالعشا/.test(part) && h < 12) h += 12;
-      else if (!part && h <= 7) h += 12;
-      hour = h;
+  function lateDay(p) { return /الظهر|العصر|المغرب|بالليل|مساء|بالعشا/.test(p || ''); }
+
+  /* ١) ساعة:دقايق، وممكن بعدها كلمة فترة */
+  var mMin = cut(new RegExp('(^|\\s)(' + D + '{1,2}):(' + D + '{2})(?:\\s*' + PART + ')?(\\s|$)'));
+  if (mMin) {
+    var h1 = parseInt(dueDigits(mMin[2]), 10);
+    var m1 = parseInt(dueDigits(mMin[3]), 10);
+    var p1 = mMin[4] || '';
+    if (h1 >= 0 && h1 <= 23 && m1 >= 0 && m1 < 60) {
+      if (lateDay(p1) && h1 < 12) h1 += 12;
+      hour = h1; min = m1;
     } else {
-      hour = null;
       pats.pop();
+    }
+  }
+
+  /* ٢) ساعة + كلمة فترة، من غير دقايق */
+  if (hour === null) {
+    var mPart = cut(new RegExp('(^|\\s)(' + D + '{1,2})\\s*' + PART + '(\\s|$)'));
+    if (mPart) {
+      var h2 = parseInt(dueDigits(mPart[2]), 10);
+      var p2 = mPart[3] || '';
+      if (h2 >= 1 && h2 <= 23) {
+        if (lateDay(p2) && h2 < 12) h2 += 12;
+        hour = h2; min = 0;
+      } else {
+        pats.pop();
+      }
     }
   }
 
@@ -13619,6 +13641,9 @@ function dueSchedule(t) {
     var t = (S.tasks || []).filter(function (x) { return x.text === p.text && !x.done; })[0];
     if (!t) return;
     t.due = p.due;
+    /* بنعلّم الميعاد جه منين: من كلام مكتوب فيه وقت واضح.
+       كده أي مراجعة بعدين تعرف تفرّق بينه وبين ميعاد قديم من بناء قديم. */
+    t.dueSrc = 'text';
     try { saveNow(); } catch (e) { try { save(); } catch (e2) {} }
     dueSchedule(t);
     if (typeof renderTasks === 'function') renderTasks();
@@ -14021,6 +14046,48 @@ function rdApplyFont() {
     return el('div', 'tk-head', esc(txt));
   }
 
+  function openSorted() {
+    return (S.tasks || []).filter(function (t) { return !t.done; })
+      .sort(function (a, b) { return (b.created || 0) - (a.created || 0); });
+  }
+
+  /* تمريرة العناوين: بتشيل العناوين القديمة بس، وبتنقل الكروت اللي مكانها
+     بيتغيّر فعلًا (النهاردة والمتأخرة). الأول كانت بتشيل كل كارت وترجّعه،
+     فإضافة مهمة واحدة كانت بتلمس القايمة كلها مرتين. */
+  function headsPass(list, cards, open) {
+    if (!list || !cards.length) return;
+    if (open.length !== cards.length) return;   /* مش متطابقين؟ مانلمسش حاجة */
+    /* الكارت بيتطابق مع مهمته بالـid، مش بترتيب القايمة: الترتيب في الشاشة
+       بيتغيّر (النهاردة والمتأخرة بتروح فوق)، فالترتيب مش دليل. */
+    var byId = {};
+    open.forEach(function (t) { if (t && t.id) byId[t.id] = t; });
+    var pairs = [];
+    for (var i = 0; i < cards.length; i++) {
+      var id = cards[i].getAttribute('data-tid');
+      var tt = id ? byId[id] : null;
+      if (!tt) return;
+      pairs.push([cards[i], tt]);
+    }
+    var olds = list.querySelectorAll('.tk-head');
+    Array.prototype.forEach.call(olds, function (h) { h.remove(); });
+    var t0 = dayStart(Date.now());
+    var today = [], late = [];
+    pairs.forEach(function (p) {
+      var c = p[0], t = p[1];
+      if (t.due && dayStart(t.due) === t0) today.push(c);
+      else if (t.due && t.due < t0) late.push(c);
+    });
+    if (!today.length && !late.length) return;
+    var seq = [];
+    if (today.length) { seq.push(head('النهاردة')); today.forEach(function (c) { seq.push(c); }); }
+    if (late.length) { seq.push(head('مستنية من امبارح')); late.forEach(function (c) { seq.push(c); }); }
+    var ref = list.firstChild;
+    seq.forEach(function (node) {
+      if (node === ref) { ref = ref.nextSibling; return; }
+      list.insertBefore(node, ref);
+    });
+  }
+
   var _rt = renderTasks;
   renderTasks = function () {
     _rt.apply(this, arguments);
@@ -14032,35 +14099,99 @@ function rdApplyFont() {
         if (!list) return;
         var cards = Array.prototype.slice.call(list.querySelectorAll('.tk-card:not(.done)'));
         if (!cards.length) return;
-        var open = (S.tasks || []).filter(function (t) { return !t.done; })
-          .sort(function (a, b) { return (b.created || 0) - (a.created || 0); });
-        if (open.length !== cards.length) return;   /* مش متطابقين؟ مانلمسش حاجة */
-
-        var t0 = dayStart(Date.now());
-        var today = [], late = [], rest = [];
-        cards.forEach(function (c, i) {
-          var t = open[i];
-          if (!t) return;
-          if (t.due && dayStart(t.due) === t0) today.push(c);
-          else if (t.due && t.due < t0) late.push(c);
-          else rest.push(c);
-        });
-        if (!today.length && !late.length) return;
-
-        cards.forEach(function (c) { c.remove(); });
-        var frag = document.createDocumentFragment();
-        if (today.length) {
-          frag.appendChild(head('النهاردة'));
-          today.forEach(function (c) { frag.appendChild(c); });
-        }
-        if (late.length) {
-          frag.appendChild(head('مستنية من امبارح'));
-          late.forEach(function (c) { frag.appendChild(c); });
-        }
-        rest.forEach(function (c) { frag.appendChild(c); });
-        list.insertBefore(frag, list.firstChild);
+        headsPass(list, cards, openSorted());
       } catch (e) {}
     }, 0);
+  };
+
+  /* مهمة واحدة بتتضاف والقايمة عادية؟ كارت واحد بيتحط في مكانه،
+     بدل ما نعيد بناء كل الكروت عشان كارت واحد. لو الحالة مش عادية
+     (مشروع، فلتر، أو القايمة مش متطابقة) بنرجع للرسم الكامل. */
+  function quickAdd(t) {
+    try {
+      if (!t || !t.id) return false;
+      if (typeof projSel !== 'undefined' && projSel !== 'all') return false;
+      if (typeof taskFilter !== 'undefined' && taskFilter !== 'all') return false;
+      var list = document.getElementById('taskList');
+      if (!list || typeof taskCardEl !== 'function') return false;
+      var cards = list.querySelectorAll('.tk-card:not(.done)');
+      var open = openSorted();
+      if (cards.length + 1 !== open.length) return false;
+      list.insertBefore(taskCardEl(t, false, {}), list.firstChild);
+      try { if (typeof renderProjects === 'function') renderProjects(); } catch (e) {}
+      headsPass(list, Array.prototype.slice.call(list.querySelectorAll('.tk-card:not(.done)')), open);
+      return true;
+    } catch (e) { return false; }
+  }
+  window.__taskQuickAdd = quickAdd;
+})();
+/* ============================================================
+   تعديل اسم المهمة: الاسم بس اللي بيتغيّر.
+   الميعاد مش بيتقرا من الاسم هنا، ومفيش أي لمس للوقت ولا للمنبه
+   ولا لربط الخاطرة — كله على نفس الـid.
+   ============================================================ */
+
+function taskRenameSheet(t) {
+  if (!t || !t.id) return;
+  var cur = String(t.text || '');
+  openSheet(
+    sheetHead('اسم المهمة', 'الاسم بس. الميعاد والوقت والمنبه زي ما هما') +
+    '<input class="sheet-ta tk-name-in" id="tkNameIn" type="text" style="min-height:0;height:52px" dir="auto" maxlength="200" autocomplete="off" enterkeyhint="done" value="' + esc(cur) + '">' +
+    '<div class="sheet-actions"><button class="btn ghost" id="tkNameNo">إلغاء</button><button class="btn" id="tkNameYes">حفظ</button></div>',
+    function (sh) {
+      var inp = $('#tkNameIn', sh);
+      if (!inp) return;
+      var yes = $('#tkNameYes', sh), no = $('#tkNameNo', sh);
+      var commit = function () {
+        var v = String(inp.value || '').replace(/\s+/g, ' ').trim();
+        if (!v || v === cur) { closeSheet(); return; }   /* فاضي أو زي ما هو = إلغاء هادي، من غير رسالة */
+        undoPush('تعديل اسم مهمة');
+        t.text = v;
+        /* المنبه اللي على المهمة بياخد الاسم الجديد، عشان مايفاجئهوش بالاسم القديم */
+        try {
+          if (typeof ntItemId === 'function' && typeof ntList === 'function' && typeof ntUpsert === 'function') {
+            var key = ntItemId('task', t.id);
+            var hit = (ntList() || []).filter(function (r) { return r.id === key; })[0];
+            if (hit) ntUpsert({ id: key, title: (typeof ntShort === 'function' ? ntShort(v) : v) });
+          }
+        } catch (e) {}
+        saveNow();
+        renderTasks();
+        closeSheet();
+        noteSaved('اتغيّر الاسم', true);
+      };
+      if (yes) yes.addEventListener('click', function (e) { e.stopPropagation(); commit(); });
+      if (no) no.addEventListener('click', function (e) { e.stopPropagation(); closeSheet(); });
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); commit(); }
+      });
+      setTimeout(function () {
+        try { inp.focus(); var n = inp.value.length; inp.setSelectionRange(n, n); } catch (e) {}
+      }, 60);
+    }
+  );
+}
+
+/* زر التعديل في نفس سطر الأزرار الهادي اللي فيه «حذف» — من غير كروم جديد،
+   وبيرث نفس شكل «حذف» بالظبط (.tk-edit جنب .tk-del في نفس قاعدة الـCSS). */
+(function () {
+  if (typeof taskCardEl !== 'function') return;
+  var _card = taskCardEl;
+  taskCardEl = function (t, isDone, opts) {
+    var c = _card.apply(this, arguments);
+    try {
+      if (!t || !t.id || !c) return c;
+      c.setAttribute('data-tid', t.id);   /* الكارت بيعرف مهمته بالـid، مش بالترتيب */
+      var meta = c.querySelector('.tk-meta');
+      if (!meta) return c;
+      var b = el('button', 'tk-edit', 'تعديل');
+      b.type = 'button';
+      b.setAttribute('aria-label', 'تعديل اسم المهمة');
+      b.addEventListener('click', function (e) { e.stopPropagation(); taskRenameSheet(t); });
+      var del = meta.querySelector('.tk-del');
+      if (del) meta.insertBefore(b, del); else meta.appendChild(b);
+    } catch (e) {}
+    return c;
   };
 })();
 /* ============================================================
