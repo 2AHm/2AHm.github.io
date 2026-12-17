@@ -14265,6 +14265,71 @@ function pdfNoteParas(en) {
   return out;
 }
 
+/* عناصر الورقة من الخاطرة نفسها (الكتل)، مش من الشاشة.
+   السبب: الشاشة ممكن تكون مرسومة ناقصة أو الخاطرة قديمة ومهاجرة،
+   فكان الـPDF يطلع بالعنوان بس. البيانات هي المصدر. */
+function pdfDurLabel(sec) {
+  sec = Math.max(0, Math.round(sec || 0));
+  var m = Math.floor(sec / 60), s = sec % 60;
+  return pdfArNum(m) + ':' + (s < 10 ? '٠' : '') + pdfArNum(s);
+}
+function pdfBlockText(html) {
+  var h = String(html || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(div|p|li|h[1-6])>/gi, '\n');
+  var d = document.createElement('div');
+  d.innerHTML = h;
+  return String(d.textContent || '').replace(/\u00a0/g, ' ');
+}
+function pdfNoteItems(en) {
+  var out = [];
+  var bl = (en && Array.isArray(en.blocks) && en.blocks.length) ? en.blocks : null;
+  if (bl) {
+    for (var i = 0; i < bl.length; i++) {
+      var b = bl[i];
+      if (!b) continue;
+      if (b.t === 'text') {
+        var txt = pdfBlockText(b.v);
+        txt.split(/\n+/).forEach(function (x) { x = x.trim(); if (x) out.push(x); });
+      } else if (b.t === 'page' && b.kind === 'photo') {
+        out.push({ t: 'img', key: b.key, w: b.w || 78, al: b.al || 'center' });
+      } else if (b.t === 'voice') {
+        out.push('تسجيل صوتي' + (b.dur ? ' · ' + pdfDurLabel(b.dur) : ''));
+      }
+    }
+  }
+  if (!out.length) {
+    /* احتياطي: الشاشة، وبعدها النص المسطّح */
+    out = pdfNoteParas(en);
+    if (!out.length) {
+      var s2 = String((en && en.plain) || '').trim();
+      if (s2) out = s2.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    }
+  }
+  return out;
+}
+
+/* الصور بتتحمّل قبل الرسم: الرسم نفسه متزامن، والكانفس مش بيستنى */
+function pdfPreload(items, cb) {
+  var pending = 0, done = false;
+  function tick() { if (!done && --pending <= 0) { done = true; cb(); } }
+  (items || []).forEach(function (it) {
+    if (!it || it.t !== 'img' || !it.key) return;
+    pending++;
+    try {
+      getBlob(it.key).then(function (blob) {
+        if (!blob) { tick(); return; }
+        var url = URL.createObjectURL(blob);
+        var im = new Image();
+        im.onload = function () { it.img = im; it.url = url; tick(); };
+        im.onerror = function () { tick(); };
+        im.src = url;
+      }).catch(function () { tick(); });
+    } catch (e) { tick(); }
+  });
+  if (!pending) { done = true; cb(); }
+}
+
 function pdfNoteFont() {
   var fam = 'Amiri, serif';
   try {
@@ -14304,7 +14369,7 @@ function pdfRenderNote(title, paras, dateTxt, cb) {
     ctx.fillStyle = '#9A9086';
     ctx.direction = 'rtl';
     ctx.textAlign = 'center';
-    ctx.fillText('\u0631\u0641\u064a\u0642 \u00b7 \u0623\u062d\u0645\u062f \u062d\u0634\u0645\u062a', PDF_PT_W / 2, PDF_PT_H - 46);
+    ctx.fillText('\u0631\u0641\u064a\u0642', PDF_PT_W / 2, PDF_PT_H - 46);
     ctx.textAlign = 'left';
     ctx.direction = 'ltr';
     ctx.fillText(pdfArNum(pageNo), ML, PDF_PT_H - 46);
@@ -14354,7 +14419,31 @@ function pdfRenderNote(title, paras, dateTxt, cb) {
   }
 
   for (var p = 0; p < paras.length; p++) {
-    var para = String(paras[p] || '').trim();
+    var item = paras[p];
+    if (item && item.t === 'img') {
+      if (item.img) {
+        var iw = item.img.naturalWidth || item.img.width || 0;
+        var ih = item.img.naturalHeight || item.img.height || 0;
+        if (iw && ih) {
+          var tw = maxW * (Math.max(20, Math.min(100, +item.w || 78)) / 100);
+          var th = tw * ih / iw;
+          /* الصورة بتاخد اللي فاضل في الصفحة لو الفاضي معقول (٣٥٪ وأكتر)،
+             وإلا بتنزل صفحة جديدة وتاخد ٦٢٪ منها. كده مايفضلش نص صفحة فاضي
+             ورا صورة، ولا الكلام اللي بعدها يروح لصفحة لوحده. */
+          var avail = room() - y - 16;
+          var capH = PDF_PT_H * 0.62;
+          var maxH = (avail >= PDF_PT_H * 0.35) ? Math.min(avail, capH) : Math.min(room() - MT - 24, capH);
+          if (th > maxH) { th = maxH; tw = th * iw / ih; }
+          if (tw > maxW) { tw = maxW; th = tw * ih / iw; }
+          need(th + 16);
+          var ix = (item.al === 'left') ? ML : (item.al === 'right' ? (PDF_PT_W - MR - tw) : (ML + (maxW - tw) / 2));
+          try { ctx.drawImage(item.img, ix, y, tw, th); } catch (e) {}
+          y += th + 16;
+        }
+      }
+      continue;
+    }
+    var para = String(item || '').trim();
     if (!para) continue;
     ctx.font = bodyPt + 'px ' + fam;
     var lines = pdfWrap(ctx, para, maxW);
@@ -14460,7 +14549,7 @@ function pdfLegacyPrint(title, paras) {
   pg.dir = 'rtl';
   pg.innerHTML = (title ? '<h1>' + esc(title) + '</h1>' : '') +
     paras.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') +
-    '<div class="pp-foot">رفيق · أحمد حشمت</div>';
+    '<div class="pp-foot">رفيق</div>';
   document.body.appendChild(pg);
   document.body.classList.add('printing');
   setTimeout(function () {
@@ -14489,7 +14578,7 @@ function printEntry() {
   }
   if (!text) { toast('الخاطرة فاضية'); return; }
 
-  var paras = pdfNoteParas(en);
+  var paras = pdfNoteItems(en);
   if (!paras.length) paras = text.split(/\n{2,}|\n/).map(function (x) { return x.trim(); }).filter(Boolean);
   var dateTxt = '';
   try {
@@ -14504,6 +14593,7 @@ function printEntry() {
   };
 
   var go = function () {
+    pdfPreload(paras, function () {
     try {
       pdfRenderNote(title, paras, dateTxt, function (pages) {
         if (!pages || !pages.length) { finish(); toast('مش عارف يعمل الـ PDF'); return; }
@@ -14515,9 +14605,10 @@ function printEntry() {
       });
     } catch (e) {
       finish();
-      if (typeof RafiqNative === 'undefined') { pdfLegacyPrint(title, paras); return; }
+      if (typeof RafiqNative === 'undefined') { pdfLegacyPrint(title, paras.map(function (x) { return (x && x.t) ? '' : x; }).filter(Boolean)); return; }
       toast('مش عارف يعمل الـ PDF');
     }
+    });
   };
 
   /* الخط لازم يكون محمّل قبل الرسم، وإلا بيتكتب بخط تاني */
@@ -19378,8 +19469,8 @@ whenDomReady(function aboutBind() {
           '<div class="ac-ar">نص القرآن الكريم: مشروع تنزيل — <a href="https://tanzil.net" target="_blank" rel="noopener">tanzil.net</a></div>' +
           '<div class="ac-en" dir="ltr">Tanzil Quran Text (Uthmani, Version 1.1). Copyright (C) 2007-2026 Tanzil Project. License: Creative Commons Attribution 3.0.</div>' +
           '<div class="ac-ar">النص منقول بالحرف من نسخة تنزيل المنشورة، وتغييره غير مسموح.</div>' +
-          '<div class="ac-ar ac-taf">رياض الصالحين: الإمام يحيى بن شرف النووي — بتحقيق د. ماهر ياسين الفحل، دار ابن كثير، ١٤٢٨هـ/٢٠٠٧م (٥٣٢ صفحة). النص من <a href="https://shamela.ws/book/2348" target="_blank" rel="noopener">المكتبة الشاملة</a>، وترتيب الأبواب والأحاديث زي المطبوع.</div>' +
         '<div class="ac-ar ac-taf">الداء والدواء (الجواب الكافي لمن سأل عن الدواء الشافي): ابن قيم الجوزية — طبعة دار المعرفة، ١٤١٨هـ/١٩٩٧م (٢٤٣ صفحة). النص من <a href="https://shamela.ws/book/158" target="_blank" rel="noopener">المكتبة الشاملة</a>، مقابَل على نسخة تانية من نفس الطبعة، وترتيب الفصول زي المطبوع.</div>' +
+          '<div class="ac-ar ac-taf">رياض الصالحين: الإمام يحيى بن شرف النووي — بتحقيق د. ماهر ياسين الفحل، دار ابن كثير، ١٤٢٨هـ/٢٠٠٧م (٥٣٢ صفحة). النص من <a href="https://shamela.ws/book/2348" target="_blank" rel="noopener">المكتبة الشاملة</a>، وترتيب الأبواب والأحاديث زي المطبوع.</div>' +
         '<div class="ac-ar ac-taf">التفسير: تيسير الكريم الرحمن للسعدي — من <a href="https://qul.tarteel.ai/resources/tafsir/308" target="_blank" rel="noopener">مكتبة QUL</a> (tafsir 308). النص من طبعة رقمية مشكولة، مش نسخة مطبعة الرسالة المتداولة، فالتشكيل وترقيم الآيات على المصحف، والمعنى كما هو.</div>' +
         '<div class="ac-ar ac-taf">تقسيم الأجزاء (٣٠ جزء): من <a href="https://api.quran.com/api/v4/juzs" target="_blank" rel="noopener">Quran.com API</a>، على تقسيم مصحف المدينة.</div>' +
         '</div>' +
@@ -19396,5 +19487,4 @@ whenDomReady(function aboutBind() {
 })();
 </script>
 </body>
-
 </html>
