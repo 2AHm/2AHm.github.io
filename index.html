@@ -17806,6 +17806,89 @@ function offSettingsRow() {
   window.addEventListener('load', function () { try { offSettingsRow(); } catch (e) {} });
 })();
 /* ============================================================
+   التحديث بيوصل من أول فتحة.
+   المشكلة: الـ service worker الجديد بياخد السيطرة على الصفحة اللي مفتوحة
+   (skipWaiting + clients.claim)، بس الصفحة دي اترسمت خلاص بالـHTML القديم،
+   فالنسخة الجديدة كانت بتوصل في الفتحة اللي بعدها. هنا بنعمل حاجتين بس:
+   ١) لو السيطرة اتغيّرت والصفحة كانت متسيطَر عليها من قبل، بنعيد تحميل
+      مرة واحدة — إلا لو هو في نص كتابة أو تسجيل، ساعتها بنسيبها للفتحة الجاية.
+   ٢) بنسأل عن تحديث لما التطبيق يرجع للشاشة (مش بس لما المتصفح يحب).
+   مفيش أي لمس للكاش ولا لسلوك الأوفلاين ولا لأسماء الكاش.
+   ============================================================ */
+(function () {
+  if (!('serviceWorker' in navigator)) return;
+  if (location.protocol.indexOf('http') !== 0) return;   /* file:// مفيش فيه SW أصلاً */
+
+  var RELOAD_KEY = 'rafiq.sw.reloadedAt';
+  var CHECK_KEY = 'rafiq.sw.checkedAt';
+  var CHECK_EVERY = 3 * 60 * 1000;   /* كل ٣ دقايق كفاية: مش بنضرب السيرفر كل دقيقة */
+  var reloaded = false;
+  /* أول تثبيت على الجهاز: مفيش نسخة قديمة تتعوّض، فمفيش داعي لإعادة تحميل */
+  var hadController = !!navigator.serviceWorker.controller;
+
+  function num(k) { try { return Number(sessionStorage.getItem(k) || 0) || 0; } catch (e) { return 0; } }
+  function setNum(k, v) { try { sessionStorage.setItem(k, String(v)); } catch (e) {} }
+
+  /* في نص شغل؟ إعادة التحميل كانت هتضيّع اللي بيكتبه أو التسجيل الجاري */
+  function busy() {
+    try {
+      if (typeof rec !== 'undefined' && rec) return true;                       /* تسجيل شغّال */
+      if (typeof recMode !== 'undefined' && recMode && recMode !== 'idle') return true;
+      var edEl = document.getElementById('editor');
+      if (edEl && edEl.classList.contains('on')) {
+        if (typeof ed !== 'undefined' && ed && ed.saveT) return true;            /* حفظ لسه مؤجل */
+        var a = document.activeElement;
+        var t = document.getElementById('edText');
+        var title = document.getElementById('edTitle');
+        if (a && ((t && (a === t || t.contains(a))) || (title && a === title))) return true;
+      }
+      var sh = document.getElementById('sheetWrap');
+      if (sh && sh.classList.contains('on')) return true;
+      var rec2 = document.querySelector('.eb-rec.open');
+      if (rec2) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function takeUpdate() {
+    if (reloaded) return;
+    if (!hadController) return;
+    if (busy()) return;                       /* هتاخدها أول ما يفتح تاني، من غير أي كلام */
+    /* مرة واحدة في عمر التبويب: الـclaim ممكن يتبعت أكتر من مرة لنفس الصفحة،
+       وإعادة التحميل مرتين ورا بعض هي حلقة مالهاش لازمة. */
+    var done = 0;
+    try { done = sessionStorage.getItem(RELOAD_KEY) ? 1 : 0; } catch (e) {}
+    if (done) return;
+    reloaded = true;
+    setNum(RELOAD_KEY, Date.now());
+    try { location.reload(); } catch (e) {}
+  }
+
+  try {
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      setTimeout(takeUpdate, 60);
+    });
+  } catch (e) {}
+
+  /* فحص التحديث: على الفتح، ولما يرجع للتطبيق بعد شوية برّه */
+  function check(force) {
+    var now = Date.now();
+    if (!force && now - num(CHECK_KEY) < CHECK_EVERY) return;
+    setNum(CHECK_KEY, now);
+    try {
+      var p = navigator.serviceWorker.getRegistration ? navigator.serviceWorker.getRegistration() : null;
+      if (p && p.then) p.then(function (r) { if (r && r.update) { try { r.update(); } catch (e) {} } });
+      else if (navigator.serviceWorker.controller && navigator.serviceWorker.ready) {
+        navigator.serviceWorker.ready.then(function (r) { if (r && r.update) { try { r.update(); } catch (e) {} } });
+      }
+    } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(false); });
+  window.addEventListener('focus', function () { check(false); });
+  window.addEventListener('pageshow', function () { check(false); });
+  window.addEventListener('load', function () { setTimeout(function () { check(true); }, 1200); });
+})();
+/* ============================================================
    التنبيهات: قايمة واحدة في الصفحة هي المصدر الوحيد،
    ونداء واحد بيبعت القايمة كلها للجسر (التطبيق) عشان يجدولها،
    فيوصل التنبيه والتطبيق مقفول.
