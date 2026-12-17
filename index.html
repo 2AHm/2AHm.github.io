@@ -2007,6 +2007,11 @@ body.warm-read .crd-here-t{color:#B8A78F}
       <span class="mf-entry-s">٣٧٢ باب · ١٨٩٦ حديث</span>
     </button>
 
+    <button class="mf-entry" id="openDawa">
+      <span class="mf-entry-t">الداء والدواء</span>
+      <span class="mf-entry-s">١١٦ فصلًا · الجواب الكافي · دار المعرفة ١٤١٨هـ</span>
+    </button>
+
     <button class="mf-entry" id="openTafsirBook">
       <span class="mf-entry-t">تفسير السعدي</span>
       <span class="mf-entry-s" id="tafEntrySub">١١٤ سورة · الآية وتحتها تفسيرها</span>
@@ -5965,7 +5970,8 @@ function renderQuotes() {
   /* اقتباسات اللي اتظلّل جوّه الكتب: السيرة والسير لوحدها، والباقي في «من كتبي» */
   var bkAll = (S.bkSaves || []).slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
   var siraRows = bkAll.filter(function (v) { return bhIsSira(v); });
-  var otherRows = bkAll.filter(function (v) { return !bhIsSira(v); });
+  var otherRows = bkAll.filter(function (v) { return !bhIsSira(v) && v.bk !== 'dawa'; });
+  var dawaRows = bkAll.filter(function (v) { return v.bk === 'dawa'; });
   var byBook = function (rows) {
     var names = [];
     rows.forEach(function (v) { var n = v.bkName || 'كتاب'; if (names.indexOf(n) < 0) names.push(n); });
@@ -6084,6 +6090,19 @@ function renderQuotes() {
     }
   });
 
+  /* الداء والدواء: له زونه باسمه، وكل اقتباس بيرجع لفصله */
+  var dawaZone = zoneBlock({
+    title: 'اقتباسات الداء والدواء',
+    sub: dawaRows.length ? ar(dawaRows.length) + ' اقتباس' : 'لسه فاضي',
+    build: function (body) {
+      if (!dawaRows.length) {
+        body.appendChild(el('div', 'lib-empty', '<span class="em-title">لسه مفيش اقتباس من الداء والدواء</span>افتح الداء والدواء، وظلّل سطر أو اضغط على الفقرة، وهتلاقيه هنا وبيرجعك لنفس الفصل.'));
+        return;
+      }
+      dawaRows.forEach(function (v) { body.appendChild(bhWrap(v)); });
+    }
+  });
+
   var tafZone = zoneBlock({
     title: 'اقتباسات تفسيرية',
     sub: (S.tSaves || []).length ? ar(S.tSaves.length) + ' اقتباس' : 'لسه فاضي',
@@ -6104,7 +6123,7 @@ function renderQuotes() {
     }
   });
 
-  var made = [quranZone, hadithZone, siraZone, tafZone, mine, bank];
+  var made = [quranZone, hadithZone, dawaZone, siraZone, tafZone, mine, bank];
   /* الزون المفتوح بيفضل مفتوح بعد الحفظ أو الحذف، ومش بيرجع مقفول كل مرة */
   made.forEach(function (z) {
     var t = z.querySelector('.zn-t');
@@ -6121,6 +6140,7 @@ function renderQuotes() {
   made.forEach(function (z) { if (z.dataset.zone === (qZoneOpen || 'من كتبي')) z.classList.add('open'); });
   box.appendChild(quranZone);
   box.appendChild(hadithZone);
+  box.appendChild(dawaZone);
   box.appendChild(siraZone);
   box.appendChild(tafZone);
   box.appendChild(mine);
@@ -16738,7 +16758,7 @@ function corpusBusy(on, label) {
   if (t && label) t.textContent = label;
   __busyEl.classList.toggle('on', __busyN > 0);
 }
-var __CORPUS_LABEL = { riyad: 'بيفتح رياض الصالحين…', tafsir: 'بيفتح التفسير…', hayat: 'بيفتح حياة الصحابة…', jawahir: 'بيفتح جواهر الأدب…', raheeq: 'بيفتح الرحيق المختوم…' };
+var __CORPUS_LABEL = { dawa: 'بيفتح الداء والدواء…', riyad: 'بيفتح رياض الصالحين…', tafsir: 'بيفتح التفسير…', hayat: 'بيفتح حياة الصحابة…', jawahir: 'بيفتح جواهر الأدب…', raheeq: 'بيفتح الرحيق المختوم…' };
 
 /* الملف بيتقرا كـ JSON خام: JSON.parse بيعمل ١٢ مللي بدل ~٣٠٠ مللي
    لسكربت فيه نفس النص جوه string كبير. ولو الصفحة مفتوحة من ملف
@@ -16968,6 +16988,7 @@ function openRiyad() {
    البطاقة بتقعد تحت بابها من كلام الكتاب نفسه (g[0])، ومرجعها بالمجلد والصفحة.
    ============================================================ */
 var BOOK_DEFS = [
+  { key: 'dawa', zone: 'الداء والدواء', raw: '__DAWARAW_JSON', pfx: 'dw' },
   { key: 'hayat', zone: 'حياة الصحابة', raw: '__HAYATRAW_JSON', pfx: 'hp' },
   { key: 'jawahir', zone: 'جواهر الأدب', raw: '__JAWRAW_JSON', pfx: 'jw' },
   { key: 'raheeq', zone: 'الرحيق المختوم', raw: '__RAHEEQRAW_JSON', pfx: 'rq' }
@@ -17055,8 +17076,27 @@ function bookEnsure(def, cb) {
   corpusIndex(def.key, function (ok) {
     if (ok) bookBind(def);
     if (bookBind(def)) bookInstall(def);
+    /* الكتاب اللي مش في المانيفست القديم: أول ما يتفتح، بننزّل فصوله في
+       الخلفية عشان يبقى شغال أوفلاين كله من غير ما نعيد تنزيل حاجة تانية */
+    if (ok && def.key === 'dawa' && !def._warm) { def._warm = 1; bookWarm(def); }
     cb(!!BOOK_DATA[def.key]);
   });
+}
+
+/* تنزيل صامت لأجزاء الكتاب اللي لسه ما نزلتش، ملف ورا ملف، من غير ما يعطّل حاجة.
+   الـ service worker بيحفظ أي ملف في data/ أول ما يتطلب، فبعد كده بيفتح أوفلاين. */
+function bookWarm(def) {
+  var idx = (typeof __IDX !== 'undefined') ? __IDX[def.key] : null;
+  if (!idx || !idx.ch) return;
+  var n = 0;
+  idx.ch.forEach(function (c) { var k = (c.c || 0) + 1; if (k > n) n = k; });
+  for (var i = 0; i < n; i++) {
+    (function (k) {
+      setTimeout(function () {
+        try { fetch('data/' + def.key + '/' + k + '.json').catch(function () {}); } catch (e) {}
+      }, 300 + k * 300);
+    })(i);
+  }
 }
 
 function bookOpen(def) {
@@ -17208,7 +17248,10 @@ var BH = { entry: null, pi: -1, text: "", bk: "", bkName: "", ch: "", alone: fal
 
 function bhSaves() { if (!S.bkSaves || !S.bkSaves.length) { if (!S.bkSaves) S.bkSaves = []; } return S.bkSaves; }
 function bhIsSira(v) { return v && (v.bk === 'hayat' || v.bk === 'raheeq'); }
-function bhZoneOf(v) { return bhIsSira(v) ? 'السيرة والسير' : 'من كتبي'; }
+function bhZoneOf(v) {
+  if (v && v.bk === 'dawa') return 'اقتباسات الداء والدواء';
+  return bhIsSira(v) ? 'السيرة والسير' : 'من كتبي';
+}
 function bhTitleOf(v) {
   if (v && v.ti) return v.ti;
   return ((v && v.bkName) || 'كتاب') + ((v && v.ch) ? ' · ' + v.ch : '');
@@ -17217,7 +17260,7 @@ function bhTitleOf(v) {
 /* مفتاح الكتاب من الزون اللي القطعة جواه */
 function bhBookInfo(entry) {
   var zone = (entry && entry.zone) || '';
-  var map = { 'رياض الصالحين': 'riyad', 'حياة الصحابة': 'hayat', 'جواهر الأدب': 'jawahir', 'الرحيق المختوم': 'raheeq' };
+  var map = { 'رياض الصالحين': 'riyad', 'الداء والدواء': 'dawa', 'حياة الصحابة': 'hayat', 'جواهر الأدب': 'jawahir', 'الرحيق المختوم': 'raheeq' };
   return { bk: map[zone] || '', bkName: zone || 'كتاب' };
 }
 
@@ -17727,6 +17770,7 @@ function offLabel(u) {
   if (u.indexOf('data/tafsir/') === 0) return 'تفسير السعدي · سورة ' + ar(parseInt(u.split('/')[2], 10) || 0);
   if (u.indexOf('data/tafsir.index.json') === 0) return 'فهرس التفسير';
   if (u.indexOf('data/riyad') === 0) return 'رياض الصالحين';
+  if (u.indexOf('data/dawa') === 0) return 'الداء والدواء';
   if (u.indexOf('data/hayat') === 0) return 'حياة الصحابة';
   if (u.indexOf('data/jawahir') === 0) return 'جواهر الأدب';
   if (u.indexOf('data/raheeq') === 0) return 'الرحيق المختوم';
@@ -19335,6 +19379,7 @@ whenDomReady(function aboutBind() {
           '<div class="ac-en" dir="ltr">Tanzil Quran Text (Uthmani, Version 1.1). Copyright (C) 2007-2026 Tanzil Project. License: Creative Commons Attribution 3.0.</div>' +
           '<div class="ac-ar">النص منقول بالحرف من نسخة تنزيل المنشورة، وتغييره غير مسموح.</div>' +
           '<div class="ac-ar ac-taf">رياض الصالحين: الإمام يحيى بن شرف النووي — بتحقيق د. ماهر ياسين الفحل، دار ابن كثير، ١٤٢٨هـ/٢٠٠٧م (٥٣٢ صفحة). النص من <a href="https://shamela.ws/book/2348" target="_blank" rel="noopener">المكتبة الشاملة</a>، وترتيب الأبواب والأحاديث زي المطبوع.</div>' +
+        '<div class="ac-ar ac-taf">الداء والدواء (الجواب الكافي لمن سأل عن الدواء الشافي): ابن قيم الجوزية — طبعة دار المعرفة، ١٤١٨هـ/١٩٩٧م (٢٤٣ صفحة). النص من <a href="https://shamela.ws/book/158" target="_blank" rel="noopener">المكتبة الشاملة</a>، مقابَل على نسخة تانية من نفس الطبعة، وترتيب الفصول زي المطبوع.</div>' +
         '<div class="ac-ar ac-taf">التفسير: تيسير الكريم الرحمن للسعدي — من <a href="https://qul.tarteel.ai/resources/tafsir/308" target="_blank" rel="noopener">مكتبة QUL</a> (tafsir 308). النص من طبعة رقمية مشكولة، مش نسخة مطبعة الرسالة المتداولة، فالتشكيل وترقيم الآيات على المصحف، والمعنى كما هو.</div>' +
         '<div class="ac-ar ac-taf">تقسيم الأجزاء (٣٠ جزء): من <a href="https://api.quran.com/api/v4/juzs" target="_blank" rel="noopener">Quran.com API</a>، على تقسيم مصحف المدينة.</div>' +
         '</div>' +
@@ -19351,4 +19396,5 @@ whenDomReady(function aboutBind() {
 })();
 </script>
 </body>
+
 </html>
