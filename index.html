@@ -6938,11 +6938,14 @@ function pickBankQuote() {
     if (pinned && !isSeen('quote', quoteKey(pinned))) return pinned;
     t.quotePick = null;
   }
-  const unseen = unseenOnly('quote', pool, quoteKey);
+  /* دورة العرض: كل اقتباس بيتعرض بيتعلّم، فمابيرجعش تاني لحد ما الـ٧٠٠ يلفّوا.
+     دي غير خريطة القراءة بتاعة الدايرة ✓ (اللي هو بيعلمها بإيده). */
+  const unseen = unseenOnly('quoteShown', pool, quoteKey);
   const d = new Date();
   const seed = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate() + (t.qShift || 0);
   const q = unseen[seed % unseen.length];
   t.quotePick = quoteKey(q);
+  markSeen('quoteShown', quoteKey(q));
   saveSoon();
   return q;
 }
