@@ -383,6 +383,8 @@ svg{display:block; flex:none}
 .top{display:flex; align-items:flex-start; justify-content:space-between; padding:20px 0 6px}
 .brand{font-family:var(--font-display); font-size:22px; font-weight:500; letter-spacing:.2px; color:var(--ink); line-height:1.2}
 .top-date{font-size:13px; color:var(--ink3); margin-top:3px; letter-spacing:.1px}
+.rc-line{font-size:12px; color:var(--ink3); margin-top:2px; letter-spacing:.1px}
+.rc-note{font-size:10px; color:var(--ink3); opacity:.7; margin-top:1px; letter-spacing:.1px}
 .icon-btn{width:40px; height:40px; border-radius:50%; display:grid; place-items:center; color:var(--ink2);
   background:var(--card); border:1px solid var(--line2);
   box-shadow:0 1px 2px rgba(59,56,51,.05);
@@ -1810,6 +1812,8 @@ body.warm-read .crd-here-t{color:#B8A78F}
       <div>
         <div class="brand">رفيق</div>
         <div class="top-date" id="homeDate"></div>
+        <div class="rc-line" id="ramadanCount" hidden></div>
+        <div class="rc-note" id="ramadanNote" hidden>بحساب أم القرى · ممكن تختلف يوم عن الإعلان</div>
         <div class="together" id="together"><span class="tdot"></span><span id="togetherTxt"></span></div>
         <div class="together-ms" id="togetherMs" hidden></div>
       </div>
@@ -16410,6 +16414,96 @@ function settingsExtras() {
       try { azScheduleNative(); } catch (e) {}
     }
   });
+})();
+/* ============================================================
+   عداد الأيام اللي فوق في «اليوم»:
+   رمضان → عيد الفطر → ذي الحجة → رمضان.
+   بيختار أقرب تاريخ بعد النهاردة من التلاتة، وبيعدّ أيام تقويم
+   (نص الليل لنص الليل)، مش ملي ثانية مقسومة.
+   الحساب بنفس محوّل التاريخ اللي التطبيق بيستخدمه في سطر التاريخ
+   (أم القرى)، عشان الرقمين مايتخانقوش.
+   ============================================================ */
+(function () {
+  var TARGETS = [
+    { m: 9, label: 'رمضان' },
+    { m: 10, label: 'عيد الفطر' },
+    { m: 12, label: 'ذي الحجة' }
+  ];
+  var F = null;
+  try { F = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: 'numeric', year: 'numeric' }); } catch (e) { F = null; }
+
+  function hijriParts(d) {
+    if (!F || !F.formatToParts) return null;
+    var o = { d: 0, m: 0, y: 0 };
+    var ps = F.formatToParts(d);
+    for (var i = 0; i < ps.length; i++) {
+      var p = ps[i];
+      if (p.type === 'day') o.d = +p.value;
+      else if (p.type === 'month') o.m = +p.value;
+      else if (p.type === 'year') o.y = +p.value;
+    }
+    return (o.d && o.m && o.y) ? o : null;
+  }
+  function midnight(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  /* الفرق بين نص ليلتين = عدد أيام تقويم. التقريب بيمسح فرق التوقيت الصيفي
+     (يوم ٢٣ ساعة ويوم ٢٥ ساعة) عشان الرقم مايبقاش ١٤٦.٩٦ يوم. */
+  function dayDiff(a, b) { return Math.round((b.getTime() - a.getTime()) / 86400000); }
+  function num(n) {
+    var s = String(n);
+    return (typeof ar === 'function') ? ar(n) : s.replace(/[0-9]/g, function (x) { return '٠١٢٣٤٥٦٧٨٩'[+x]; });
+  }
+  function daysWord(n) {
+    if (n === 1) return 'يوم واحد';
+    if (n === 2) return 'يومين';
+    if (n >= 3 && n <= 10) return num(n) + ' أيام';
+    return num(n) + ' يوم';
+  }
+
+  var cacheKey = '', cacheTarget = null;
+
+  /* أول تاريخ بعد النهاردة من التلاتة. النهاردة نفسه = وصل، فبينتقل للي بعده. */
+  function nextTarget(now) {
+    var today = midnight(now);
+    if (cacheKey === today.getTime() && cacheTarget) return cacheTarget;
+    var found = null;
+    for (var i = 1; i <= 800 && !found; i++) {
+      var d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+      var p = hijriParts(d);
+      if (!p) return null;
+      for (var k = 0; k < TARGETS.length; k++) {
+        if (p.m === TARGETS[k].m && p.d === 1) { found = { date: d, label: TARGETS[k].label }; break; }
+      }
+    }
+    cacheKey = today.getTime();
+    cacheTarget = found;
+    return found;
+  }
+
+  function paint() {
+    var line = document.getElementById('ramadanCount');
+    if (!line) return;
+    var note = document.getElementById('ramadanNote');
+    var t = null;
+    try { t = nextTarget(new Date()); } catch (e) { t = null; }
+    if (!t) { line.hidden = true; if (note) note.hidden = true; return; }
+    var n = dayDiff(midnight(new Date()), t.date);
+    if (!(n >= 1)) n = 1;
+    line.textContent = 'باقي ' + daysWord(n) + ' على ' + t.label;
+    line.hidden = false;
+    if (note) note.hidden = false;
+  }
+
+  if (typeof renderHome === 'function') {
+    var _rh = renderHome;
+    renderHome = function () {
+      var r = _rh.apply(this, arguments);
+      try { paint(); } catch (e) {}
+      return r;
+    };
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { try { paint(); } catch (e) {} } });
+  window.addEventListener('load', function () { setTimeout(function () { try { paint(); } catch (e) {} }, 200); });
+  if (document.readyState !== 'loading') { try { paint(); } catch (e) {} }
 })();
 /* ============================================================
    تقليب السور في المصحف: زرار «السورة اللي بعدها» و«اللي قبلها»
