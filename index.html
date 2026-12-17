@@ -17821,7 +17821,7 @@ function offSettingsRow() {
 
   var RELOAD_KEY = 'rafiq.sw.reloadedAt';
   var CHECK_KEY = 'rafiq.sw.checkedAt';
-  var CHECK_EVERY = 3 * 60 * 1000;   /* كل ٣ دقايق كفاية: مش بنضرب السيرفر كل دقيقة */
+  var CHECK_EVERY = 60 * 1000;       /* دقيقة: طلب شرطي واحد صغير، ومش بنعمله غير لما يرجع للتطبيق */
   var reloaded = false;
   /* أول تثبيت على الجهاز: مفيش نسخة قديمة تتعوّض، فمفيش داعي لإعادة تحميل */
   var hadController = !!navigator.serviceWorker.controller;
@@ -17887,6 +17887,13 @@ function offSettingsRow() {
   window.addEventListener('focus', function () { check(false); });
   window.addEventListener('pageshow', function () { check(false); });
   window.addEventListener('load', function () { setTimeout(function () { check(true); }, 1200); });
+
+  /* تطبيق سايبه مفتوح قدامه أيام: كل ٥ دقايق بنسأل بهدوء، وهو على الشاشة بس */
+  setInterval(function () {
+    if (document.hidden) return;
+    if (busy()) return;      /* مش بنسأل وهو بيكتب أو بيسجّل */
+    check(false);
+  }, 5 * 60 * 1000);
 })();
 /* ============================================================
    التنبيهات: قايمة واحدة في الصفحة هي المصدر الوحيد،
@@ -19093,7 +19100,9 @@ else boot();
 /* تثبيت التطبيق والعمل من غير نت */
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js').catch(function () {});
+    /* updateViaCache:'none': ملف الـsw بيتجاب من الشبكة في كل فحص تحديث،
+       مش من كاش المتصفح (GitHub Pages بيحط max-age=١٠ دقايق على كل حاجة) */
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(function () {});
   });
 }
 
