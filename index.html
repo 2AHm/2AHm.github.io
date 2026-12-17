@@ -2707,9 +2707,17 @@ function quoteOfDay() {
     const q = QUOTES.filter(x => x.id === S.daily.id)[0];
     if (q) return q;
   }
-  const pool = quoteFreshPool();
-  const q = pool[hashStr(k) % pool.length];
-  S.daily = { date: k, id: q.id };
+  /* من بركة التطبيق بس: اللي لسه ماشافهوش الأول، ولما البركة تلف
+     نبدأ دورة جديدة — مش نفس الاقتباس يوم ورا يوم والبركة فيها جديد. */
+  let pool = QUOTES.filter(x => saved.indexOf(x.id) === -1);
+  if (!pool.length) pool = QUOTES.slice();
+  const unseen = unseenOnly('quoteCard', pool, x => x.id);
+  const d = new Date();
+  const shift = (S.daily && S.daily.shift) || 0;
+  const seed = d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate() + shift;
+  const q = unseen[seed % unseen.length];
+  S.daily = { date: k, id: q.id, shift: shift };
+  markSeen('quoteCard', q.id);
   save();
   return q;
 }
@@ -13265,8 +13273,10 @@ function khPaint() {
   window.addEventListener('load', khPaint);
 })();
 /* ============================================================
-   اقتباس اليوم من اقتباساته هو: محفوظاته بترجعله على فترات
-   ١، ٣، ٧، ٣٠ يوم، ومعاها «شوفه تاني» و«بعدين».
+   بركة المراجعة: كل اللي هو حفظه (تظليل، آيات، أحاديث، تفسير)
+   مع فترات ١، ٣، ٧، ٣٠، ٩٠ يوم.
+   قليل اليوم مابيقراش من هنا خالص: هو للبركة اللي التطبيق جابها.
+   «مراجعة النهاردة» شغالة بنظامها المستقل (revDueList/revAnswer).
    ============================================================ */
 
 var RV_STEPS = [1, 3, 7, 30, 90];
@@ -13392,117 +13402,6 @@ function rvPickDaily() {
   rvShown(it);
   return it;
 }
-
-
-/* ---------- التركيب على كارت «قليل اليوم» ---------- */
-(function () {
-  if (typeof quoteOfDay !== 'function' || typeof renderQuote !== 'function') return;
-
-  var _qod = quoteOfDay;
-  quoteOfDay = function () {
-    var it = rvPickDaily();
-    if (it) {
-      __rvCurrent = it;
-      return { id: 'rv:' + it.key, t: it.text, who: it.who, src: '', __rv: it };
-    }
-    __rvCurrent = null;
-    return _qod.apply(this, arguments);
-  };
-
-  /* كارت «قليل اليوم» في اليوم نفسه */
-  if (typeof pickBankQuote === 'function') {
-    var _pbq = pickBankQuote;
-    pickBankQuote = function () {
-      var it = rvPickDaily();
-      if (it) {
-        __rvCurrent = it;
-        return { group: '', text: it.text, author: '', source: it.who, __rv: it };
-      }
-      __rvCurrent = null;
-      return _pbq.apply(this, arguments);
-    };
-  }
-
-  if (typeof openQuoteCard === 'function') {
-    var _oqc = openQuoteCard;
-    openQuoteCard = function (q) {
-      if (q && q.__rv) { try { q.__rv.open(); } catch (e) {} return; }
-      return _oqc.apply(this, arguments);
-    };
-  }
-
-  var _rq = renderQuote;
-  renderQuote = function () {
-    _rq.apply(this, arguments);
-    var it = __rvCurrent;
-    var acts = document.querySelector('#quotePage .q-actions');
-    if (!acts) return;
-    var old = acts.querySelector('#qRvOpen');
-    if (old) old.remove();
-    var oldL = acts.querySelector('#qRvLater');
-    if (oldL) oldL.remove();
-    var bSave = document.getElementById('qSave');
-    var bAnother = document.getElementById('qAnother');
-    if (bSave) bSave.style.display = it ? 'none' : '';
-    if (bAnother) bAnother.style.display = it ? 'none' : '';
-    if (!it) return;
-
-    var open = el('button', 'pill', 'شوفه تاني');
-    open.id = 'qRvOpen';
-    open.type = 'button';
-    open.addEventListener('click', function () {
-      rvShown(it);
-      __rvCurrent = null;
-      try { it.open(); } catch (e) {}
-      setTimeout(function () { try { renderQuote(false); } catch (e) {} }, 400);
-    });
-    var later = el('button', 'pill ghost', 'بعدين');
-    later.id = 'qRvLater';
-    later.type = 'button';
-    later.addEventListener('click', function () {
-      rvLater(it);
-      __rvCurrent = null;
-      renderQuote(true);
-    });
-    acts.insertBefore(open, acts.firstChild);
-    acts.insertBefore(later, open.nextSibling);
-
-  };
-
-  /* بعد ما اليوم يرسم: لو الاقتباس من محفوظاته، الأزرار تبقى «شوفه تاني» و«بعدين» */
-  function rvDecorate() {
-    var it = __rvCurrent;
-    var host = document.getElementById('todayBank');
-    if (!it || !host) return;
-    var box = host.querySelector('.tblock');
-    if (!box) return;
-    var lbl = box.querySelector('.ch-lbl');
-    if (lbl) lbl.textContent = 'من اقتباساتك';
-    var acts = box.querySelector('.t-actions');
-    if (!acts) return;
-    acts.innerHTML = '';
-    var open = quietLine('شوفه تاني', function () {
-      try { it.open(); } catch (e) {}
-      setTimeout(function () { try { renderToday(); } catch (e) {} }, 500);
-    });
-    var later = quietLine('بعدين', function () {
-      rvLater(it);
-      __rvCurrent = null;
-      S.revPick = null;
-      renderToday();
-    });
-    acts.appendChild(open);
-    acts.appendChild(later);
-  }
-
-  if (typeof renderToday === 'function') {
-    var _rt2 = renderToday;
-    renderToday = function () {
-      _rt2.apply(this, arguments);
-      setTimeout(function () { try { rvDecorate(); } catch (e) {} }, 0);
-    };
-  }
-})();
 /* ============================================================
    التاريخ جوه سطر المهمة: «مراجعة الكهربية بكرة ٩» بتبقى مهمة
    ليها ميعاد، من غير أي فورم.
@@ -18589,12 +18488,15 @@ function bind() {
 
   // اليوم
   $('#qAnother').addEventListener('click', () => {
-    /* «اقتباس آخر» كمان مايجيبش حاجة هو حفظها */
+    /* «اقتباس آخر»: برضه من بركة التطبيق، ومن غير تكرار لحد ما البركة تلف */
     const saved = Array.isArray(S.saved) ? S.saved : [];
     let others = QUOTES.filter(q => q.id !== S.daily.id && saved.indexOf(q.id) === -1);
     if (!others.length) others = QUOTES.filter(q => q.id !== S.daily.id);
-    const q = others[Math.floor(Math.random() * others.length)];
-    S.daily = { date: dayKey(), id: q.id };
+    if (!others.length) others = QUOTES.slice();
+    const unseen = unseenOnly('quoteCard', others, q => q.id);
+    const q = unseen[Math.floor(Math.random() * unseen.length)];
+    S.daily = { date: dayKey(), id: q.id, shift: (S.daily && S.daily.shift) || 0 };
+    markSeen('quoteCard', q.id);
     save(); renderQuote(true);
   });
   $('#qSave').addEventListener('click', () => {
