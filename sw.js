@@ -25,7 +25,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys
-        .filter((k) => k !== CACHE && k !== DATA)
+        .filter((k) => /^rafiq-(?:data-)?[0-9a-f]{8}$/.test(k) && k !== CACHE && k !== DATA)
         .map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
@@ -40,6 +40,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (/^\/konnasha(?:\/|$)/.test(url.pathname)) return;
 
   /* ملف بيتنزّل (APK أو ZIP أو PDF): يتساب للشبكة زي ما هو.
      من غير السطر ده، الضغط على لينك rafiq.apk والتطبيق متثبت كان بيرجّع
