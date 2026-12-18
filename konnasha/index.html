@@ -1843,7 +1843,18 @@ body.warm-read .crd-here-t{color:#B8A78F}
 
 
 <link rel="manifest" href="app.webmanifest"><link rel="icon" href="icon-192.png" type="image/png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="konnasha.css"></head>
-<body><main class="app k-app">  <section class="screen on" id="s-write">
+<body><div id="kIntro" role="dialog" aria-modal="true" aria-label="مقدمة كناشة">
+  <div class="ki-content">
+    <img src="icon-192.png" alt="كناشة" width="88" height="88">
+    <div class="ki-lines">
+      <p class="ki-bsm">بسم الله الرحمن الرحيم</p>
+      <p class="ki-salawat">اللهم صل وسلم وبارك على سيدنا محمد</p>
+      <p class="ki-quote">«من يتحرى الخير يعطه، ومن يتوقى الشر يوقه»</p>
+    </div>
+  </div>
+  <button type="button" id="kiSkip" class="ki-skip">تخطّي</button>
+</div>
+<main class="app k-app">  <section class="screen on" id="s-write">
     <header class="top">
       <div>
         <div class="k-brand"><img src="icon-192.png" alt=""><b>كناشة</b></div><h1 class="screen-title" dir="auto" id="writeTitle">خواطري</h1>

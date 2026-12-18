@@ -3028,6 +3028,29 @@ function kvRun(){
   }).catch(()=>{document.body.append(el('p','kv-gate','مقدرتش أفتح كناشة على الجهاز.'));});
 }
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+function kIntro(){
+  const intro=$('#kIntro');if(!intro)return;
+  let fadeTimer,endTimer,removed=false;
+  const blocked=Array.from(document.body.children).filter(e=>e!==intro&&e.tagName!=='SCRIPT');
+  blocked.forEach(e=>e.inert=true);document.documentElement.classList.add('ki-showing');
+  const watching=new MutationObserver(list=>list.forEach(m=>m.addedNodes.forEach(e=>{
+    if(e.nodeType===1&&e!==intro&&e.tagName!=='SCRIPT'){e.inert=true;blocked.push(e);}
+  })));
+  watching.observe(document.body,{childList:true});
+  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function finish(){
+    if(removed)return;removed=true;clearTimeout(fadeTimer);clearTimeout(endTimer);watching.disconnect();
+    intro.remove();document.documentElement.classList.remove('ki-showing');blocked.forEach(e=>e.inert=false);
+  }
+  intro.addEventListener('click',finish);
+  intro.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();finish();}});
+  // All three lines appear together. The final quarter-second fade is inside the seven seconds.
+  requestAnimationFrame(()=>{
+    if(removed)return;
+    if(!reduced) fadeTimer=setTimeout(()=>intro.classList.add('ki-out'),6750);
+    endTimer=setTimeout(finish,7000);
+  });
+}
 function renderHome(){ renderEntries(); }
 function renderSettings(){}
 function corpusBusy(on){ document.body.classList.toggle('k-pdf-busy',on); }
@@ -3191,6 +3214,7 @@ function kBoot(unlocked){
   window.addEventListener('beforeunload',flushSave);
   if(location.hash.startsWith('#note=')){try{kOpenNote(decodeURIComponent(location.hash.slice(6)));}catch(e){}}
 }
+kIntro();
 kvRun();
 
 })();
