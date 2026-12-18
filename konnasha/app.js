@@ -3051,6 +3051,76 @@ function kIntro(){
     endTimer=setTimeout(finish,7000);
   });
 }
+/* Konnasha encrypted backup v1. Header contains only the wrapped key/salt and index framing.
+   The index authenticates the state, file names, MIME types and record framing.
+   File ciphertext is copied from IndexedDB; plaintext media never enters the export. */
+const KB_MAGIC='KONNASHA-ENC-1\n';
+const kbBytes=(a,n)=>{if(!Array.isArray(a)||a.length!==n||a.some(x=>!Number.isInteger(x)||x<0||x>255))throw Error('invalid framing');return Uint8Array.from(a);};
+function kbDownload(blob,name){
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
+}
+async function kbExport(){
+  if(!kv.header||!kv.key)throw Error('locked');
+  flushSave();await kv.tail;if(kv.fail)throw kv.fail;
+  const key=kv.key, state=JSON.parse(JSON.stringify(S));
+  const names=(await kvKeys()).filter(k=>!kvReserved(k));
+  const entries=[], chunks=[];
+  for(const name of names){
+    const raw=await kvRead(name);
+    if(!kvRecord(raw)||!(raw.data instanceof ArrayBuffer)||!(raw.iv instanceof Uint8Array)||raw.iv.byteLength!==12)throw Error('record is not protected');
+    entries.push({name,iv:Array.from(raw.iv),len:raw.data.byteLength,type:raw.type,mime:raw.mime});chunks.push(raw.data);
+  }
+  const index=await kvCrypt(key,kvEnc.encode(JSON.stringify({state,entries})),'backup-index:v1');
+  const h=kv.header, header=kvEnc.encode(JSON.stringify({salt:Array.from(h.salt),iv:Array.from(h.wrap.iv),wrap:Array.from(new Uint8Array(h.wrap.data)),indexIV:Array.from(index.iv),size:index.data.byteLength}));
+  const size=new ArrayBuffer(4);new DataView(size).setUint32(0,header.length);
+  kbDownload(new Blob([KB_MAGIC,size,header,index.data,...chunks],{type:'application/octet-stream'}),'konnasha-'+new Date().toISOString().slice(0,10)+'.konnasha');
+}
+async function kbReadHeader(file){
+  const magic=await file.slice(0,KB_MAGIC.length).text();if(magic!==KB_MAGIC)return null;
+  const len=new DataView(await file.slice(KB_MAGIC.length,KB_MAGIC.length+4).arrayBuffer()).getUint32(0);
+  const start=KB_MAGIC.length+4, from=start+len;if(len<=0||len>4096||from>=file.size)throw Error('header size');
+  const h=JSON.parse(await file.slice(start,from).text());
+  const salt=kbBytes(h.salt,16), iv=kbBytes(h.iv,12), wrap=kbBytes(h.wrap,48), indexIV=kbBytes(h.indexIV,12);
+  if(!Number.isSafeInteger(h.size)||h.size<16||h.size>24*1024*1024||from+h.size>file.size)throw Error('index size');
+  return {salt,iv,wrap,indexIV,from,size:h.size};
+}
+async function kbUnlock(file,h,pass){
+  const raw=await kvOpen(await kvDerive(pass,h.salt),{iv:h.iv,data:h.wrap},'passcode');
+  let key;try{key=await kvAes(raw);}finally{new Uint8Array(raw).fill(0);}
+  const index=JSON.parse(kvDec.decode(await kvOpen(key,{iv:h.indexIV,data:await file.slice(h.from,h.from+h.size).arrayBuffer()},'backup-index:v1')));
+  if(!Array.isArray(index.state?.entries)||!Array.isArray(index.entries))throw Error('invalid schema');
+  const records=Object.create(null);let offset=h.from+h.size;
+  for(const r of index.entries){
+    if(typeof r.name!=='string'||kvReserved(r.name)||Object.hasOwn(records,r.name)||!Number.isSafeInteger(r.len)||r.len<16||offset+r.len>file.size||!['string','blob'].includes(r.type))throw Error('invalid record');
+    records[r.name]={...r,iv:kbBytes(r.iv,12),offset};offset+=r.len;
+  }
+  if(offset!==file.size)throw Error('file size');
+  return {p:{state:index.state,blobs:records},read:async r=>{
+    const data=await file.slice(r.offset,r.offset+r.len).arrayBuffer();
+    const bytes=await kvOpen(key,{iv:r.iv,data},'blob:'+r.name);
+    return r.type==='blob'?new Blob([bytes],{type:r.mime}):kvDec.decode(bytes);
+  }};
+}
+function kbImportPrompt(file,h){
+  openSheet(sheetHead('استورد نسخة مشفّرة', 'اكتب رمز كناشة وقت ما صدّرت النسخة. الخواطر هتتضاف من غير ما يتمسح الموجود.')+
+    '<form id="kbUnlock"><label class="nf-label" for="kbPassword">رمز النسخة</label><input id="kbPassword" class="sheet-ta k-find" type="password" autocomplete="current-password" minlength="8" required>' +
+    (kv.header?'':'<p class="area-note">بعد الاستيراد كناشة هتفضل محمية بنفس الرمز ده.</p>')+
+    '<p class="area-note" id="kbError" role="status"></p><div class="sheet-actions"><button class="btn" type="submit">افتح واستورد</button><button class="btn ghost" id="kbCancel" type="button">إلغاء</button></div></form>',sh=>{
+      const form=$('#kbUnlock',sh), btn=$('button[type=submit]',form), inp=$('#kbPassword',sh), err=$('#kbError',sh), cancel=$('#kbCancel',sh);
+      cancel.onclick=closeSheet;
+      form.onsubmit=async e=>{
+        e.preventDefault();if(btn.disabled)return;
+        btn.disabled=true;cancel.disabled=true;err.textContent='بنراجع النسخة…';let backup;
+        try{backup=await kbUnlock(file,h,inp.value);}catch(e){err.textContent='الرمز مش صحيح أو ملف النسخة تالف. ما استوردناش حاجة.';inp.value='';btn.disabled=false;cancel.disabled=false;return;}
+        try{
+          if(!kv.header)await kvEnable(inp.value);
+          await kImport(backup.p,backup.read,true);
+          closeSheet();
+        }catch(e){err.textContent='مقدرتش أستورد النسخة كاملة. الخواطر الموجودة ما اتمسحتش.';}
+        finally{inp.value='';btn.disabled=false;cancel.disabled=false;}
+      };
+    });
+}
 function renderHome(){ renderEntries(); }
 function renderSettings(){}
 function corpusBusy(on){ document.body.classList.toggle('k-pdf-busy',on); }
@@ -3067,14 +3137,13 @@ function kData(v){
   if(typeof v==='string') return Promise.resolve(v);
   return new Promise((ok,fail)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>fail(r.error);r.readAsDataURL(v);});
 }
-async function kExport(confirmed=false){
-  if(kv.header&&confirmed!==true){confirmSheet('تنزّل نسخة من غير تشفير؟','الملف هيبقى فيه النص والصور والصوت والفيديو من غير رمز. خليه في مكان آمن.', 'نزّل نسخة من غير تشفير',()=>kExport(true));return;}
-  const btn=$('#kExport'); if(btn)btn.disabled=true;
+async function kExport(plain=false){
+  const btn=$('#kExport');if(btn)btn.disabled=true;
   try{
-    const db=await idb(), keys=await new Promise((ok,fail)=>{const r=db.transaction('blobs').objectStore('blobs').getAllKeys();r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error);});
-    const blobs={}; for(const key of keys){if(kvReserved(key))continue;const data=await getBlob(key);if(data) blobs[key]=await kData(data);}
-    const blob=new Blob([JSON.stringify({app:'konnasha',v:1,state:S,blobs})],{type:'application/json'}), u=URL.createObjectURL(blob), a=document.createElement('a');
-    a.href=u; a.download='konnasha-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2500);toast('النسخة نزلت');
+    if(kv.header&&plain!==true){await kbExport();toast('النسخة المشفّرة نزلت');return;}
+    const blobs={};for(const key of (await kvKeys()).filter(k=>!kvReserved(k))){const data=await getBlob(key);if(data)blobs[key]=await kData(data);}
+    const blob=new Blob([JSON.stringify({app:'konnasha',v:1,state:S,blobs})],{type:'application/json'});
+    kbDownload(blob,'konnasha-'+new Date().toISOString().slice(0,10)+'.json');toast('النسخة نزلت');
   }catch(e){toast('مقدرتش أصدّر النسخة كاملة.');}finally{if(btn)btn.disabled=false;}
 }
 function kSafeHtml(html,keyFor){
@@ -3095,7 +3164,7 @@ function kSafeHtml(html,keyFor){
   }
   Array.from(src.content.childNodes).forEach(x=>add(x,out));return out.innerHTML;
 }
-async function kImport(data){
+async function kImport(data,readEncrypted,strict=false){
   const st=data.state||data.store, blobs=data.blobs||{}, map=new Map(), jobs=new Map();
   let missing=0; const folders=[];const fm=new Map();
   for(const f of Array.isArray(st.noteFolders)?st.noteFolders:[]){
@@ -3126,34 +3195,44 @@ async function kImport(data){
     });
     if(n.blocks[0]?.t!=='text')n.blocks.unshift({t:'text',v:''});n.html=n.blocks[0].v;n.plain=entryPlain(n);return n;
   });
-  for(const [key,{v,kind}] of jobs){
-    if(kind==='ink'){
-      if(typeof v==='string'&&/^data:image\/(?:png|jpeg|webp);base64,/i.test(v)){await putBlob(key,v);if(key==='custombg')customBg=v;}
-      else missing++;
-      continue;
+  const prevE=S.entries,prevF=S.noteFolders,prevBg=customBg,written=[];
+  try{
+    if(strict&&missing)throw Error('missing attachment');
+    for(const [key,{v,kind}] of jobs){
+      try{
+        const input=readEncrypted?await readEncrypted(v):v;
+        if(kind==='ink'){
+          if(typeof input!=='string'||!/^data:image\/(?:png|jpeg|webp);base64,/i.test(input))throw Error('invalid image');
+          await putBlob(key,input);written.push(key);if(key==='custombg')customBg=input;continue;
+        }
+        let bl=input;
+        if(!(bl instanceof Blob)){
+          const url=typeof input==='string'?input:typeof input.b64==='string'?'data:'+String(input.type||'application/octet-stream')+';base64,'+input.b64:'';
+          if(!/^data:[\w.+/-]+(?:;[\w-]+=[\w.+,-]+)*;base64,/i.test(url))throw Error('invalid attachment');
+          bl=await (await fetch(url)).blob();
+        }
+        await putBlob(key,bl);written.push(key);
+      }catch(e){if(strict)throw e;missing++;}
     }
-    try{
-      const url=typeof v==='string'?v:typeof v.b64==='string'?'data:'+String(v.type||'application/octet-stream')+';base64,'+v.b64:'';
-      if(!/^data:[\w.+/-]+(?:;[\w-]+=[\w.+,-]+)*;base64,/i.test(url)){missing++;continue;}
-      const bl=await (await fetch(url)).blob();await putBlob(key,bl);
-    }catch(e){missing++;}
-  }
-  const prevE=S.entries,prevF=S.noteFolders;S.entries=[...prevE,...entries];S.noteFolders=[...noteFolders(),...folders];
-  if(!saveNow()){S.entries=prevE;S.noteFolders=prevF;throw new Error('save');}
+    S.entries=[...prevE,...entries];S.noteFolders=[...noteFolders(),...folders];
+    if(!saveNow())throw Error('save');
+    if(kv.header){await kv.tail;if(kv.fail)throw kv.fail;}
+  }catch(e){S.entries=prevE;S.noteFolders=prevF;customBg=prevBg;await Promise.all(written.map(delBlob));throw e;}
   switchNoteFolder('');noteSaved('اتضاف '+noteCount(entries.length)+(missing?' · '+ar(missing)+' ملف ما رجعش':''));
 }
 function kPickBackup(){
-  const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';inp.hidden=true;document.body.append(inp);
+  const inp=document.createElement('input');inp.type='file';inp.accept='.konnasha,.json,application/json,application/octet-stream';inp.hidden=true;document.body.append(inp);
   inp.oncancel=()=>inp.remove();inp.onchange=async()=>{const f=inp.files?.[0];inp.remove();if(!f)return;
-    try{const p=JSON.parse(await f.text());const st=p?.state||p?.store;
+    try{const h=await kbReadHeader(f);if(h){kbImportPrompt(f,h);return;}const p=JSON.parse(await f.text());const st=p?.state||p?.store;
       if(!p||p.app!=='konnasha'||!Array.isArray(st?.entries))throw new Error('invalid');
       confirmSheet('تضيف الخواطر للدفتر؟',noteCount(st.entries.length)+' هتتضاف هنا. خواطرك الحالية هتفضل زي ما هي.', 'ضيف الخواطر',()=>{kImport(p).catch(()=>toast('مقدرتش أستورد النسخة.'));});
     }catch(e){toast('الملف مش نسخة مقروءة من كناشة.');}
   };inp.click();
 }
 function kSettings(){
-  openSheet(sheetHead('إعدادات كناشة','خواطرك ومرفقاتك على جهازك.')+'<button class="set-row" id="kExport" type="button"><span class="sr-l">صدّر نسخة كاملة</span><span class="sr-r">JSON</span></button><button class="set-row" id="kImport" type="button">استورد نسخة خواطر</button><div class="area-note k-settings-line">استورد نسخة صدّرتها من كناشة. الاستيراد بيضيف الخواطر والمجلدات من غير ما يمسح الموجود.</div><div class="range-row" id="kThemes"></div><button class="set-row" id="kvSettings" type="button">حماية كناشة</button><button class="set-row" id="kAbout" type="button">حول كناشة</button>',sh=>{
+  openSheet(sheetHead('إعدادات كناشة','خواطرك ومرفقاتك على جهازك.')+'<button class="set-row" id="kExport" type="button"><span class="sr-l">' + (kv.header?'صدّر نسخة مشفّرة':'صدّر نسخة كاملة') + '</span></button>' + (kv.header?'<button class="set-row" id="kExportPlain" type="button">صدّر نسخة من غير تشفير</button>':'') + '<button class="set-row" id="kImport" type="button">استورد نسخة خواطر</button><div class="area-note k-settings-line">استورد نسخة صدّرتها من كناشة. الاستيراد بيضيف الخواطر والمجلدات من غير ما يمسح الموجود.</div><div class="range-row" id="kThemes"></div><button class="set-row" id="kvSettings" type="button">حماية كناشة</button><button class="set-row" id="kAbout" type="button">حول كناشة</button>',sh=>{
     $('#kExport',sh).onclick=()=>kExport();$('#kImport',sh).onclick=kPickBackup;
+    if(kv.header)$('#kExportPlain',sh).onclick=()=>confirmSheet('تنزّل نسخة من غير تشفير؟','الملف هيبقى فيه النص والصور والصوت والفيديو من غير رمز. خليه في مكان آمن.','نزّل نسخة من غير تشفير',()=>kExport(true));
     $('#kvSettings',sh).onclick=kvSettings;
     $('#kAbout',sh).onclick=()=>openSheet(sheetHead('حول كناشة','دفتر للخواطر')+'<section class="about-block"><h3>تطوير</h3><div>العبد الفقير إلى الله أحمد حشمت<br>غفر الله له ولوالديه وهداهم وغفر لهم ورحمهم</div></section><button class="chip" id="kAboutBack" type="button">رجوع</button>',a=>{$('#kAboutBack',a).onclick=kSettings;});
     [['day','دافي'],['cream','فاتح'],['night','ليلي']].forEach(([theme,label])=>{const b=el('button','chip'+(theme===S.settings.theme?' on':''),label);b.onclick=()=>{S.settings.theme=theme;document.documentElement.dataset.theme=theme;saveNow();kSettings();};$('#kThemes',sh).append(b);});
@@ -3216,5 +3295,52 @@ function kBoot(unlocked){
 }
 kIntro();
 kvRun();
+/* ============================================================
+   زرار الرجوع: بيمشي على شاشات كناشة بالترتيب قبل ما يخرج من التطبيق.
+   العقد مع غلاف الـ APK: window.RafiqBack.handle() بترجع true لو قفلت حاجة،
+   وfalse على أول شاشة (ساعتها الغلاف بيقفل التطبيق).
+   الترتيب: المقدمة، الورقة المفتوحة، الخاطرة، جوه المجلد، وبعدها الرئيسية.
+   ============================================================ */
+(function () {
+  const on = id => { const e = document.getElementById(id); return !!(e && e.classList.contains('on')); };
+  const introOpen = () => !!document.getElementById('kIntro');
+  const sheetOpen = () => on('sheetWrap');
+  const editorOpen = () => on('editor');
+  const folderOpen = () => { const b = document.getElementById('nfBack'); return !!(b && !b.hidden); };
+  function closeTop() {
+    if (introOpen()) { const i = document.getElementById('kIntro'); if (i) { i.click(); return true; } }
+    if (sheetOpen()) { closeSheet(); return true; }
+    if (editorOpen()) { closeEditor(); return true; }
+    if (folderOpen()) { switchNoteFolder(''); return true; }
+    return false;
+  }
+  function handle() { try { return closeTop(); } catch (e) { return false; } }
+  window.RafiqBack = { handle: handle };
+
+  /* نفس السلوك في المتصفح: علامة في الهيستوري لكل مستوى مفتوح */
+  let guard = false, quiet = 0, want = false;
+  const level = () => (sheetOpen() ? 1 : 0) + (editorOpen() ? 1 : 0) + (folderOpen() ? 1 : 0);
+  /* بنحط علامة واحدة، وبنشيلها لما مفيش حاجة مفتوحة. لو الإزالة لسه ماشية
+     مبنحطش علامة جديدة إلا بعد ما ترجع، عشان ما نضيّعش سجل الصفحة. */
+  function arm() { if (guard) return; if (quiet > 0) { want = true; return; } guard = true; try { history.pushState({ konnashaBack: 1 }, ''); } catch (e) { guard = false; } }
+  function disarm() { if (!guard) { want = false; return; } guard = false; quiet++; try { history.back(); } catch (e) { quiet = Math.max(0, quiet - 1); } }
+  function sync() { if (level() > 0) arm(); else disarm(); }
+  window.RafiqBack.sync = sync;
+  window.addEventListener('popstate', function () {
+    if (quiet > 0) { quiet--; if (want && level() > 0) { want = false; arm(); } return; }
+    guard = false;
+    try { handle(); } catch (e) {}
+    sync();
+  });
+
+  /* بنتابع الفتح والقفل من غير ما نلمس كل نداء */
+  const _openSheet = openSheet, _closeSheet = closeSheet, _openEditor = openEditor, _closeEditor = closeEditor, _switchFolder = switchNoteFolder;
+  openSheet = function (html, setup) { _openSheet(html, setup); sync(); };
+  closeSheet = function () { _closeSheet(); sync(); };
+  openEditor = function (id) { _openEditor(id); sync(); };
+  closeEditor = function () { _closeEditor(); sync(); };
+  switchNoteFolder = function (id) { _switchFolder(id); sync(); };
+  sync();
+})();
 
 })();
