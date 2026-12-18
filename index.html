@@ -1619,6 +1619,19 @@ body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
 .eb-bar .chip{background:none; border:0; padding:2px 0; font-family:inherit; font-size:12.5px; color:var(--ink3)}
 .eb-bar .chip:active{transform:none; opacity:.55}
 
+/* تعديل الصور */
+.pe-preview{min-height:100px;height:min(29vh,235px);display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);place-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:6px}
+.pe-preview > *{grid-area:1/1}.pe-preview [hidden]{display:none}
+.pe-preview canvas{max-width:100%;max-height:100%;width:auto;height:auto;touch-action:none;cursor:grab;min-width:0;min-height:0}
+.pe-preview canvas:active{cursor:grabbing}
+.pe-row{margin:8px 0}
+.pe-hint,.pe-zoom{color:var(--ink2);font-size:12px;margin-top:7px}
+.pe-zoom{display:flex;gap:10px;align-items:center}
+.pe-zoom input{min-width:0;flex:1;accent-color:var(--accent);height:32px}
+.pe-zoom output{min-width:46px}
+.eb-page .pe-result{display:block;height:auto;max-height:56vh;max-width:100%;object-fit:contain;object-position:inherit;border-radius:12px}
+.eb-page.has-media .pe-tools{align-items:center;gap:8px;padding:5px 8px}
+.pe-tools button{min-height:38px;min-width:38px}
 /* ---------- ضغط ---------- */
 button,.chip,.lib-card,.tb,.page-opt{-webkit-tap-highlight-color:transparent}
 button,.chip,.tb{transition:transform .14s var(--ease), background-color .16s var(--ease), color .16s var(--ease)}
@@ -3116,6 +3129,23 @@ function blockNode(b, idx) {
   if (b.kind === 'photo' || b.kind === 'video') {
     card.classList.add('has-media');
     card.style.textAlign = b.al || 'center';
+    if (b.kind === 'photo' && !/^video\//.test(b.mime || '')) {
+      const tools = el('div', 'eb-tools pe-tools');
+      const adjust = el('button', 'chip', 'تعديل الصورة'); adjust.type = 'button';
+      adjust.onclick = e => { e.stopPropagation(); photoBlockSheet(b); };
+      tools.append(adjust, moveBtn(idx, -1), moveBtn(idx, 1), removeBtn(idx, 'الصورة'));
+      card.appendChild(tools);
+      getBlob(b.key).then(blob => { if (!blob) throw new Error('missing'); return photoLoad(blob); }).then(im => {
+        if (!card.isConnected) return;
+        const c = el('canvas', 'pe-result'); c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'صورة الخاطرة');
+        photoDraw(c, im, photoEditState(b.crop), 1280);
+        c.style.width = (b.w || 78) + '%';
+        c.style.marginLeft = b.al === 'left' ? '0' : 'auto'; c.style.marginRight = b.al === 'right' ? '0' : 'auto';
+        c.style.objectPosition = b.al || 'center';
+        card.prepend(c);
+      }).catch(() => { if (card.isConnected) card.prepend(el('div', 'area-note', 'الصورة مش متاحة على الجهاز.')); });
+      return card;
+    }
     getBlob(b.key).then(blob => {
       if (!blob) return;
       const url = URL.createObjectURL(blob);
@@ -3183,7 +3213,7 @@ function moveBtn(idx, dir) {
     ev.stopPropagation();
     const bl = entryBlocks(ed.entry);
     const j = idx + dir;
-    if (j < 0 || j >= bl.length) { toast('مفيش مكان تاني في الاتجاه ده'); return; }
+    if (j < 1 || j >= bl.length) { toast('مفيش مكان تاني في الاتجاه ده'); return; }
     const tmp = bl[j]; bl[j] = bl[idx]; bl[idx] = tmp;
     ed.entry.updated = Date.now();
     saveNow();
@@ -4520,46 +4550,39 @@ document.addEventListener('click', (e) => {
 function hydrateInline(root) {
   if (!root || !root.querySelectorAll) return;
   root.querySelectorAll('img.eb-inline[data-key]').forEach(function (im) {
-    if (im.getAttribute('data-src') === '1') return;
-    im.setAttribute('data-src', '1');
-    var old = im.getAttribute('src');
-    if (old && old.indexOf('blob:') === 0) im.removeAttribute('src');
-    getBlob(im.getAttribute('data-key')).then(function (b) {
-      if (b) im.src = URL.createObjectURL(b);
-    }).catch(function () {});
+    if (im.__photoReady) return;
+    im.__photoReady = true;
+    im.removeAttribute('data-src');
+    im.removeAttribute('src');
+    getBlob(im.getAttribute('data-key')).then(async function (blob) {
+      if (!blob || !im.isConnected) return;
+      const crop = im.getAttribute('data-crop');
+      if (crop) {
+        const cv = document.createElement('canvas');
+        photoDraw(cv, await photoLoad(blob), photoEditState(crop), 1000);
+        blob = await new Promise(resolve => cv.toBlob(resolve, 'image/png'));
+      }
+      if (!blob || !im.isConnected) return;
+      const url = URL.createObjectURL(blob);
+      im.onload = im.onerror = () => { URL.revokeObjectURL(url); im.onload = im.onerror = null; };
+      im.src = url;
+    }).catch(() => {});
   });
 }
-
 function inlineImgSheet(im) {
-  openSheet(
-    '<h2>مكان الصورة وحجمها</h2><div class="sh-sub">الصورة جوّه الكلام. اختار حجمها، وهي هتفضل في مكانها بين الكلمات.</div>' +
-    '<div class="sheet-actions" style="flex-wrap:wrap; gap:8px">' +
-      '<button class="btn ghost" id="inS">صغيرة</button>' +
-      '<button class="btn ghost" id="inM">وسط</button>' +
-      '<button class="btn ghost" id="inL">كبيرة</button>' +
-    '</div>' +
-    '<div class="sheet-actions"><button class="btn ghost" id="inDel">حذف الصورة</button><button class="btn" id="inOk">تمام</button></div>',
-    function (sh) {
-      function setW(w) {
-        im.setAttribute('data-w', String(w));
-        im.style.width = w + '%';
-        var host = im.closest('.eb-text') || im.closest('#edText');
-        if (host) host.dispatchEvent(new Event('input', { bubbles: true }));
-        toast('حجم الصورة اتغيّر');
-      }
-      $('#inS', sh).addEventListener('click', function () { setW(30); });
-      $('#inM', sh).addEventListener('click', function () { setW(55); });
-      $('#inL', sh).addEventListener('click', function () { setW(100); });
-      $('#inOk', sh).addEventListener('click', closeSheet);
-      $('#inDel', sh).addEventListener('click', function () {
-        var host = im.closest('.eb-text') || im.closest('#edText');
-        im.remove();
-        if (host) host.dispatchEvent(new Event('input', { bubbles: true }));
-        closeSheet();
-        toast('الصورة اتحذفت');
-      });
-    }
-  );
+  const en = ed.entry, host = im.closest('.eb-text, #edText');
+  if (!en || !host) return;
+  photoEditSheet(im.getAttribute('data-key'), im.getAttribute('data-crop'), +(im.getAttribute('data-w') || 45), 'center', (crop, w) => {
+    if (ed.entry !== en || !im.isConnected) return false;
+    im.setAttribute('data-crop', JSON.stringify(crop));
+    im.setAttribute('data-w', String(w)); im.style.width = w + '%';
+    im.__photoReady = false; hydrateInline(host);
+    host.dispatchEvent(new Event('input', { bubbles: true })); flushSave();
+    return saveNow();
+  }, function () {
+    if (ed.entry !== en || !im.isConnected) return;
+    im.remove(); host.dispatchEvent(new Event('input', { bubbles: true })); flushSave(); closeSheet();
+  });
 }
 
 function insertInlineImage() {
@@ -14284,13 +14307,24 @@ function pdfDurLabel(sec) {
   var m = Math.floor(sec / 60), s = sec % 60;
   return pdfArNum(m) + ':' + (s < 10 ? '٠' : '') + pdfArNum(s);
 }
-function pdfBlockText(html) {
-  var h = String(html || '')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(div|p|li|h[1-6])>/gi, '\n');
-  var d = document.createElement('div');
-  d.innerHTML = h;
-  return String(d.textContent || '').replace(/\u00a0/g, ' ');
+function pdfAddTextItems(out, html) {
+  const d = document.createElement('template'); d.innerHTML = String(html || '');
+  let str = '';
+  function flush() {
+    str.split(/\n+/).forEach(x => { x = x.replace(/\u00a0/g, ' ').trim(); if (x) out.push(x); });
+    str = '';
+  }
+  function walk(n) {
+    if (n.nodeType === 3) { str += n.nodeValue; return; }
+    if (n.nodeType !== 1 || /^(SCRIPT|STYLE)$/.test(n.tagName)) return;
+    if (n.matches('img.eb-inline[data-key]')) {
+      flush(); out.push({ t:'img', key:n.getAttribute('data-key'), w:+n.getAttribute('data-w') || 45, al:'right', crop:n.getAttribute('data-crop') }); return;
+    }
+    if (n.tagName === 'BR') { str += '\n'; return; }
+    Array.from(n.childNodes).forEach(walk);
+    if (/^(DIV|P|LI|H[1-6])$/.test(n.tagName)) str += '\n';
+  }
+  Array.from(d.content.childNodes).forEach(walk); flush();
 }
 function pdfNoteItems(en) {
   var out = [];
@@ -14300,10 +14334,9 @@ function pdfNoteItems(en) {
       var b = bl[i];
       if (!b) continue;
       if (b.t === 'text') {
-        var txt = pdfBlockText(b.v);
-        txt.split(/\n+/).forEach(function (x) { x = x.trim(); if (x) out.push(x); });
+        pdfAddTextItems(out, b.v);
       } else if (b.t === 'page' && b.kind === 'photo') {
-        out.push({ t: 'img', key: b.key, w: b.w || 78, al: b.al || 'center' });
+        out.push({ t: 'img', key: b.key, w: b.w || 78, al: b.al || 'center', crop: b.crop });
       } else if (b.t === 'page' && b.kind === 'video') {
         /* الـPDF مابيشيلش فيديو: بنطلع لقطة من أول المقطع ونكتب مدّته */
         out.push({ t: 'vid', key: b.key, w: b.w || 78, al: b.al || 'center', dur: b.dur || 0 });
@@ -14312,9 +14345,10 @@ function pdfNoteItems(en) {
       }
     }
   }
+  if (!bl && en && en.html) pdfAddTextItems(out, en.html);
   if (!out.length) {
     /* احتياطي: الشاشة، وبعدها النص المسطّح */
-    out = pdfNoteParas(en);
+    out = ed.entry === en ? pdfNoteParas(en) : [];
     if (!out.length) {
       var s2 = String((en && en.plain) || '').trim();
       if (s2) out = s2.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
@@ -14381,11 +14415,14 @@ function pdfPreload(items, cb) {
     try {
       getBlob(it.key).then(function (blob) {
         if (!blob) { tick(); return; }
-        var url = URL.createObjectURL(blob);
-        var im = new Image();
-        im.onload = function () { it.img = im; it.url = url; tick(); };
-        im.onerror = function () { tick(); };
-        im.src = url;
+        return photoLoad(blob).then(function (im) {
+          if (it.crop) {
+            var cv = document.createElement('canvas');
+            photoDraw(cv, im, photoEditState(it.crop), 1600);
+            it.img = cv;
+          } else it.img = im;
+          tick();
+        });
       }).catch(function () { tick(); });
     } catch (e) { tick(); }
   });
@@ -14637,24 +14674,16 @@ function pdfLegacyPrint(title, paras) {
   }, 120);
 }
 
-function printEntry() {
+function printEntry(entry) {
+  if (!entry && ed.entry) flushSave();
   var id = (typeof ed !== 'undefined' && ed) ? ed.id : null;
-  var en = (S.entries || []).filter(function (x) { return x.id === id; })[0];
+  var en = entry || (S.entries || []).filter(function (x) { return x.id === id; })[0];
   if (!en) { toast('افتح الخاطرة الأول'); return; }
   var title = '';
-  try { var ti = document.getElementById('edTitle'); title = (ti && ti.value || '').trim(); } catch (e) {}
+  try { var ti = !entry && document.getElementById('edTitle'); title = (ti && ti.value || '').trim(); } catch (e) {}
   if (!title && typeof entryTitle === 'function') title = entryTitle(en) || '';
-  var text = String(en.plain || '').trim();
-  if (!text) {
-    try {
-      var tEl = document.getElementById('edText');
-      text = (tEl && tEl.innerText || '').trim();
-    } catch (e) {}
-  }
-  if (!text) { toast('الخاطرة فاضية'); return; }
-
   var paras = pdfNoteItems(en);
-  if (!paras.length) paras = text.split(/\n{2,}|\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+  if (!paras.length) { toast('الخاطرة فاضية'); return; }
   var dateTxt = '';
   try {
     if (en.created && typeof fmtDate === 'function') dateTxt = fmtDate(en.created);
@@ -15609,6 +15638,117 @@ function insertVideo(pos) {
     });
   });
   inp.click();
+}
+/* تعديل الصورة بيحفظ الإطار فقط؛ ملف الصورة الأصلي ما بيتغيرش. */
+const PHOTO_RATIOS = { free: 0, square: 1, wide: 4/3, tall: 3/4 };
+function photoEditState(raw) {
+  if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = null; } }
+  raw = raw || {};
+  const clamp = (v, lo, hi, d) => Number.isFinite(+v) && v != null ? Math.max(lo, Math.min(hi, +v)) : d;
+  return { r: Math.round(clamp(raw.r, 0, 3, 0)), a: Object.prototype.hasOwnProperty.call(PHOTO_RATIOS, raw.a) ? raw.a : 'free',
+    z: clamp(raw.z, 1, 4, 1), x: clamp(raw.x, 0, 1, .5), y: clamp(raw.y, 0, 1, .5) };
+}
+function photoFrame(im, s) {
+  const iw = im.naturalWidth, ih = im.naturalHeight;
+  const w = s.r % 2 ? ih : iw, h = s.r % 2 ? iw : ih;
+  const a = PHOTO_RATIOS[s.a] || w / h;
+  const cw = Math.min(w, h * a) / s.z, ch = cw / a;
+  const x = Math.max(0, Math.min(w - cw, w * s.x - cw / 2));
+  const y = Math.max(0, Math.min(h - ch, h * s.y - ch / 2));
+  return { iw, ih, w, h, cw, ch, x, y };
+}
+function photoDraw(c, im, s, limit) {
+  const f = photoFrame(im, s), scale = Math.min(1, limit / Math.max(f.cw, f.ch));
+  c.width = Math.max(1, Math.round(f.cw * scale));
+  c.height = Math.max(1, Math.round(f.ch * scale));
+  const g = c.getContext('2d');
+  g.scale(c.width / f.cw, c.height / f.ch);
+  g.translate(-f.x + [0, f.ih, f.iw, 0][s.r], -f.y + [0, 0, f.ih, f.iw][s.r]);
+  g.rotate(s.r * Math.PI / 2);
+  g.drawImage(im, 0, 0);
+  return f;
+}
+function photoLoad(blob) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob), im = new Image();
+    im.onload = () => { URL.revokeObjectURL(url); resolve(im); };
+    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')); };
+    im.src = url;
+  });
+}
+function photoEditSheet(key, edit, w, al, apply, inline) {
+  let s = photoEditState(edit), im, frame, drag;
+  const original = photoEditState();
+  openSheet('<h2>تعديل الصورة</h2><div class="sh-sub">قصّ أو لفّ الصورة. الأصل محفوظ وتقدر ترجّعه.</div>' +
+    '<div class="pe-preview"><canvas id="peCanvas" aria-label="معاينة القص" tabindex="0"></canvas><span id="peStatus" role="status">بنفتح الصورة…</span></div>' +
+    '<div class="pe-hint">اسحب المعاينة عشان تحرّك الصورة جوّه الإطار.</div>' +
+    '<div class="range-row pe-row" id="peRatios" aria-label="شكل الإطار"></div>' +
+    '<label class="pe-zoom" for="peZoom">تقريب <input id="peZoom" type="range" min="100" max="400" step="1" dir="ltr"><output id="pePct"></output></label>' +
+    '<div class="range-row pe-row"><button class="chip" type="button" id="peRotate">لفّ ٩٠°</button><button class="chip" type="button" id="peReset">رجّع الأصل</button></div>' +
+    '<div class="nt-any"><div class="nt-any-h">الحجم في الخاطرة</div><div class="range-row pe-row" id="peSize"></div>' +
+    (inline ? '' : '<div class="nt-any-h">مكان الصورة</div><div class="range-row pe-row" id="peAlign"></div>') + '</div>' +
+    '<div class="sheet-actions"><button class="btn" type="button" id="peApply" disabled>احفظ التعديل</button><button class="btn ghost" type="button" id="peCancel">إلغاء</button>' +
+    (inline ? '<button class="btn ghost" type="button" id="peDelete">حذف الصورة</button>' : '') + '</div>', sh => {
+    const cv = $('#peCanvas', sh), status = $('#peStatus', sh), zoom = $('#peZoom', sh), ok = $('#peApply', sh);
+    function chips(host, pairs, value, change, paint) {
+      if (!host) return;
+      pairs.forEach(([v, label]) => {
+        const b = el('button', 'chip', label); b.type = 'button';
+        b.addEventListener('click', () => { change(v); if (paint) paint(); else select(); }); host.appendChild(b);
+      });
+      function select() { [...host.children].forEach((b,i) => { const on = value() === pairs[i][0]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); }
+      select(); return select;
+    }
+    function paint() {
+      if (im) frame = photoDraw(cv, im, s, 760);
+      zoom.value = Math.round(s.z * 100);
+      $('#pePct', sh).textContent = ar(zoom.value) + '٪';
+      paintRatios();
+    }
+    const paintRatios = chips($('#peRatios', sh), [['free','الأصلي'],['square','مربّع'],['wide','عرضي'],['tall','طولي']], () => s.a, v => { s.a = v; }, paint);
+    chips($('#peSize', sh), [[inline ? 30 : 55,'صغيرة'],[inline ? 55 : 78,'وسط'],[100,'كبيرة']], () => w, v => { w = v; });
+    chips($('#peAlign', sh), [['right','يمين'],['center','وسط'],['left','شمال']], () => al, v => { al = v; });
+    zoom.addEventListener('input', () => { s.z = +zoom.value / 100; paint(); });
+    $('#peRotate', sh).onclick = () => { s = { ...s, r: (s.r + 1) % 4, x: 1 - s.y, y: s.x }; paint(); };
+    $('#peReset', sh).onclick = () => { s = { ...original }; paint(); };
+    $('#peCancel', sh).onclick = closeSheet;
+    if (inline) $('#peDelete', sh).onclick = inline;
+    ok.onclick = () => { if (apply(s, w, al)) { closeSheet(); noteSaved('تعديل الصورة اتحفظ'); } };
+    function pan(dx, dy) {
+      if (!frame) return;
+      s.x = Math.max(frame.cw / 2, Math.min(frame.w - frame.cw / 2, frame.x + frame.cw / 2 - dx * frame.cw)) / frame.w;
+      s.y = Math.max(frame.ch / 2, Math.min(frame.h - frame.ch / 2, frame.y + frame.ch / 2 - dy * frame.ch)) / frame.h;
+      paint();
+    }
+    cv.onpointerdown = e => { if (!frame || drag) return; drag = [e.pointerId, e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); };
+    cv.onpointermove = e => {
+      if (!drag || drag[0] !== e.pointerId) return;
+      const rect = cv.getBoundingClientRect();
+      pan((e.clientX - drag[1]) / rect.width, (e.clientY - drag[2]) / rect.height);
+      drag = [e.pointerId, e.clientX, e.clientY];
+    };
+    cv.onlostpointercapture = () => { drag = null; };
+    cv.onkeydown = e => {
+      const d = { ArrowLeft:[-.05,0], ArrowRight:[.05,0], ArrowUp:[0,-.05], ArrowDown:[0,.05] }[e.key];
+      if (d) { e.preventDefault(); pan(...d); }
+    };
+    paint();
+    getBlob(key).then(b => { if (!b) throw new Error('missing'); return photoLoad(b); }).then(i => {
+      if (!cv.isConnected) return;
+      im = i; status.hidden = true; paint(); ok.disabled = false;
+    }).catch(() => { status.textContent = 'الصورة مش متاحة على الجهاز.'; });
+  });
+}
+function photoBlockSheet(b) {
+  const en = ed.entry;
+  photoEditSheet(b.key, b.crop, b.w || 78, b.al || 'center', (crop, w, al) => {
+    if (ed.entry !== en || !entryBlocks(en).includes(b)) return false;
+    flushSave();
+    const old = { crop: b.crop, w: b.w, al: b.al, updated: en.updated };
+    Object.assign(b, { crop, w, al }); en.updated = Date.now();
+    if (!saveNow()) { en.updated = old.updated; delete old.updated; Object.assign(b, old); return false; }
+    renderFlow(); return true;
+  });
 }
 /* أذكار الصباح والمساء — النص والمصدر من قاعدة بيانات أذكار الصباح والمساء المفتوحة (Seen-Arabic/Morning-And-Evening-Adhkar-DB)، بترتيب حصن المسلم */
 var AZKAR = [
