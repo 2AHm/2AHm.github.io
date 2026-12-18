@@ -4,7 +4,7 @@
    الـ sw.js اتغير: بيعمل كاش جديد باسم البيلد الجديد ويجهّز فيه الصفحة.
    الملفات التقيلة (النص، التفسير، رياض، الاقتباسات، الخطوط) ليها كاش ثابت
    مش بيتمسح مع كل بيلد، وبتتحدث في الخلفية بهدوء. */
-const CACHE = 'rafiq-e8395aed';
+const CACHE = 'rafiq-3e58f4f0';
 const DATA = 'rafiq-data'; /* ثابت: المحتوى بيتحدّث ملف ملف، مش بكاش جديد */
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './icon-180.png'];
 /* نص المصحف وبنك الاقتباسات محتاجينهم من أول فتحة، فبنحفظهم مع التثبيت.
@@ -91,4 +91,57 @@ self.addEventListener('fetch', (e) => {
       return res;
     }).catch(() => m))
   );
+});
+
+/* ===== التثبيت في شريط الإشعارات =====
+   الإشعار نفسه بيتعمل من الصفحة (showNotification) عشان يفضل في الشريط
+   بعد ما التطبيق يتقفل. هنا بنفهم بس اللي بيحصل له بعد كده:
+   - دوس على الإشعار: يفتح التطبيق على الحاجة المثبتة
+   - «شيل التثبيت»: يقفل الإشعار ويقول للصفحة تشيل التثبيت
+   - مسح الإشعار من الشريط بإيده: بيتسجل عشان الصفحة تشيل التثبيت
+     لما تتفتح تاني (مفيش صفحة مفتوحة وقت المسح، فبنكتب في IndexedDB) */
+const PINDB = 'rafiq-pins';
+function pinDb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(PINDB, 1);
+    r.onupgradeneeded = () => { try { r.result.createObjectStore('k'); } catch (e) {} };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function pinSet(key, val) {
+  return pinDb().then((db) => new Promise((res, rej) => {
+    const tx = db.transaction('k', 'readwrite');
+    tx.objectStore('k').put(val, key);
+    tx.oncomplete = () => res(true);
+    tx.onerror = () => rej(tx.error);
+  })).catch(() => false);
+}
+function pinTellAll(msg) {
+  return self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then((list) => { list.forEach((c) => { try { c.postMessage(msg); } catch (e) {} }); return list; })
+    .catch(() => []);
+}
+
+self.addEventListener('notificationclick', (e) => {
+  const n = e.notification;
+  const data = n.data || {};
+  const id = data.pin || '';
+  if (e.action === 'unpin') {
+    try { n.close(); } catch (err) {}
+    e.waitUntil((id ? pinSet('off:' + id, Date.now()) : Promise.resolve())
+      .then(() => pinTellAll({ type: 'pin-off', id })));
+    return;
+  }
+  try { n.close(); } catch (err) {}
+  e.waitUntil(pinTellAll({ type: 'pin-open', id }).then((list) => {
+    for (const c of list) { if (c && typeof c.focus === 'function') { try { return c.focus(); } catch (err) {} } }
+    if (self.clients.openWindow) return self.clients.openWindow('./?pin=' + encodeURIComponent(id));
+    return null;
+  }));
+});
+
+self.addEventListener('notificationclose', (e) => {
+  const id = (e.notification && e.notification.data && e.notification.data.pin) || '';
+  if (id) e.waitUntil(pinSet('off:' + id, Date.now()));
 });

@@ -1886,12 +1886,20 @@ body.warm-read .crd-here-t{color:#B8A78F}
         <div class="screen-title">مهامي</div>
         <div class="screen-sub">سطر واحد، وخطوة واحدة كل مرة</div>
       </div>
+      <div style="display:flex;align-items:center;gap:2px;flex:none">
+      <button class="icon-btn" id="pinBtn" aria-label="تثبيت في شريط الإشعارات" title="تثبيت في شريط الإشعارات">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" width="21" height="21">
+          <path d="M12 16.5V22"></path>
+          <path d="M8.6 12.2V5.4c0-.8.6-1.4 1.4-1.4h4c.8 0 1.4.6 1.4 1.4v6.8l1.9 2.1v1.2c0 .4-.3.7-.7.7H7.4c-.4 0-.7-.3-.7-.7v-1.2z"></path>
+        </svg>
+      </button>
       <button class="icon-btn" data-open-settings aria-label="الإعدادات">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="21" height="21">
           <circle cx="12" cy="12" r="3.2"></circle>
           <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path>
         </svg>
       </button>
+      </div>
     </header>
 
     <div class="pages-read pr-top" id="pagesRead"></div>
@@ -18646,6 +18654,584 @@ function ntAfterSave() {
     saveNow = function () { var r = origNow.apply(this, arguments); try { ntAfterSave(); } catch (e) {} return r; };
   } catch (e) {}
 })();
+/* ============================================================
+   التثبيت في شريط الإشعارات
+   خاطرة أو مهمة أو اقتباس يفضل قدامك في شريط الموبايل،
+   وبتوقيت: امتى يظهر، ويفضل لحد إمتى.
+
+   اللي بيحصل فعليًا: الصفحة بتاخد إذن الإشعارات مرة واحدة، وبعد كده
+   الإشعار بيتعمل من الـ service worker (showNotification) — وده اللي
+   بيخليه يفضل في الشريط بعد ما التطبيق يتقفل. ولما يتشال من الشريط
+   بيتشال من قايمة المثبّت هنا كمان (الـ sw بيقول لنا).
+   ============================================================ */
+var PN = { timers: {} };
+var PNUI = { kind: 'entry', q: '' };
+
+function pnList() { if (!Array.isArray(S.pins)) S.pins = []; return S.pins; }
+function pnSave() { try { if (typeof saveNow === 'function') saveNow(); else save(); } catch (e) {} }
+function pnId(kind, ref) { return kind + '-' + ref; }
+function pnFind(id) {
+  var l = pnList();
+  for (var i = 0; i < l.length; i++) if (l[i] && l[i].id === id) return l[i];
+  return null;
+}
+function pnA(n) { return (typeof ar === 'function') ? ar(n) : String(n); }
+function pnKindLabel(k) { return k === 'entry' ? 'خاطرة' : k === 'task' ? 'مهمة' : k === 'quote' ? 'اقتباس' : 'رفيق'; }
+function pnLine(s, n) {
+  s = String(s || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+  n = n || 90;
+  return s.length > n ? s.slice(0, n - 1) + '…' : s;
+}
+function pnClock(ms) {
+  try {
+    var d = new Date(ms);
+    return pnA(d.getHours()) + ':' + pnA(('0' + d.getMinutes()).slice(-2));
+  } catch (e) { return ''; }
+}
+
+/* ---- هل ينفع أصلًا؟ ---- */
+function pnWeb() {
+  return (typeof Notification !== 'undefined') && (typeof navigator !== 'undefined') && !!navigator.serviceWorker;
+}
+function pnPerm() { try { return (typeof Notification !== 'undefined') ? Notification.permission : 'no'; } catch (e) { return 'no'; } }
+function pnWhy() {
+  try {
+    if (!navigator.serviceWorker) return 'المتصفح ده مش بيدعم إشعارات التطبيقات.';
+    if (typeof Notification === 'undefined') return 'النسخة المفتوحة من رفيق (التطبيق القديم) مش بتدعم الإشعارات من الويب. افتح رفيق من كروم أو من الأيقونة اللي على الشاشة، والتثبيت هيشتغل.';
+    if (Notification.permission === 'denied') return 'الإشعارات مقفولة لرفيق من إعدادات كروم. افتح إعدادات الموقع وفعّل الإشعارات، وبعدها ارجع هنا.';
+  } catch (e) {}
+  return '';
+}
+
+/* ---- النص اللي هيظهر في الشريط ---- */
+function pnItemInfo(kind, ref) {
+  try {
+    if (kind === 'entry') {
+      var en = (S.entries || []).filter(function (x) { return x.id === ref; })[0];
+      if (!en) return null;
+      var t = (typeof titleOf === 'function' ? titleOf(en) : (en.title || '')) || 'خاطرة';
+      var b = (typeof entryText === 'function' ? entryText(en) : (en.plain || '')) || '';
+      if (b && String(b).trim() === String(t).trim()) b = '';
+      return { kind: 'entry', ref: ref, title: t, body: b };
+    }
+    if (kind === 'task') {
+      var tk = (S.tasks || []).filter(function (x) { return x.id === ref; })[0];
+      if (!tk) return null;
+      return { kind: 'task', ref: ref, title: tk.text || 'مهمة', body: '' };
+    }
+    if (kind === 'quote') {
+      var q = hlList().filter(function (x) { return x.id === ref; })[0];
+      if (!q) return null;
+      var tx = (typeof quoteFaceText === 'function' ? quoteFaceText(q) : (q.text || '')) || 'اقتباس';
+      var sub = [q.author, q.source].filter(Boolean).join(' · ');
+      return { kind: 'quote', ref: ref, title: tx, body: sub };
+    }
+  } catch (e) {}
+  return null;
+}
+function pnTitle(p) { return pnLine(p.title, 90) || 'رفيق'; }
+function pnBody(p) {
+  var parts = [];
+  var t = pnLine(p.body, 150);
+  if (t) parts.push(t);
+  parts.push(pnKindLabel(p.kind));
+  if (p.until) parts.push('لحد ' + pnClock(p.until));
+  return parts.join(' · ');
+}
+
+/* ---- الإشعار نفسه ---- */
+function pnPost(p, cb) {
+  if (!pnWeb()) { if (cb) cb(false); return; }
+  var ready;
+  try { ready = navigator.serviceWorker.ready; } catch (e) { if (cb) cb(false); return; }
+  ready.then(function (reg) {
+    var opt = {
+      body: pnBody(p),
+      tag: 'pin-' + p.id,
+      silent: true,
+      renotify: false,
+      requireInteraction: true,          /* على الكمبيوتر بس؛ أندرويد بيسيب الإشعار في الشريط أصلًا */
+      timestamp: p.at || Date.now(),
+      showTimestamp: true,
+      icon: './icon-192.png',
+      badge: './icon-192.png',
+      data: { pin: p.id, kind: p.kind, ref: p.ref },
+      actions: [{ action: 'unpin', title: 'شيل التثبيت' }]
+    };
+    return reg.showNotification(pnTitle(p), opt);
+  }).then(function () { if (cb) cb(true); }).catch(function () { if (cb) cb(false); });
+}
+
+function pnClose(id, cb) {
+  if (!pnWeb()) { if (cb) cb(); return; }
+  try {
+    navigator.serviceWorker.ready.then(function (reg) {
+      return reg.getNotifications({ tag: 'pin-' + id }).then(function (list) {
+        (list || []).forEach(function (n) { try { n.close(); } catch (e) {} });
+      });
+    }).then(function () { if (cb) cb(); }).catch(function () { if (cb) cb(); });
+  } catch (e) { if (cb) cb(); }
+}
+
+function pnShow(p) {
+  if (!pnWeb()) return false;
+  if (pnPerm() !== 'granted') return false;
+  pnPost(p, function (ok) {
+    if (ok) { p.shown = Date.now(); pnSave(); pnPaint(); }
+  });
+  return true;
+}
+
+/* ---- تثبيت / شيل ---- */
+function pnPin(kind, ref, at, until, cb) {
+  var info = pnItemInfo(kind, ref);
+  if (!info) { if (cb) cb(false); return null; }
+  var id = pnId(kind, ref);
+  var p = pnFind(id);
+  if (!p) {
+    p = { id: id, kind: kind, ref: ref, title: '', body: '', at: 0, until: 0, shown: 0, ts: Date.now() };
+    pnList().push(p);
+  }
+  p.title = info.title;
+  p.body = info.body;
+  p.at = at || Date.now();
+  p.until = until || 0;
+  if (p.at > Date.now()) p.shown = 0;   /* لسه هيظهر */
+  pnSave();
+  pnArm();
+  if (p.at <= Date.now() + 1500) pnShow(p);
+  pnPaint();
+  if (cb) cb(true);
+  return p;
+}
+
+function pnRemove(id, silent) {
+  var p = pnFind(id);
+  if (!p) return;
+  var l = pnList();
+  var i = l.indexOf(p);
+  if (i >= 0) l.splice(i, 1);
+  pnSave();
+  pnClose(id);
+  pnPaint();
+  if (!silent && typeof toast === 'function') toast('التثبيت اتشال');
+}
+
+/* ---- التوقيت: مؤقتات الصفحة (والتطبيق مفتوح) ---- */
+function pnTimer(id, kind, ms, fn) {
+  var key = id + ':' + kind;
+  if (PN.timers[key]) { clearTimeout(PN.timers[key]); delete PN.timers[key]; }
+  if (ms > 0 && ms < 3 * 86400000) {
+    PN.timers[key] = setTimeout(function () {
+      delete PN.timers[key];
+      try { fn(); } catch (e) {}
+    }, ms);
+  }
+}
+
+function pnArm() {
+  var now = Date.now();
+  pnList().slice().forEach(function (p) {
+    if (!p) return;
+    if (p.until && p.until <= now) { pnRemove(p.id, true); return; }
+    if (p.at > now) {
+      pnTimer(p.id, 'at', p.at - now, function () { pnShow(p); });
+    } else if (!p.shown) {
+      pnShow(p);
+    }
+    if (p.until && p.until > now) {
+      pnTimer(p.id, 'until', p.until - now, function () { pnRemove(p.id, true); });
+    }
+  });
+}
+
+/* ---- اللي اتشال من الشريط بإيده: الـ sw بيسجله، وإحنا بنشيل التثبيت ---- */
+function pnOffs(cb) {
+  var done = false;
+  var finish = function (ids) { if (done) return; done = true; cb(ids || []); };
+  try {
+    var r = indexedDB.open('rafiq-pins', 1);
+    r.onupgradeneeded = function () { try { r.result.createObjectStore('k'); } catch (e) {} };
+    r.onerror = function () { finish([]); };
+    r.onsuccess = function () {
+      var db = r.result;
+      try {
+        var tx = db.transaction('k', 'readwrite');
+        var st = tx.objectStore('k');
+        var ks = st.getAllKeys();
+        ks.onsuccess = function () {
+          var keys = ks.result || [];
+          var ids = keys.map(function (k) { return String(k).replace(/^off:/, ''); });
+          keys.forEach(function (k) { try { st.delete(k); } catch (e) {} });
+          finish(ids);
+        };
+        ks.onerror = function () { finish([]); };
+      } catch (e) { finish([]); }
+    };
+  } catch (e) { finish([]); }
+  setTimeout(function () { finish([]); }, 1500);
+}
+
+function pnHeal() {
+  pnOffs(function (ids) {
+    if (!ids.length) return;
+    var changed = false;
+    ids.forEach(function (id) {
+      var p = pnFind(id);
+      if (!p) return;
+      var l = pnList(), i = l.indexOf(p);
+      if (i >= 0) { l.splice(i, 1); changed = true; }
+    });
+    if (changed) { pnSave(); pnPaint(); }
+  });
+}
+
+/* ---- الضغط على الإشعار: نفتح الحاجة نفسها ---- */
+function pnGoTo(id) {
+  var p = pnFind(id);
+  if (!p) return;
+  try {
+    if (p.kind === 'task') { showScreen('tasks'); return; }
+    if (p.kind === 'entry') { showScreen('write'); if (typeof openEditor === 'function') openEditor(p.ref); return; }
+    if (p.kind === 'quote') { showScreen('quotes'); return; }
+  } catch (e) {}
+}
+
+/* ============================================================
+   الواجهة
+   ============================================================ */
+function pnPaintPick() {
+  var box = document.getElementById('pnPickList');
+  if (!box) return;
+  box.innerHTML = '';
+  var rows = pnPickRows();
+  if (!rows.length) {
+    box.appendChild(el('div', 'lib-empty', '<span class="em-title">مفيش حاجة هنا</span>' +
+      (PNUI.q ? 'جرّب كلمة تانية.' : (PNUI.kind === 'entry' ? 'لسه مفيش خواطر.' : PNUI.kind === 'task' ? 'مفيش مهام مفتوحة.' : 'لسه مفيش اقتباسات محفوظة.'))));
+    return;
+  }
+  rows.forEach(function (r) {
+    var b = el('button', 'set-row');
+    b.type = 'button';
+    b.innerHTML = '<span class="sr-l">' + esc(pnLine(r.text, 46)) + '</span>' +
+      '<span class="sr-r">' + esc(r.pinned ? 'مثبّت' : 'ثبّت') + '</span>';
+    b.addEventListener('click', function () { pnItemSheet(r.kind, r.ref); });
+    box.appendChild(b);
+  });
+}
+
+function pnPickRows() {
+  var out = [];
+  var q = String(PNUI.q || '').replace(/^\s+|\s+$/g, '');
+  var has = function (kind, ref) { return !!pnFind(pnId(kind, ref)); };
+  try {
+    if (PNUI.kind === 'entry') {
+      (S.entries || []).slice().sort(function (a, b) { return (b.updated || b.created || 0) - (a.updated || a.created || 0); })
+        .forEach(function (en) {
+          var t = '';
+          try { t = (typeof titleOf === 'function') ? titleOf(en) : (en.title || ''); } catch (e) { t = en.title || ''; }
+          out.push({ kind: 'entry', ref: en.id, text: t || 'خاطرة', pinned: has('entry', en.id) });
+        });
+    } else if (PNUI.kind === 'task') {
+      (S.tasks || []).filter(function (t) { return !t.done; })
+        .sort(function (a, b) { return (b.created || 0) - (a.created || 0); })
+        .forEach(function (t) { out.push({ kind: 'task', ref: t.id, text: t.text || 'مهمة', pinned: has('task', t.id) }); });
+    } else {
+      hlList().slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); })
+        .forEach(function (h) {
+          var t = (typeof quoteFaceText === 'function' ? quoteFaceText(h) : (h.text || '')) || 'اقتباس';
+          out.push({ kind: 'quote', ref: h.id, text: t, pinned: has('quote', h.id) });
+        });
+    }
+  } catch (e) {}
+  if (q) out = out.filter(function (r) { return String(r.text).indexOf(q) > -1; });
+  return out.slice(0, 30);
+}
+
+function pnPaint() {
+  var box = document.getElementById('pnPinnedBox');
+  if (!box) return;
+  box.innerHTML = '';
+  var list = pnList();
+  if (!list.length) {
+    box.appendChild(el('div', 'lib-empty', '<span class="em-title">مفيش حاجة مثبتة</span>اختار من تحت، وهتلاقيها في شريط الإشعارات قدامك لحد ما تشيلها.'));
+  } else {
+    box.appendChild(el('div', 'nt-any-h', 'مثبّت الآن · ' + pnA(list.length)));
+    list.forEach(function (p) {
+      var wrap = el('div', 'set-row-wrap');
+      var row = el('button', 'set-row');
+      row.type = 'button';
+      var now = Date.now();
+      var bits = [];
+      if (p.at > now) bits.push('هيظهر ' + pnClock(p.at));
+      if (p.until) bits.push('لحد ' + pnClock(p.until));
+      if (!bits.length) bits.push(pnKindLabel(p.kind));
+      row.innerHTML = '<span class="sr-l">' + esc(pnLine(p.title, 40)) + '</span>' +
+        '<span class="sr-r">' + esc(bits.join(' · ')) + '</span>';
+      row.addEventListener('click', function () { pnItemSheet(p.kind, p.ref); });
+      var x = el('button', 'tk-bell', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>');
+      x.type = 'button';
+      x.setAttribute('aria-label', 'شيل التثبيت');
+      x.addEventListener('click', function (e) { e.stopPropagation(); pnRemove(p.id); });
+      wrap.appendChild(row);
+      wrap.appendChild(x);
+      box.appendChild(wrap);
+    });
+  }
+  pnPaintPick();
+}
+
+function pnSheet() {
+  var why = pnWhy();
+  var html = '<h2>شريط الإشعارات</h2>' +
+    '<div class="sh-sub">ثبّت خاطرة أو مهمة أو اقتباس، ويفضل قدامك لحد ما تشيله</div>';
+  if (why) html += '<div class="area-note" id="pnWhy">' + esc(why) + '</div>';
+  html += '<div id="pnPinnedBox"></div>' +
+    '<div class="nt-any"><div class="nt-any-h">ثبّت حاجة</div>' +
+      '<div class="range-row" id="pnKinds">' +
+        '<button class="chip on" type="button" data-k="entry">خواطر</button>' +
+        '<button class="chip" type="button" data-k="task">مهام</button>' +
+        '<button class="chip" type="button" data-k="quote">اقتباسات</button>' +
+      '</div>' +
+      '<input class="sheet-ta" id="pnSearch" type="search" dir="auto" placeholder="دوّر…" style="min-height:0;height:46px;margin:10px 0 6px">' +
+      '<div id="pnPickList"></div>' +
+    '</div>' +
+    (pnPerm() === 'default' ? '<div class="sheet-actions"><button class="btn" id="pnAllow">اسمح بالإشعارات</button></div>' : '');
+  openSheet(html, function () {
+    PNUI.q = '';
+    var kinds = document.getElementById('pnKinds');
+    if (kinds) {
+      Array.prototype.forEach.call(kinds.querySelectorAll('.chip'), function (c) {
+        c.addEventListener('click', function () {
+          Array.prototype.forEach.call(kinds.querySelectorAll('.chip'), function (x) { x.classList.remove('on'); });
+          c.classList.add('on');
+          PNUI.kind = c.getAttribute('data-k') || 'entry';
+          pnPaintPick();
+        });
+      });
+    }
+    var inp = document.getElementById('pnSearch');
+    if (inp) inp.addEventListener('input', function () { PNUI.q = inp.value || ''; pnPaintPick(); });
+    var allow = document.getElementById('pnAllow');
+    if (allow) allow.addEventListener('click', function () {
+      pnAsk(function (st) {
+        if (allow && allow.parentNode) allow.parentNode.removeChild(allow);
+        if (st === 'granted') { pnArm(); if (typeof toast === 'function') toast('الإشعارات اتفتحت'); }
+        else if (typeof toast === 'function') toast('الإشعارات مقفولة — افتحها من إعدادات كروم');
+        pnPaint();
+      });
+    });
+    pnPaint();
+  });
+}
+
+function pnAsk(cb) {
+  if (!pnWeb()) { if (cb) cb('no'); return; }
+  var st = pnPerm();
+  if (st === 'granted' || st === 'denied') { if (cb) cb(st); return; }
+  var settled = false;
+  var done = function (v) { if (settled) return; settled = true; if (cb) cb(v); };
+  try {
+    var r = Notification.requestPermission(done);
+    if (r && typeof r.then === 'function') r.then(done).catch(function () { done('denied'); });
+  } catch (e) { done('denied'); }
+}
+
+/* شيت التوقيت لعنصر واحد: امتى يظهر، ويفضل لحد إمتى */
+function pnItemSheet(kind, ref) {
+  var info = pnItemInfo(kind, ref);
+  if (!info) { if (typeof toast === 'function') toast('الحاجة دي مش موجودة'); return; }
+  var id = pnId(kind, ref);
+  var p = pnFind(id);
+  var now = Date.now();
+  var seed = (p && p.at > now) ? p.at : now;
+  var sd = new Date(seed);
+  var two = function (n) { return ('0' + (n % 60)).slice(-2); };
+  var whenSel = (p && p.at > now) ? 'hm' : 'now';
+  var keepSel = 'forever';
+  if (p && p.until) {
+    var left = p.until - now;
+    keepSel = (left > 0 && Math.abs(left - 3600000) < 120000) ? '1'
+      : (left > 0 && Math.abs(left - 10800000) < 120000) ? '3' : 'custom';
+  }
+  var html = '<h2>تثبيت في شريط الإشعارات</h2>' +
+    '<div class="sh-sub">' + esc(pnKindLabel(kind)) + ' · ' + esc(pnLine(info.title, 46)) + '</div>' +
+    '<div class="nt-any-h">امتى يظهر</div>' +
+    '<div class="range-row" id="pnWhen">' +
+      '<button class="chip' + (whenSel === 'now' ? ' on' : '') + '" type="button" data-w="now">دلوقتي</button>' +
+      '<button class="chip" type="button" data-w="hour">بعد ساعة</button>' +
+      '<button class="chip" type="button" data-w="morning">بكرة الصبح</button>' +
+    '</div>' +
+    '<div class="nt-any"><div class="nt-any-h">أو وقت تحدده</div>' +
+      '<div class="rm-hm">' +
+        '<div class="rm-hm-row"><span class="rm-hm-l">الساعة</span>' +
+          '<button class="rm-step" type="button" id="pnHd" aria-label="الساعة أقل">−</button>' +
+          '<input class="rm-hmn" id="pnH" type="text" inputmode="numeric" maxlength="2" dir="ltr" value="' + two(sd.getHours()) + '" aria-label="الساعة">' +
+          '<button class="rm-step" type="button" id="pnHu" aria-label="الساعة أكتر">+</button></div>' +
+        '<div class="rm-hm-row"><span class="rm-hm-l">الدقيقة</span>' +
+          '<button class="rm-step" type="button" id="pnMd" aria-label="الدقيقة أقل">−</button>' +
+          '<input class="rm-hmn" id="pnM" type="text" inputmode="numeric" maxlength="2" dir="ltr" value="' + two(sd.getMinutes()) + '" aria-label="الدقيقة">' +
+          '<button class="rm-step" type="button" id="pnMu" aria-label="الدقيقة أكتر">+</button></div>' +
+      '</div>' +
+      '<div class="sheet-actions"><button class="btn ghost" id="pnAtHm">ظبط على الوقت ده</button></div>' +
+    '</div>' +
+    '<div class="nt-any-h">يفضل</div>' +
+    '<div class="range-row" id="pnKeep">' +
+      '<button class="chip' + (keepSel === 'forever' ? ' on' : '') + '" type="button" data-k="forever">لحد ما أشيله</button>' +
+      '<button class="chip' + (keepSel === '1' ? ' on' : '') + '" type="button" data-k="1">ساعة</button>' +
+      '<button class="chip' + (keepSel === '3' ? ' on' : '') + '" type="button" data-k="3">٣ ساعات</button>' +
+      '<button class="chip' + (keepSel === 'tomorrow' ? ' on' : '') + '" type="button" data-k="tomorrow">لحد بكرة</button>' +
+    '</div>' +
+    '<div class="sheet-actions">' +
+      '<button class="btn" id="pnGo">ثبّت</button>' +
+      (p ? '<button class="btn ghost" id="pnOff">شيل التثبيت</button>' : '') +
+    '</div>' +
+    '<div class="area-note" id="pnOut"></div>';
+
+  openSheet(html, function () {
+    var at = whenSel === 'hm' ? seed : 0;
+    var until = p ? p.until : 0;
+    var out = document.getElementById('pnOut');
+
+    var setChip = function (host, node) {
+      if (!host) return;
+      Array.prototype.forEach.call(host.querySelectorAll('.chip'), function (x) { x.classList.remove('on'); });
+      if (node) node.classList.add('on');
+    };
+    var whenHost = document.getElementById('pnWhen');
+    var keepHost = document.getElementById('pnKeep');
+    var hIn = document.getElementById('pnH'), mIn = document.getElementById('pnM');
+    var getH = function () { var v = parseInt(String((hIn && hIn.value) || '').replace(/[^0-9]/g, ''), 10); return isFinite(v) ? Math.min(23, Math.max(0, v)) : 0; };
+    var getM = function () { var v = parseInt(String((mIn && mIn.value) || '').replace(/[^0-9]/g, ''), 10); return isFinite(v) ? Math.min(59, Math.max(0, v)) : 0; };
+    var setHM = function (h, m) {
+      h = ((h % 24) + 24) % 24; m = ((m % 60) + 60) % 60;
+      if (hIn) hIn.value = two(h);
+      if (mIn) mIn.value = two(m);
+    };
+    var step = function (bid, fn) {
+      var b = document.getElementById(bid);
+      if (b) b.addEventListener('click', function (ev) { ev.preventDefault(); fn(); });
+    };
+    step('pnHd', function () { setHM(getH() - 1, getM()); });
+    step('pnHu', function () { setHM(getH() + 1, getM()); });
+    step('pnMd', function () { setHM(getH(), getM() - 1); });
+    step('pnMu', function () { setHM(getH(), getM() + 1); });
+
+    if (whenHost) {
+      Array.prototype.forEach.call(whenHost.querySelectorAll('.chip'), function (c) {
+        c.addEventListener('click', function () {
+          setChip(whenHost, c);
+          var w = c.getAttribute('data-w');
+          if (w === 'now') { at = 0; }
+          else if (w === 'hour') { at = Date.now() + 3600000; }
+          else if (w === 'morning') {
+            var d = new Date();
+            d.setDate(d.getDate() + 1);
+            d.setHours(7, 0, 0, 0);
+            at = d.getTime();
+          }
+        });
+      });
+    }
+    var atHm = document.getElementById('pnAtHm');
+    if (atHm) atHm.addEventListener('click', function () {
+      var h = getH(), m = getM();
+      setHM(h, m);
+      var d = new Date();
+      d.setHours(h, m, 0, 0);
+      if (d.getTime() <= Date.now() + 20000) d.setDate(d.getDate() + 1);
+      at = d.getTime();
+      setChip(whenHost, null);
+      if (out) out.textContent = 'هيظهر ' + pnClock(at);
+    });
+
+    if (keepHost) {
+      Array.prototype.forEach.call(keepHost.querySelectorAll('.chip'), function (c) {
+        c.addEventListener('click', function () {
+          setChip(keepHost, c);
+          var k = c.getAttribute('data-k');
+          var base = Math.max(Date.now(), at || 0);
+          if (k === 'forever') until = 0;
+          else if (k === '1') until = base + 3600000;
+          else if (k === '3') until = base + 10800000;
+          else if (k === 'tomorrow') {
+            var d = new Date();
+            d.setDate(d.getDate() + 1);
+            d.setHours(7, 0, 0, 0);
+            until = d.getTime();
+          }
+        });
+      });
+    }
+
+    var go = document.getElementById('pnGo');
+    if (go) go.addEventListener('click', function () {
+      if (!pnWeb()) { if (out) out.textContent = pnWhy(); return; }
+      var fire = function () {
+        var when = at || Date.now();
+        var keep = until || 0;
+        pnPin(kind, ref, when, keep, function (ok) {
+          if (!ok) { if (out) out.textContent = 'مش عارف أثبّت دلوقتي.'; return; }
+          closeSheet();
+          if (typeof toast === 'function') {
+            var msg = when > Date.now() + 1500 ? ('هيظهر ' + pnClock(when)) : 'اتثبّت في شريط الإشعارات';
+            if (keep) msg += ' · لحد ' + pnClock(keep);
+            toast(msg);
+          }
+        });
+      };
+      if (pnPerm() === 'granted') { fire(); return; }
+      pnAsk(function (st) {
+        if (st === 'granted') { fire(); return; }
+        if (out) out.textContent = pnWhy() || 'الإشعارات مقفولة.';
+      });
+    });
+
+    var off = document.getElementById('pnOff');
+    if (off) off.addEventListener('click', function () { pnRemove(id); closeSheet(); });
+  });
+}
+
+/* ============================================================
+   الربط: زرار جنب المهام، والبداية
+   ============================================================ */
+function pnBtnWire() {
+  var b = document.getElementById('pinBtn');
+  if (!b || b._wired) return;
+  b._wired = 1;
+  b.addEventListener('click', function () { pnSheet(); });
+}
+
+function pnBoot() {
+  try { pnBtnWire(); } catch (e) {}
+  /* إشعار اتضغط والتطبيق كان مقفول: الـ sw فتحنا بـ?pin=<id> */
+  try {
+    var m = String(location.search || '').match(/[?&]pin=([^&]+)/);
+    if (m) {
+      var pid = decodeURIComponent(m[1]);
+      setTimeout(function () { try { pnGoTo(pid); } catch (e) {} }, 1200);
+      try { history.replaceState(null, '', location.pathname + (location.hash || '')); } catch (e) {}
+    }
+  } catch (e) {}
+  try { pnHeal(); } catch (e) {}
+  setTimeout(function () { try { pnArm(); } catch (e) {} }, 2000);
+}
+
+(function () {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pnBoot);
+  else pnBoot();
+  window.addEventListener('load', function () { try { pnBtnWire(); } catch (e) {} });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') { try { pnArm(); } catch (e) {} }
+  });
+  if (typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.addEventListener) {
+    navigator.serviceWorker.addEventListener('message', function (ev) {
+      var d = (ev && ev.data) || {};
+      if (d.type === 'pin-off' && d.id) { pnRemove(d.id, true); }
+      else if (d.type === 'pin-open' && d.id) { pnGoTo(d.id); }
+    });
+  }
+})();
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
 function initPdfEngine() {
@@ -19346,6 +19932,10 @@ function whenDomReady(fn) {
 whenDomReady(function splashBoot() {
   var sp = document.getElementById('splash');
   if (!sp) return;
+  /* ٨ ثواني من أول ما الشاشة بانست، في كل فتحة. اللمس بيعديها فورًا. */
+  var SPLASH_MS = 8000;
+  var elapsed = 0;
+  try { elapsed = performance.now() || 0; } catch (e) { elapsed = 0; }
   var done = false;
   function hide() {
     if (done) return;
@@ -19358,10 +19948,11 @@ whenDomReady(function splashBoot() {
   sp.addEventListener('pointerdown', hide);
   sp.addEventListener('click', hide);
   window.__rafiqSplashHide = hide;
-  /* وأول ما التطبيق يبقى جاهز: مش خمس ثواني عدّت، هي بس سقف أمان */
-  if (document.readyState === 'complete') setTimeout(hide, 60);
-  else window.addEventListener('load', function () { setTimeout(hide, 60); });
-  setTimeout(hide, 2500);
+  /* الوقت محسوب من بداية الصفحة مش من هنا: لو التطبيق اتأخر في التحميل
+     ما نزوّدش الثواني على المستخدم */
+  var left = SPLASH_MS - elapsed;
+  if (!(left > 0)) left = 0;
+  setTimeout(hide, left);
 });
 
 var __aboutVer = '';
