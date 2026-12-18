@@ -1619,6 +1619,23 @@ body.sh-open #autoNote{bottom:auto; top:calc(10px + env(safe-area-inset-top))}
 .eb-bar .chip{background:none; border:0; padding:2px 0; font-family:inherit; font-size:12.5px; color:var(--ink3)}
 .eb-bar .chip:active{transform:none; opacity:.55}
 
+/* مجلدات الخواطر */
+.nf-nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.nf-nav button[hidden],.nf-grid[hidden],#nfGeneral[hidden]{display:none}
+.nf-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:15px 0 24px}
+.nf-card{position:relative;display:flex;min-width:0;flex-direction:column;align-items:flex-start;gap:3px;padding:14px 13px 12px;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--ink)}
+.nf-tab{position:absolute;inset-inline-start:13px;top:-5px;width:32px;height:7px;border-radius:4px 4px 0 0;background:var(--folder-tab)}
+.nf-icon{display:flex;align-items:center;color:var(--ink3)}
+.nf-icon svg,.ec-move svg{width:19px;height:19px}
+.nf-name{font-weight:600;overflow-wrap:anywhere;font-size:14px;line-height:1.5;margin-top:3px}
+.nf-count,.nf-label{color:var(--ink3);font-size:12px}
+#nfGeneral{font-size:14px;margin:14px 0 0;font-weight:600}
+#s-write #newEntry{margin-top:9px}
+#nfName{height:46px;min-height:0;margin:5px 0}
+.nf-move-row .sr-l{overflow-wrap:anywhere}
+.ec-card{padding-bottom:48px}
+.ec-card .ec-move{position:absolute;inset-inline-end:47px;bottom:8px;width:34px;height:30px;border-radius:9px;display:grid;place-items:center;color:var(--ink2);border:1px solid var(--line);background:var(--card)}
+#writeTitle{overflow-wrap:anywhere}
 /* تعديل الصور */
 .pe-preview{min-height:100px;height:min(29vh,235px);display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);place-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:6px}
 .pe-preview > *{grid-area:1/1}.pe-preview [hidden]{display:none}
@@ -1873,7 +1890,7 @@ body.warm-read .crd-here-t{color:#B8A78F}
   <section class="screen" id="s-write">
     <header class="top">
       <div>
-        <div class="screen-title">اكتب</div>
+        <div class="screen-title" dir="auto" id="writeTitle">خواطري</div>
         <div class="screen-sub" id="writeSub">ورقة تبدأ من سطر واحد</div>
       </div>
       <button class="icon-btn" data-open-settings aria-label="الإعدادات">
@@ -1884,6 +1901,13 @@ body.warm-read .crd-here-t{color:#B8A78F}
       </button>
     </header>
 
+    <div class="nf-nav">
+      <button class="chip" type="button" id="nfBack" hidden>‹ كل المجلدات</button>
+      <button class="chip" type="button" id="nfOptions" hidden>إعدادات المجلد</button>
+      <button class="chip" type="button" id="nfNew">+ مجلد جديد</button>
+    </div>
+    <div id="nfGrid" class="nf-grid" aria-label="مجلدات الخواطر" hidden></div>
+    <h2 id="nfGeneral">الخواطر العامة</h2>
     <button class="btn wide" id="newEntry">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
       <span>خاطرة جديدة</span>
@@ -2855,13 +2879,11 @@ function snippetOf(entry) {
 function renderEntries() {
   const list = $('#entriesList');
   list.innerHTML = '';
-  const entries = S.entries.slice().sort((a, b) => b.updated - a.updated);
-  $('#writeSub').textContent = entries.length
-    ? 'آخر خاطرة ' + fmtDate(entries[0].updated)
-    : 'ورقة تبدأ من سطر واحد';
-
+  const entries = renderNoteFolders(S.entries.slice().sort((a, b) => b.updated - a.updated));
   if (!entries.length) {
-    const e = el('div', 'empty', '<span class="em-title">لسه مفيش خواطر</span>اضغط «خاطرة جديدة» واكتب سطر واحد، والباقي هيجي وحده.');
+    const e = el('div', 'empty', writeFolderId
+      ? '<span class="em-title">المجلد لسه فاضي</span>اكتب خاطرة هنا أو انقل واحدة من مكان تاني.'
+      : '<span class="em-title">لسه مفيش خواطر عامة</span>الخواطر اللي من غير مجلد هتلاقيها هنا.');
     list.appendChild(e);
     return;
   }
@@ -2887,8 +2909,12 @@ function renderEntries() {
     ren.setAttribute('aria-label', 'تغيير العنوان');
     ren.addEventListener('click', ev => { ev.stopPropagation(); renameEntry(en.id); });
     card.appendChild(ren);
+    const move = el('button', 'ec-move', NOTE_FOLDER_ICON);
+    move.type = 'button'; move.setAttribute('aria-label', 'انقل الخاطرة'); move.title = 'انقل الخاطرة';
+    move.onclick = ev => { ev.stopPropagation(); moveNoteSheet(en); };
+    card.appendChild(move);
     card.addEventListener('click', () => openEditor(en.id));
-    card.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openEditor(en.id); } });
+    card.addEventListener('keydown', ev => { if (ev.target === card && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); openEditor(en.id); } });
     list.appendChild(card);
   });
 }
@@ -2999,6 +3025,7 @@ function newEntry() {
     font: S.settings.entryFont, page: S.settings.pageStyle, audio: false, hasInk: false,
     blocks: [{ t: 'text', v: '' }]
   };
+  if (noteFolder(writeFolderId)) en.folderId = writeFolderId;
   S.entries.unshift(en);
   save();
   openEditor(en.id);
@@ -19533,6 +19560,101 @@ function pnBoot() {
     });
   }
 })();
+/* مجلدات الخواطر: المكان بيتحفظ مع كل خاطرة، من غير نقل نصها أو ملفاتها. */
+let writeFolderId = '';
+const NOTE_FOLDER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>';
+function noteFolders() { return Array.isArray(S.noteFolders) ? S.noteFolders.filter(f => f && f.id && typeof f.name === 'string' && f.name.trim()) : []; }
+function noteFolder(id) { return id ? noteFolders().find(f => f.id === id) || null : null; }
+function noteCount(n) { return ar(n) + ' ' + (n === 1 ? 'خاطرة' : n === 2 ? 'خاطرة' : n >= 3 && n <= 10 ? 'خواطر' : 'خاطرة'); }
+function switchNoteFolder(id) {
+  writeFolderId = noteFolder(id) ? id : '';
+  renderEntries();
+  const sc = $('#s-write'); if (sc) sc.scrollTop = 0;
+  window.scrollTo(0, 0);
+}
+function noteFolderForm(current) {
+  openSheet(sheetHead(current ? 'تغيير اسم المجلد' : 'مجلد جديد', 'اختار اسم يسهّل عليك تلاقي الخواطر اللي جواه.') +
+    '<form id="nfForm" novalidate><label class="nf-label" for="nfName">اسم المجلد</label>' +
+    '<input class="sheet-ta" id="nfName" type="text" dir="auto" maxlength="60" autocomplete="off">' +
+    '<p class="sh-sub" id="nfError" role="alert" hidden></p>' +
+    '<div class="sheet-actions"><button class="btn" type="submit">' + (current ? 'احفظ الاسم' : 'أنشئ المجلد') + '</button>' +
+    '<button class="btn ghost" type="button" id="nfCancel">إلغاء</button></div></form>', sh => {
+      const inp = $('#nfName', sh), err = $('#nfError', sh);
+      inp.value = current ? current.name : '';
+      inp.focus(); if (current) inp.select();
+      $('#nfCancel', sh).onclick = closeSheet;
+      $('#nfForm', sh).onsubmit = e => {
+        e.preventDefault();
+        const name = inp.value.trim().replace(/\s+/g, ' '), list = noteFolders(), old = S.noteFolders;
+        function fail(msg) { err.textContent = msg; err.hidden = false; inp.focus(); }
+        if (!name) { fail('اكتب اسم للمجلد الأول.'); return; }
+        if (list.some(f => (!current || f.id !== current.id) && f.name.toLowerCase() === name.toLowerCase())) { fail('فيه مجلد بالاسم ده. اختار اسم تاني.'); return; }
+        const id = current ? current.id : uid();
+        S.noteFolders = current ? list.map(f => f.id === id ? { ...f, name } : f) : [...list, { id, name }];
+        if (!saveNow()) { S.noteFolders = old; fail('الاسم ما اتحفظش.'); return; }
+        closeSheet(); switchNoteFolder(id); toast(current ? 'اسم المجلد اتغيّر' : 'المجلد اتعمل');
+      };
+    });
+}
+function noteFolderOptions(f) {
+  openSheet(sheetHead(f.name, 'إعدادات المجلد') +
+    '<div class="sheet-actions"><button class="btn ghost" type="button" id="nfRename">تغيير الاسم</button>' +
+    '<button class="btn ghost" type="button" id="nfRemove">احذف المجلد</button></div>', sh => {
+      $('#nfRename', sh).onclick = () => noteFolderForm(f);
+      $('#nfRemove', sh).onclick = () => confirmSheet('تحذف المجلد؟', 'الخواطر اللي جواه هترجع للخواطر العامة من غير ما يتحذف منها حاجة.', 'احذف المجلد', () => {
+        const old = S.noteFolders, moved = S.entries.filter(e => e.folderId === f.id);
+        moved.forEach(e => { delete e.folderId; });
+        S.noteFolders = noteFolders().filter(x => x.id !== f.id);
+        if (!saveNow()) { moved.forEach(e => { e.folderId = f.id; }); S.noteFolders = old; return; }
+        switchNoteFolder(''); toast('المجلد اتحذف والخواطر رجعت للعامة');
+      });
+    });
+}
+function moveNoteSheet(en) {
+  const list = noteFolders();
+  const selected = noteFolder(en.folderId)?.id || '';
+  openSheet(sheetHead('انقل الخاطرة', 'اختار مكانها. النص والمرفقات هيفضلوا زي ما هم.') +
+    '<div id="nfMoveTargets"></div><div class="sheet-actions"><button class="btn ghost" id="nfCancel" type="button">إلغاء</button></div>', sh => {
+      const box = $('#nfMoveTargets', sh);
+      [{id:'', name:'الخواطر العامة'}, ...list].forEach(f => {
+        const row = el('button', 'set-row nf-move-row'); row.type = 'button';
+        const label = el('span','sr-l'); label.textContent = f.name; label.dir = 'auto'; row.append(label);
+        if (f.id === selected) { row.append(el('span','sr-r','مكانها الحالي')); row.disabled = true; }
+        row.onclick = () => {
+          if (f.id && !noteFolder(f.id)) return;
+          const old = en.folderId;
+          if (f.id) en.folderId = f.id; else delete en.folderId;
+          if (!saveNow()) { if (old === undefined) delete en.folderId; else en.folderId = old; return; }
+          closeSheet(); renderEntries(); toast(f.id ? 'الخاطرة اتنقلت لـ' + f.name : 'الخاطرة رجعت للعامة');
+        };
+        box.append(row);
+      });
+      if (!list.length) box.append(el('div','area-note','اعمل مجلد جديد الأول لو عايز تنقل الخاطرة من العامة.'));
+      $('#nfCancel', sh).onclick = closeSheet;
+    });
+}
+function renderNoteFolders(all) {
+  const folders = noteFolders(), active = folders.find(f => f.id === writeFolderId), folderMap = new Map(folders.map(f => [f.id,0]));
+  all.forEach(e => { if (folderMap.has(e.folderId)) folderMap.set(e.folderId, folderMap.get(e.folderId) + 1); });
+  if (!active) writeFolderId = '';
+  $('#writeTitle').textContent = active ? active.name : 'خواطري';
+  $('#writeSub').textContent = active ? noteCount(folderMap.get(active.id)) : (ar(folders.length) + ' مجلد · ' + noteCount(all.length));
+  $('#nfBack').hidden = !active; $('#nfNew').hidden = !!active; $('#nfOptions').hidden = !active;
+  $('#nfBack').onclick = () => switchNoteFolder(''); $('#nfNew').onclick = () => noteFolderForm();
+  $('#nfOptions').onclick = () => { if (active) noteFolderOptions(active); };
+  $('#newEntry span').textContent = 'خاطرة جديدة';
+  $('#nfGeneral').hidden = !!active;
+  const grid = $('#nfGrid'); grid.hidden = !!active || !folders.length; grid.replaceChildren();
+  if (!active) folders.forEach((f,i) => {
+    const card = el('button', 'nf-card'); card.type = 'button'; card.dataset.folder = f.id;
+    card.style.setProperty('--folder-tab', COLORS[i % COLORS.length]);
+    card.append(el('span','nf-tab'), el('span','nf-icon',NOTE_FOLDER_ICON));
+    const name = el('bdi','nf-name'); name.textContent = f.name;
+    card.append(name, el('span','nf-count',noteCount(folderMap.get(f.id))));
+    card.onclick = () => switchNoteFolder(f.id); grid.append(card);
+  });
+  return all.filter(e => active ? e.folderId === active.id : !folderMap.has(e.folderId));
+}
 /* ================= محرّك PDF — pdf.js 4.x legacy، مضمّن في نفس الملف ================= */
 window.__pdfReady = null;
 function initPdfEngine() {
