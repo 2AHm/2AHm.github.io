@@ -2859,6 +2859,7 @@ function renderEntries() {
     card.dataset.id = en.id;
     const meta = [];
     if (en.audio) meta.push('تسجيل صوتي');
+    try { if ((entryBlocks(en) || []).some(function (b) { return b && b.kind === 'video'; })) meta.push('فيديو'); } catch (e) {}
     if (en.hasInk) meta.push('بخطك');
     card.innerHTML =
       '<div class="lib-num">' + esc(fmtDate(en.updated)) + '</div>' +
@@ -3112,7 +3113,7 @@ function blockNode(b, idx) {
   }
   // صفحة
   const card = el('div', 'eb-page');
-  if (b.kind === 'photo') {
+  if (b.kind === 'photo' || b.kind === 'video') {
     card.classList.add('has-media');
     card.style.textAlign = b.al || 'center';
     getBlob(b.key).then(blob => {
@@ -3120,10 +3121,12 @@ function blockNode(b, idx) {
       const url = URL.createObjectURL(blob);
       const isVid = (blob.type || '').indexOf('video') === 0;
       let media;
-      if (isVid) { media = document.createElement('video'); media.controls = true; media.playsInline = true; media.src = url; }
+      if (isVid) { media = document.createElement('video'); media.controls = true; media.playsInline = true; media.preload = 'metadata'; media.src = url; media.setAttribute('playsinline', ''); }
       else { media = document.createElement('img'); media.src = url; media.alt = ''; }
       media.style.width = (b.w || 78) + '%';
       card.appendChild(media);
+      /* فيديو: مدّته على البلوك زي التسجيل الصوتي */
+      if (isVid && b.dur) { try { card.appendChild(el('span', 'eb-dur', vidDurLabel(b.dur))); } catch (e) {} }
       const tools = el('div', 'eb-tools');
       [['صغير', 55], ['وسط', 78], ['كبير', 100]].forEach(pair => {
         const btn = el('button', 'eb-sz' + ((b.w || 78) === pair[1] ? ' on' : ''), pair[0]);
@@ -14301,6 +14304,9 @@ function pdfNoteItems(en) {
         txt.split(/\n+/).forEach(function (x) { x = x.trim(); if (x) out.push(x); });
       } else if (b.t === 'page' && b.kind === 'photo') {
         out.push({ t: 'img', key: b.key, w: b.w || 78, al: b.al || 'center' });
+      } else if (b.t === 'page' && b.kind === 'video') {
+        /* الـPDF مابيشيلش فيديو: بنطلع لقطة من أول المقطع ونكتب مدّته */
+        out.push({ t: 'vid', key: b.key, w: b.w || 78, al: b.al || 'center', dur: b.dur || 0 });
       } else if (b.t === 'voice') {
         out.push('تسجيل صوتي' + (b.dur ? ' · ' + pdfDurLabel(b.dur) : ''));
       }
@@ -14317,11 +14323,59 @@ function pdfNoteItems(en) {
   return out;
 }
 
+/* لقطة من أول الفيديو: بنحمّله، بنستنى أول إطار، وبنرسمه على كانفس
+   (الكانفس بيتصور في الـPDF زي أي صورة) */
+function pdfVideoFrame(blob, cb) {
+  var url = '', done = false;
+  var finish = function (cv) {
+    if (done) return;
+    done = true;
+    try { if (url) URL.revokeObjectURL(url); } catch (e) {}
+    cb(cv || null);
+  };
+  try {
+    url = URL.createObjectURL(blob);
+    var v = document.createElement('video');
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = 'auto';
+    v.setAttribute('playsinline', '');
+    var grab = function () {
+      try {
+        if (!v.videoWidth || !v.videoHeight) { finish(null); return; }
+        var c = document.createElement('canvas');
+        c.width = v.videoWidth;
+        c.height = v.videoHeight;
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        finish(c);
+      } catch (e) { finish(null); }
+    };
+    v.addEventListener('loadeddata', function () {
+      try { v.currentTime = Math.min(0.25, (v.duration || 1) / 10); } catch (e) {}
+      setTimeout(grab, 400);
+    });
+    v.addEventListener('seeked', grab);
+    v.addEventListener('error', function () { finish(null); });
+    v.src = url;
+    setTimeout(function () { if (!done) grab(); }, 4500);
+  } catch (e) { finish(null); }
+}
+
 /* الصور بتتحمّل قبل الرسم: الرسم نفسه متزامن، والكانفس مش بيستنى */
 function pdfPreload(items, cb) {
   var pending = 0, done = false;
   function tick() { if (!done && --pending <= 0) { done = true; cb(); } }
   (items || []).forEach(function (it) {
+    if (it && it.t === 'vid' && it.key) {
+      pending++;
+      try {
+        getBlob(it.key).then(function (blob) {
+          if (!blob) { tick(); return; }
+          pdfVideoFrame(blob, function (cv) { if (cv) it.img = cv; tick(); });
+        }).catch(function () { tick(); });
+      } catch (e) { tick(); }
+      return;
+    }
     if (!it || it.t !== 'img' || !it.key) return;
     pending++;
     try {
@@ -14428,7 +14482,7 @@ function pdfRenderNote(title, paras, dateTxt, cb) {
 
   for (var p = 0; p < paras.length; p++) {
     var item = paras[p];
-    if (item && item.t === 'img') {
+    if (item && (item.t === 'img' || item.t === 'vid')) {
       if (item.img) {
         var iw = item.img.naturalWidth || item.img.width || 0;
         var ih = item.img.naturalHeight || item.img.height || 0;
@@ -14446,7 +14500,20 @@ function pdfRenderNote(title, paras, dateTxt, cb) {
           need(th + 16);
           var ix = (item.al === 'left') ? ML : (item.al === 'right' ? (PDF_PT_W - MR - tw) : (ML + (maxW - tw) / 2));
           try { ctx.drawImage(item.img, ix, y, tw, th); } catch (e) {}
-          y += th + 16;
+          y += th;
+          if (item.t === 'vid') {
+            /* سطر صغير تحت اللقطة: ده فيديو، وطوله كام */
+            var cap = 'فيديو' + (item.dur ? ' · ' + pdfDurLabel(item.dur) : '');
+            ctx.font = '9px ' + fam;
+            ctx.fillStyle = '#9A9086';
+            ctx.direction = 'rtl';
+            ctx.textAlign = 'center';
+            need(18);
+            ctx.fillText(cap, ix + tw / 2, y + 12);
+            ctx.textAlign = 'right';
+            y += 20;
+          }
+          y += 16;
         }
       }
       continue;
@@ -15354,15 +15421,18 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
     var row = el('div', 'eb-ins');
     var plus = el('button', 'eb-ins-plus', '+');
     plus.type = 'button';
-    plus.setAttribute('aria-label', 'ضيف صوت أو صورة هنا');
+    plus.setAttribute('aria-label', 'ضيف صوت أو صورة أو فيديو هنا');
     var opts = el('div', 'eb-ins-opts');
     var v = el('button', 'chip', 'صوت');
     v.type = 'button';
     var i = el('button', 'chip', 'صورة');
     i.type = 'button';
+    var vd = el('button', 'chip', 'فيديو');
+    vd.type = 'button';
     v.addEventListener('click', function (e) { e.stopPropagation(); insertRec(pos); });
     i.addEventListener('click', function (e) { e.stopPropagation(); insertImage(pos); });
-    opts.appendChild(v); opts.appendChild(i);
+    vd.addEventListener('click', function (e) { e.stopPropagation(); insertVideo(pos); });
+    opts.appendChild(v); opts.appendChild(i); opts.appendChild(vd);
     plus.addEventListener('click', function (e) { e.stopPropagation(); row.classList.toggle('open'); });
     row.appendChild(plus);
     row.appendChild(opts);
@@ -15385,7 +15455,11 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
       var addVoice = el('button', 'chip', rec ? 'بتسجّل… اضغط للتوقف' : 'تسجيل صوتي');
       addVoice.type = 'button';
       addVoice.addEventListener('click', function () { insertRec(bl() ? bl().length : 1); });
+      var addVid = el('button', 'chip', 'إضافة فيديو');
+      addVid.type = 'button';
+      addVid.addEventListener('click', function () { insertVideo(bl() ? bl().length : 1); });
       bar.appendChild(addImg);
+      bar.appendChild(addVid);
       bar.appendChild(addVoice);
     }
     var nodes = Array.prototype.slice.call(host.children).filter(function (x) {
@@ -15449,6 +15523,93 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
     return out;
   };
 })();
+/* ============================================================
+   فيديو في الخاطرة
+   بلوك عادي في وسط الكلام، بنفس تحكم الصورة والتسجيل الصوتي:
+   صغير/وسط/كبير، يمين/وسط/شمال، فوق/تحت، وحذف.
+   الملف نفسه بيتخزن في IndexedDB (مش في نص الخاطرة): الخاطرة في
+   localStorage ومساحتها صغيرة، والفيديو بياخد مكانه لوحده على الجهاز.
+   الـPDF مابيشيلش فيديو، فبيطلع منه لقطة من أوله ومكتوب جنبها مدّته.
+   ============================================================ */
+var VID_MAX_MB = 60;
+
+function vidDurLabel(sec) {
+  sec = Math.max(0, Math.round(sec || 0));
+  var m = Math.floor(sec / 60), s = sec % 60;
+  var two = function (n) { return (n < 10 ? '٠' : '') + ar(n); };
+  return ar(m) + ':' + two(s);
+}
+
+/* مدّة المقطع: بنقراها من الملف نفسه قبل ما نحفظ البلوك */
+function vidReadDur(blob, cb) {
+  var url = '';
+  var done = false;
+  var finish = function (d) {
+    if (done) return;
+    done = true;
+    try { if (url) URL.revokeObjectURL(url); } catch (e) {}
+    cb(isFinite(d) && d > 0 ? d : 0);
+  };
+  try {
+    url = URL.createObjectURL(blob);
+    var v = document.createElement('video');
+    v.preload = 'metadata';
+    v.muted = true;
+    v.playsInline = true;
+    v.addEventListener('loadedmetadata', function () { finish(v.duration); });
+    v.addEventListener('error', function () { finish(0); });
+    v.src = url;
+    setTimeout(function () { finish(0); }, 5000);
+  } catch (e) { finish(0); }
+}
+
+function insertVideo(pos) {
+  var list = (typeof ed !== 'undefined' && ed && ed.entry) ? entryBlocks(ed.entry) : null;
+  if (!list) { try { newEntry(); } catch (e) { toast('افتح خاطرة الأول'); } return; }
+  var inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'video/*';
+  inp.style.display = 'none';
+  document.body.appendChild(inp);
+  inp.addEventListener('change', function () {
+    var f = inp.files && inp.files[0];
+    inp.remove();
+    if (!f) return;
+    if (!/^video\//.test(f.type || '')) { toast('ده مش ملف فيديو'); return; }
+    if (f.size > VID_MAX_MB * 1024 * 1024) {
+      toast('الفيديو أكبر من ' + ar(VID_MAX_MB) + ' ميجا — صوّر مقطع أقصر');
+      return;
+    }
+    var id = uid();
+    var key = 'emedia:' + id;
+    var blob = new Blob([f], { type: f.type || 'video/mp4' });
+    putBlob(key, blob).then(function () {
+      vidReadDur(blob, function (dur) {
+        var l2 = (typeof ed !== 'undefined' && ed && ed.entry) ? entryBlocks(ed.entry) : null;
+        if (!l2) return;
+        undoPush('إضافة فيديو');
+        var blk = { t: 'page', key: key, kind: 'video', name: f.name || '', mime: f.type || 'video/mp4', size: f.size, w: 78, al: 'center' };
+        if (dur) blk.dur = dur;
+        l2.splice(pos, 0, blk, { t: 'text', v: '' });
+        ed.entry.updated = Date.now();
+        saveNow();
+        renderFlow();
+        var texts = document.querySelectorAll('#edFlow .eb-text');
+        var t = texts[pos - 1] || texts[texts.length - 1];
+        if (t && t.focus) t.focus();
+        noteSaved('الفيديو اتضاف', true);
+      });
+    }).catch(function () {
+      var bar = document.getElementById('saveWarn');
+      if (bar) {
+        bar.querySelector('.sw-txt').textContent = 'مش قادر أحفظ الفيديو — المساحة على الجهاز اتملّت.';
+        bar.classList.add('on');
+      }
+      toast('الفيديو ماتحفظش');
+    });
+  });
+  inp.click();
+}
 /* أذكار الصباح والمساء — النص والمصدر من قاعدة بيانات أذكار الصباح والمساء المفتوحة (Seen-Arabic/Morning-And-Evening-Adhkar-DB)، بترتيب حصن المسلم */
 var AZKAR = [
 {
