@@ -20041,7 +20041,11 @@ function wkDayDiff(a, b) {
 function wkOn(b, i, d, key) {
   var cad = wkCad(b);
   if (cad === 'once') return b.week === key && Number(b.day) === i;
-  if (cad === 'weekly') return Number(b.day) === i;
+  if (cad === 'weekly') {
+    /* «كل أسبوع» لو معاه أيام محددة، بيتكرر على الأيام دي بس */
+    if (Array.isArray(b.days) && b.days.length) return b.days.indexOf(i) >= 0;
+    return Number(b.day) === i;
+  }
   if (cad === 'daily') return true;
   if (cad === 'days') return (b.days || []).indexOf(i) >= 0;
   if (cad === 'alt') {
@@ -20261,6 +20265,7 @@ function weekOpenSheet(block, day, hour) {
     '<label class="nf-label" for="wkTitle">الاسم</label><input id="wkTitle" class="wk-in" type="text" maxlength="40" autocomplete="off" placeholder="مثال: فيزياء، مجالس، انجليزي">' +
     '<div class="nf-label">التكرار</div><div class="wk-kinds wk-cads" id="wkCads">' + cadChips + '</div>' +
     '<div id="wkDaysWrap" class="wk-daysel" style="display:none">' + dayChips + '</div>' +
+    '<p class="sh-note" id="wkDaysHint" style="display:none">بيتكرر كل أسبوع على الأيام اللي تعلّمها.</p>' +
     '<div id="wkDayWrap"><label class="nf-label" for="wkDay">اليوم</label><select id="wkDay">' + dayOpts + '</select></div>' +
     '<div class="nf-label">الوقت</div><div class="wk-kinds" id="wkPlace"><button type="button" class="chip' + (place === 'time' ? ' on' : '') + '" data-place="time">وقت محدد</button><button type="button" class="chip' + (place === 'part' ? ' on' : '') + '" data-place="part">جزء من اليوم</button></div>' +
     '<div class="wk-fromto" id="wkTimeWrap"><label>من <select id="wkFrom">' + opts(b.start, -1) + '</select></label><label>إلى <select id="wkTo">' + opts(b.end, b.start) + '</select></label></div>' +
@@ -20273,8 +20278,11 @@ function weekOpenSheet(block, day, hour) {
       var inp = $('#wkTitle', sh), err = $('#wkErr', sh);
       inp.value = b.title || '';
       function sync() {
-        $('#wkDaysWrap', sh).style.display = cad === 'days' ? '' : 'none';
-        $('#wkDayWrap', sh).style.display = (cad === 'days' || cad === 'daily') ? 'none' : '';
+        var useDays = (cad === 'days' || cad === 'weekly');
+        $('#wkDaysWrap', sh).style.display = useDays ? '' : 'none';
+        var hint = $('#wkDaysHint', sh);
+        if (hint) hint.style.display = cad === 'weekly' ? '' : 'none';
+        $('#wkDayWrap', sh).style.display = (useDays || cad === 'daily') ? 'none' : '';
         $('#wkTimeWrap', sh).style.display = place === 'time' ? '' : 'none';
         $('#wkPartWrap', sh).style.display = place === 'part' ? '' : 'none';
         sh.querySelectorAll('#wkCads .chip').forEach(function (x) { x.classList.toggle('on', x.dataset.cad === cad); });
@@ -20326,9 +20334,9 @@ function weekOpenSheet(block, day, hour) {
           kind: kind, color: color, cad: cad,
           week: b.week || weekKeyOf(wkStart || weekStartOf(new Date()))
         };
-        if (cad === 'days') {
+        if (cad === 'days' || cad === 'weekly') {
           if (!days.length) { err.textContent = 'اختار يوم واحد على الأقل.'; return; }
-          rec.days = days.slice().sort();
+          rec.days = days.slice().sort(function (x, y) { return x - y; });
           rec.day = rec.days[0];
         }
         if (cad === 'alt') rec.anchor = b.anchor || weekKeyOf(weekDayDate(rec.day));
