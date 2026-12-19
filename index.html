@@ -910,7 +910,8 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .week-entry .we-go svg{width:16px; height:16px; stroke-width:1.8}
 #s-week{padding:0 0 calc(96px + env(safe-area-inset-bottom))}
 #s-week .top{padding:20px 16px 6px; align-items:center}
-.week-chips{display:flex; gap:8px; padding:2px 16px 8px; overflow:auto}
+.week-chips{display:flex; gap:8px; padding:2px 16px 8px; overflow-x:auto; overflow-y:hidden}
+.week-chips .chip{white-space:nowrap; flex:none}
 .week-scroll{overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; border-top:1px solid var(--line); border-bottom:1px solid var(--line)}
 .wk-inner{min-width:0}
 .wk-head{display:flex; position:sticky; top:0; z-index:3; background:var(--bg)}
@@ -934,7 +935,24 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .week-legend i{display:inline-block; width:12px; height:12px; border-radius:4px; margin-inline-end:5px; vertical-align:-2px; background:var(--accent)}
 .week-legend .lg-busy{background:repeating-linear-gradient(135deg,#A9714A,#A9714A 4px,rgba(0,0,0,.3) 4px,rgba(0,0,0,.3) 8px)}
 .week-legend .lg-rep{box-shadow:inset 0 0 0 2px #fff}
-.sheet input#wkTitle,.sheet select#wkDay{min-height:0; height:48px; padding:0 12px; line-height:48px; box-sizing:border-box}
+.week-legend .lg-band{background:var(--accent); box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55); opacity:.9}
+.sheet .wk-in{width:100%; box-sizing:border-box; min-height:0; height:48px; padding:0 12px; border-radius:12px; border:1px solid var(--line); background:var(--bg2); color:var(--ink); font-family:inherit; font-size:14px; line-height:48px}
+.sheet select#wkDay{min-height:0; height:48px; padding:0 12px; line-height:48px; box-sizing:border-box}
+.wk-focus-row{display:flex; border-bottom:1px solid var(--line); background:var(--bg)}
+.wk-focus{flex:1 1 0; min-width:0; padding:2px; border-inline-start:1px solid var(--line); background:none; border-top:0; border-bottom:0; border-inline-end:0; font-family:inherit; display:flex; flex-direction:column; gap:2px; align-items:stretch; cursor:pointer}
+.wk-fchip{font-size:8px; line-height:1.25; padding:2px 3px; border-radius:5px; background:var(--accent); color:#fff; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; text-align:center}
+.wk-fchip.two{background:var(--accent-soft); color:var(--accent-ink)}
+.wk-fadd{font-size:8px; color:var(--ink3); border:1px dashed var(--line2); border-radius:5px; padding:2px 3px; text-align:center}
+.wk-day.has-focus{background:rgba(169,113,74,.05)}
+.wk-block.band{z-index:1; opacity:.82; box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
+.wk-daysel{display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 4px}
+.wk-dbtn{font-family:inherit; font-size:11px; padding:6px 9px; border-radius:9px; border:1px solid var(--line); background:var(--bg2); color:var(--ink2)}
+.wk-dbtn.on{background:var(--accent-soft); border-color:var(--accent); color:var(--accent-ink); font-weight:600}
+.wk-partsel{margin:8px 0 4px}
+.wk-partsel select{width:100%; box-sizing:border-box; border:1px solid var(--line); border-radius:11px; background:var(--bg2); color:var(--ink); font-family:inherit; font-size:14px; padding:10px 12px}
+.wk-suggs{display:flex; flex-wrap:wrap; gap:7px; margin:4px 0 6px}
+.wk-cads{flex-wrap:wrap; gap:7px}
+.wk-cads .chip{font-size:12px}
 .wk-fromto{display:flex; gap:10px; margin:8px 0 4px}
 .wk-fromto label{flex:1; display:flex; flex-direction:column; gap:5px; font-size:12px; color:var(--ink3)}
 .wk-fromto select{border:1px solid var(--line); border-radius:11px; background:var(--bg2); color:var(--ink); font-family:inherit; font-size:14px; padding:10px 12px}
@@ -2114,12 +2132,14 @@ body.warm-read .crd-here-t{color:#B8A78F}
       <button class="chip" id="weekPrev">الأسبوع اللي فات</button>
       <button class="chip" id="weekThis">الأسبوع ده</button>
       <button class="chip" id="weekNext">الأسبوع الجاي</button>
+      <button class="chip" id="weekExport">صدّر لمهامي</button>
     </div>
     <div class="week-scroll"><div class="week-grid" id="weekGrid"></div></div>
     <div class="week-legend">
       <span><i class="lg-block"></i>بلوك</span>
       <span><i class="lg-busy"></i>وقت محجوز</span>
-      <span><i class="lg-rep"></i>كل أسبوع</span>
+      <span><i class="lg-rep"></i>متكرر</span>
+      <span><i class="lg-band"></i>جزء من اليوم</span>
     </div>
   </section>
 
@@ -19885,17 +19905,38 @@ function initPdfEngine() {
   return window.__pdfReady;
 }
 /* ================= الجدول الأسبوعي =================
-   جدول ٧ أيام × ساعات اليوم، فيه بلوكات (حاجة بتعملها) وأوقات محجوزة (وقت مش فاضي).
-   كل بلوك ليه يوم ووقت واسم، ولو «يتكرر كل أسبوع» بيتفضل في كل الأسابيع. */
+   جدول ٧ أيام × ساعات اليوم. كل بلوك ليه اسم ووقت (ساعة محددة أو جزء من اليوم)
+   وبوتيرة تكرار (أسبوعه / كل أسبوع / كل يوم / يوم بعد يوم / أيام محددة).
+   وفوق كل يوم فيه «الأهم»: مجال أو اتنين غالبين على اليوم.
+   وفيه تصدير لمهامي: مهام النهارده بالترتيب، ولو عايز بينزل لوحده كل يوم. */
 var WK_DAYS = ['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];
 var WK_COLORS = ['#A9714A','#4F6D7A','#6B8F5E','#9A6A8F','#B58A3C'];
-var WK_FROM = 6, WK_TO = 24, WK_ROW = 44;
+var WK_FROM = 4, WK_TO = 24, WK_ROW = 44;
+/* أجزاء اليوم: تقديرية (مواقيت الصلاة بتتغيّر مع الفصول)، والوقت المحدد موجود برضه */
+var WK_PARTS = [
+  { k: 'fajr', n: 'الفجر', from: 4 * 60, to: 6 * 60 },
+  { k: 'sabah', n: 'الصبح', from: 6 * 60, to: 12 * 60 },
+  { k: 'duhr', n: 'الظهر', from: 12 * 60, to: 15 * 60 },
+  { k: 'asr', n: 'العصر', from: 15 * 60, to: 18 * 60 },
+  { k: 'maghrib', n: 'المغرب', from: 18 * 60, to: 20 * 60 },
+  { k: 'isha', n: 'العشاء', from: 20 * 60, to: 24 * 60 }
+];
+var WK_CADS = [
+  { k: 'once', n: 'في أسبوعه' },
+  { k: 'weekly', n: 'كل أسبوع' },
+  { k: 'daily', n: 'كل يوم' },
+  { k: 'alt', n: 'يوم بعد يوم' },
+  { k: 'days', n: 'أيام محددة' }
+];
 var wkStart = null;
 
 function weekData() {
-  if (!S.week || typeof S.week !== 'object') S.week = { blocks: [] };
-  if (!Array.isArray(S.week.blocks)) S.week.blocks = [];
-  return S.week;
+  if (!S.week || typeof S.week !== 'object') S.week = {};
+  var w = S.week;
+  if (!Array.isArray(w.blocks)) w.blocks = [];
+  if (!w.focus || typeof w.focus !== 'object') w.focus = {};
+  if (!w.sent || typeof w.sent !== 'object') w.sent = {};
+  return w;
 }
 function weekStartOf(date) {
   var d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -19916,21 +19957,56 @@ function wkHHMM(min) {
   var h = Math.floor(min / 60), m = min % 60;
   return ar(h) + ':' + (m ? ar(m < 10 ? '0' + m : m) : '٠٠');
 }
-function wkBlocks() {
-  var key = weekKeyOf(wkStart || weekStartOf(new Date()));
-  return weekData().blocks.filter(function (b) { return b.repeat || b.week === key; })
-    .sort(function (a, b) { return a.start - b.start; });
+function wkPart(k) {
+  for (var i = 0; i < WK_PARTS.length; i++) if (WK_PARTS[i].k === k) return WK_PARTS[i];
+  return null;
 }
-function wkSameDay(a, b) { return a.day === b.day && a.start < b.end && b.start < a.end; }
+function wkCad(b) { return b.cad || (b.repeat ? 'weekly' : 'once'); }
+function wkSpan(b) {
+  if (b.part) { var p = wkPart(b.part); if (p) return { start: p.from, end: p.to }; }
+  return { start: Number(b.start) || WK_FROM * 60, end: Number(b.end) || (WK_FROM + 1) * 60 };
+}
+function wkDayDiff(a, b) {
+  var pa = a.split('-'), pb = b.split('-');
+  var ua = Date.UTC(+pa[0], +pa[1] - 1, +pa[2]), ub = Date.UTC(+pb[0], +pb[1] - 1, +pb[2]);
+  return Math.round((ua - ub) / 86400000);
+}
+/* البلوك بيبان في اليوم ده؟ */
+function wkOn(b, i, d, key) {
+  var cad = wkCad(b);
+  if (cad === 'once') return b.week === key && Number(b.day) === i;
+  if (cad === 'weekly') return Number(b.day) === i;
+  if (cad === 'daily') return true;
+  if (cad === 'days') return (b.days || []).indexOf(i) >= 0;
+  if (cad === 'alt') {
+    var a = b.anchor || b.week || key;
+    var diff = wkDayDiff(key, a);
+    return ((diff % 2) + 2) % 2 === 0;
+  }
+  return false;
+}
+function wkBlocksFor(i, d, key) {
+  return weekData().blocks.filter(function (b) { return wkOn(b, i, d, key); })
+    .map(function (b) { var s = wkSpan(b); return { b: b, start: s.start, end: s.end }; })
+    .sort(function (x, y) { return (x.b.part ? 0 : 1) - (y.b.part ? 0 : 1) || x.start - y.start; });
+}
+function wkSharesDay(a, b) {
+  for (var i = 0; i < 7; i++) {
+    var d = weekDayDate(i), key = weekKeyOf(d);
+    if (wkOn(a, i, d, key) && wkOn(b, i, d, key)) return true;
+  }
+  return false;
+}
 
 function weekSyncSub() {
   var sub = $('#weekEntrySub');
   if (!sub) return;
   if (!wkStart) wkStart = weekStartOf(new Date());
-  var n = wkBlocks().length;
+  var n = 0, today = new Date();
+  wkBlocksFor((today.getDay() + 1) % 7, today, weekKeyOf(today)).forEach(function (x) { if (x.b.kind !== 'busy') n++; });
   if (!n) { sub.textContent = 'رتّب أيامك في جدول'; return; }
   var word = n === 1 ? 'بلوك' : (n === 2 ? 'بلوكين' : (n <= 10 ? 'بلوكات' : 'بلوك'));
-  sub.textContent = ar(n) + ' ' + word + ' الأسبوع ده';
+  sub.textContent = 'النهارده ' + ar(n) + ' ' + word;
 }
 
 function renderWeek() {
@@ -19938,7 +20014,6 @@ function renderWeek() {
   if (!wrap) return;
   if (!wkStart) wkStart = weekStartOf(new Date());
   var key = weekKeyOf(wkStart);
-  var blocks = wkBlocks();
   weekSyncSub();
   var today = weekKeyOf(new Date());
   var end = weekDayDate(6);
@@ -19947,8 +20022,9 @@ function renderWeek() {
     var fmt = function (d) { return ar(d.getDate()) + ' ' + MONTHS[d.getMonth()]; };
     rng.textContent = 'من ' + fmt(wkStart) + ' إلى ' + fmt(end);
   }
-
+  var wd = weekData();
   var inner = el('div', 'wk-inner');
+
   /* رأس الجدول */
   var head = el('div', 'wk-head');
   head.appendChild(el('div', 'wk-corner', ''));
@@ -19959,6 +20035,27 @@ function renderWeek() {
     head.appendChild(h);
   });
   inner.appendChild(head);
+
+  /* سطر الأهم في كل يوم */
+  var frow = el('div', 'wk-focus-row');
+  frow.appendChild(el('div', 'wk-corner', ''));
+  for (var fd = 0; fd < 7; fd++) {
+    var names = (wd.focus[String(fd)] || []).filter(function (x) { return !!x; });
+    var fb = el('button', 'wk-focus' + (names.length ? ' has' : ''));
+    fb.type = 'button';
+    fb.dataset.focusDay = String(fd);
+    if (names.length) {
+      names.slice(0, 2).forEach(function (nm, k) {
+        var chip = el('span', 'wk-fchip' + (k ? ' two' : ''), esc(nm));
+        chip.title = nm;
+        fb.appendChild(chip);
+      });
+    } else {
+      fb.appendChild(el('span', 'wk-fadd', '+ الأهم'));
+    }
+    frow.appendChild(fb);
+  }
+  inner.appendChild(frow);
 
   /* جسم الجدول */
   var body = el('div', 'wk-body');
@@ -19973,6 +20070,7 @@ function renderWeek() {
   for (var day = 0; day < 7; day++) {
     var col = el('div', 'wk-day');
     col.dataset.day = String(day);
+    if ((wd.focus[String(day)] || []).filter(function (x) { return !!x; }).length) col.classList.add('has-focus');
     for (var h2 = WK_FROM; h2 < WK_TO; h2++) {
       var cell = el('div', 'wk-cell');
       cell.style.height = WK_ROW + 'px';
@@ -19980,18 +20078,20 @@ function renderWeek() {
       cell.dataset.hour = String(h2);
       col.appendChild(cell);
     }
-    blocks.filter(function (b) { return b.day === day; }).forEach(function (b) {
-      var top = (b.start - WK_FROM * 60) / 60 * WK_ROW;
-      var height = Math.max(22, (b.end - b.start) / 60 * WK_ROW - 3);
-      var node = el('button', 'wk-block' + (b.kind === 'busy' ? ' busy' : '') + (b.repeat ? ' rep' : ''));
+    var dayDate = weekDayDate(day);
+    wkBlocksFor(day, dayDate, key).forEach(function (x) {
+      var b = x.b;
+      var top = (x.start - WK_FROM * 60) / 60 * WK_ROW;
+      var height = Math.max(20, (x.end - x.start) / 60 * WK_ROW - 3);
+      var node = el('button', 'wk-block' + (b.kind === 'busy' ? ' busy' : '') + (b.part ? ' band' : '') + (wkCad(b) !== 'once' ? ' rep' : ''));
       node.type = 'button';
       node.style.top = Math.round(top) + 'px';
       node.style.height = Math.round(height) + 'px';
       node.style.setProperty('--wk-c', WK_COLORS[(b.color || 0) % WK_COLORS.length]);
       node.dataset.id = b.id;
       node.appendChild(el('b', '', b.title || (b.kind === 'busy' ? 'محجوز' : 'بلوك')));
-      node.appendChild(el('small', '', wkHHMM(b.start)));
-      node.title = wkHHMM(b.start) + ' – ' + wkHHMM(b.end);
+      node.appendChild(el('small', '', b.part ? wkPart(b.part).n : wkHHMM(x.start)));
+      node.title = (b.title || '') + ' · ' + (b.part ? wkPart(b.part).n : wkHHMM(x.start) + ' – ' + wkHHMM(x.end));
       col.appendChild(node);
     });
     body.appendChild(col);
@@ -20000,32 +20100,63 @@ function renderWeek() {
   wrap.replaceChildren(inner);
 }
 
+/* ---------- شيت البلوك ---------- */
 function weekOpenSheet(block, day, hour) {
   var isNew = !block;
-  var b = block || { id: '', title: '', day: day || 0, start: (hour || WK_FROM) * 60, end: Math.min((hour || WK_FROM) * 60 + 60, WK_TO * 60), kind: 'block', color: 0, repeat: false };
+  var b = block || { id: '', title: '', day: day === undefined ? 0 : day, start: (hour === undefined ? WK_FROM : hour) * 60, end: (hour === undefined ? WK_FROM + 1 : hour + 1) * 60, kind: 'block', color: 0, cad: 'once' };
+  var cad = wkCad(b), place = b.part ? 'part' : 'time', part = b.part || 'asr';
+  var kind = b.kind || 'block', color = b.color || 0;
+  var days = (b.days || [b.day || 0]).slice();
   var opts = function (sel) {
     var out = '';
     for (var i = WK_FROM * 60; i <= WK_TO * 60; i += 30) out += '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + wkHHMM(i) + '</option>';
     return out;
   };
   var dayOpts = WK_DAYS.map(function (n, i) { return '<option value="' + i + '"' + (i === b.day ? ' selected' : '') + '>' + n + '</option>'; }).join('');
-  openSheet(sheetHead(isNew ? 'بلوك جديد' : 'تعديل البلوك', 'اختار اليوم والوقت، وسمّيه باسم تعرفه.') +
-    '<label class="nf-label" for="wkTitle">الاسم</label><input id="wkTitle" class="sheet-ta" type="text" maxlength="40" autocomplete="off" placeholder="مثال: مذاكرة، دكتور، جيم">' +
-    '<label class="nf-label" for="wkDay">اليوم</label><select id="wkDay" class="sheet-ta">' + dayOpts + '</select>' +
-    '<div class="wk-fromto"><label>من <select id="wkFrom">' + opts(b.start) + '</select></label><label>إلى <select id="wkTo">' + opts(b.end) + '</select></label></div>' +
-    '<div class="wk-kinds"><button type="button" class="chip' + (b.kind !== 'busy' ? ' on' : '') + '" data-kind="block">بلوك</button><button type="button" class="chip' + (b.kind === 'busy' ? ' on' : '') + '" data-kind="busy">وقت محجوز</button></div>' +
-    '<div class="wk-colors">' + WK_COLORS.map(function (c, i) { return '<button type="button" class="wk-cdot' + ((b.color || 0) === i ? ' on' : '') + '" data-c="' + i + '" style="--c:' + c + '" aria-label="لون"></button>'; }).join('') + '</div>' +
-    '<label class="wk-rep"><input type="checkbox" id="wkRepeat"' + (b.repeat ? ' checked' : '') + '> يتكرر كل أسبوع</label>' +
+  var partOpts = WK_PARTS.map(function (p) { return '<option value="' + p.k + '"' + (p.k === part ? ' selected' : '') + '>' + p.n + ' · ' + wkHHMM(p.from) + '–' + wkHHMM(p.to) + '</option>'; }).join('');
+  var cadChips = WK_CADS.map(function (c) { return '<button type="button" class="chip' + (c.k === cad ? ' on' : '') + '" data-cad="' + c.k + '">' + c.n + '</button>'; }).join('');
+  var dayChips = WK_DAYS.map(function (n, i) { return '<button type="button" class="wk-dbtn' + (days.indexOf(i) >= 0 ? ' on' : '') + '" data-d="' + i + '">' + n + '</button>'; }).join('');
+
+  openSheet(sheetHead(isNew ? 'بلوك جديد' : 'تعديل البلوك', 'سمّيه، واختار بوتيرته ووقته.') +
+    '<label class="nf-label" for="wkTitle">الاسم</label><input id="wkTitle" class="wk-in" type="text" maxlength="40" autocomplete="off" placeholder="مثال: فيزياء، مجالس، انجليزي">' +
+    '<div class="nf-label">التكرار</div><div class="wk-kinds wk-cads" id="wkCads">' + cadChips + '</div>' +
+    '<div id="wkDaysWrap" class="wk-daysel" style="display:none">' + dayChips + '</div>' +
+    '<div id="wkDayWrap"><label class="nf-label" for="wkDay">اليوم</label><select id="wkDay">' + dayOpts + '</select></div>' +
+    '<div class="nf-label">الوقت</div><div class="wk-kinds" id="wkPlace"><button type="button" class="chip' + (place === 'time' ? ' on' : '') + '" data-place="time">وقت محدد</button><button type="button" class="chip' + (place === 'part' ? ' on' : '') + '" data-place="part">جزء من اليوم</button></div>' +
+    '<div class="wk-fromto" id="wkTimeWrap"><label>من <select id="wkFrom">' + opts(b.start) + '</select></label><label>إلى <select id="wkTo">' + opts(b.end) + '</select></label></div>' +
+    '<div class="wk-partsel" id="wkPartWrap" style="display:none"><label class="nf-label" for="wkPart">الجزء</label><select id="wkPart">' + partOpts + '</select></div>' +
+    '<div class="nf-label">النوع</div><div class="wk-kinds" id="wkKinds"><button type="button" class="chip' + (kind !== 'busy' ? ' on' : '') + '" data-kind="block">بلوك</button><button type="button" class="chip' + (kind === 'busy' ? ' on' : '') + '" data-kind="busy">وقت محجوز</button></div>' +
+    '<div class="wk-colors">' + WK_COLORS.map(function (c, i) { return '<button type="button" class="wk-cdot' + (color === i ? ' on' : '') + '" data-c="' + i + '" style="--c:' + c + '" aria-label="لون"></button>'; }).join('') + '</div>' +
     '<p class="area-note" id="wkErr" role="status"></p>' +
     '<div class="sheet-actions"><button class="btn" id="wkSave" type="button">احفظ</button><button class="btn ghost" id="wkCancel" type="button">رجوع</button></div>' +
     (isNew ? '' : '<button class="t-quiet" id="wkDel" type="button">امسح البلوك</button>'), function (sh) {
-      var inp = $('#wkTitle', sh), kind = b.kind || 'block', color = b.color || 0, err = $('#wkErr', sh);
+      var inp = $('#wkTitle', sh), err = $('#wkErr', sh);
       inp.value = b.title || '';
-      sh.querySelectorAll('.wk-kinds .chip').forEach(function (x) {
+      function sync() {
+        $('#wkDaysWrap', sh).style.display = cad === 'days' ? '' : 'none';
+        $('#wkDayWrap', sh).style.display = (cad === 'days' || cad === 'daily') ? 'none' : '';
+        $('#wkTimeWrap', sh).style.display = place === 'time' ? '' : 'none';
+        $('#wkPartWrap', sh).style.display = place === 'part' ? '' : 'none';
+        sh.querySelectorAll('#wkCads .chip').forEach(function (x) { x.classList.toggle('on', x.dataset.cad === cad); });
+        sh.querySelectorAll('#wkPlace .chip').forEach(function (x) { x.classList.toggle('on', x.dataset.place === place); });
+        sh.querySelectorAll('#wkKinds .chip').forEach(function (x) { x.classList.toggle('on', x.dataset.kind === kind); });
+        sh.querySelectorAll('.wk-dbtn').forEach(function (x) { x.classList.toggle('on', days.indexOf(Number(x.dataset.d)) >= 0); });
+      }
+      sh.querySelectorAll('#wkCads .chip').forEach(function (x) {
+        x.onclick = function () { cad = x.dataset.cad; sync(); };
+      });
+      sh.querySelectorAll('.wk-dbtn').forEach(function (x) {
         x.onclick = function () {
-          kind = x.dataset.kind;
-          sh.querySelectorAll('.wk-kinds .chip').forEach(function (y) { y.classList.toggle('on', y === x); });
+          var i = Number(x.dataset.d), at = days.indexOf(i);
+          if (at >= 0) days.splice(at, 1); else days.push(i);
+          sync();
         };
+      });
+      sh.querySelectorAll('#wkPlace .chip').forEach(function (x) {
+        x.onclick = function () { place = x.dataset.place; sync(); };
+      });
+      sh.querySelectorAll('#wkKinds .chip').forEach(function (x) {
+        x.onclick = function () { kind = x.dataset.kind; sync(); };
       });
       sh.querySelectorAll('.wk-cdot').forEach(function (x) {
         x.onclick = function () {
@@ -20035,36 +20166,165 @@ function weekOpenSheet(block, day, hour) {
       });
       $('#wkCancel', sh).onclick = closeSheet;
       if (!isNew) $('#wkDel', sh).onclick = function () {
-        var wd = weekData();
-        wd.blocks = wd.blocks.filter(function (x) { return x.id !== b.id; });
+        var w = weekData();
+        w.blocks = w.blocks.filter(function (x) { return x.id !== b.id; });
         save(); closeSheet(); renderWeek(); toast('البلوك اتمسح');
       };
       $('#wkSave', sh).onclick = function () {
-        var start = Number($('#wkFrom', sh).value), endT = Number($('#wkTo', sh).value);
-        if (!(endT > start)) { err.textContent = 'وقت النهاية لازم يكون بعد البداية.'; return; }
-        var wd = weekData();
-        var clash = wd.blocks.filter(function (x) {
-          if (x.id === b.id) return false;
-          if (!(x.repeat || x.week === (b.week || weekKeyOf(wkStart || weekStartOf(new Date()))))) return false;
-          return Number($('#wkDay', sh).value) === x.day && x.start < endT && start < x.end;
-        })[0];
-        if (clash) {
-          err.textContent = 'فيه «' + (clash.title || 'بلوك') + '» في نفس الوقت (' + wkHHMM(clash.start) + ' – ' + wkHHMM(clash.end) + ').';
-          return;
-        }
+        var w = weekData();
         var rec = {
-          id: b.id || uid(), title: (inp.value || '').trim().slice(0, 40),
-          day: Number($('#wkDay', sh).value) || 0, start: start, end: endT,
-          kind: kind, color: color, repeat: !!$('#wkRepeat', sh).checked,
+          id: b.id || uid(),
+          title: (inp.value || '').trim().slice(0, 40),
+          day: Number($('#wkDay', sh).value) || 0,
+          kind: kind, color: color, cad: cad,
           week: b.week || weekKeyOf(wkStart || weekStartOf(new Date()))
         };
-        if (isNew) wd.blocks.push(rec);
-        else wd.blocks = wd.blocks.map(function (x) { return x.id === rec.id ? rec : x; });
+        if (cad === 'days') {
+          if (!days.length) { err.textContent = 'اختار يوم واحد على الأقل.'; return; }
+          rec.days = days.slice().sort();
+          rec.day = rec.days[0];
+        }
+        if (cad === 'alt') rec.anchor = b.anchor || weekKeyOf(weekDayDate(rec.day));
+        if (place === 'part') {
+          rec.part = $('#wkPart', sh).value;
+          var p = wkPart(rec.part);
+          rec.start = p.from; rec.end = p.to;
+        } else {
+          var start = Number($('#wkFrom', sh).value), endT = Number($('#wkTo', sh).value);
+          if (!(endT > start)) { err.textContent = 'وقت النهاية لازم يكون بعد البداية.'; return; }
+          rec.start = start; rec.end = endT; rec.part = null;
+        }
+        if (!rec.title) { err.textContent = 'اكتب اسم البلوك.'; return; }
+        /* التعارض: بلوكين بساعة محددة على نفس اليوم */
+        if (place === 'time') {
+          var clash = w.blocks.filter(function (x) {
+            if (x.id === rec.id || x.part) return false;
+            if (!wkSharesDay(rec, x)) return false;
+            return x.start < rec.end && rec.start < x.end;
+          })[0];
+          if (clash) {
+            err.textContent = 'فيه «' + (clash.title || 'بلوك') + '» في نفس الوقت (' + wkHHMM(clash.start) + ' – ' + wkHHMM(clash.end) + ').';
+            return;
+          }
+        }
+        if (isNew) w.blocks.push(rec);
+        else w.blocks = w.blocks.map(function (x) { return x.id === rec.id ? rec : x; });
         if (!save()) { err.textContent = 'البلوك ما اتحفظش، جرّب تاني.'; return; }
         closeSheet(); renderWeek();
         toast(isNew ? 'البلوك اتحفظ' : 'البلوك اتعدّل');
       };
     });
+}
+
+/* ---------- شيت الأهم في اليوم ---------- */
+function weekFocusSheet(day) {
+  var w = weekData();
+  var cur = (w.focus[String(day)] || []).slice(0, 2);
+  var names = [];
+  w.blocks.forEach(function (b) { if (b.title && names.indexOf(b.title) < 0) names.push(b.title); });
+  var sugg = names.slice(0, 8).map(function (n) { return '<button type="button" class="chip wk-sugg" data-n="' + esc(n) + '">' + esc(n) + '</button>'; }).join('');
+  openSheet(sheetHead('الأهم في ' + WK_DAYS[day], 'مجال أو اتنين غالبين على اليوم.') +
+    '<label class="nf-label" for="wkF1">الأول</label><input id="wkF1" class="wk-in" type="text" maxlength="24" autocomplete="off" placeholder="مثال: فيزياء">' +
+    '<label class="nf-label" for="wkF2">الثاني (اختياري)</label><input id="wkF2" class="wk-in" type="text" maxlength="24" autocomplete="off" placeholder="مثال: انجليزي">' +
+    (sugg ? '<div class="nf-label">من عندك</div><div class="wk-suggs">' + sugg + '</div>' : '') +
+    '<p class="area-note" id="wkFErr" role="status"></p>' +
+    '<div class="sheet-actions"><button class="btn" id="wkFSave" type="button">احفظ</button><button class="btn ghost" id="wkFCancel" type="button">رجوع</button></div>' +
+    (cur.length ? '<button class="t-quiet" id="wkFClear" type="button">امسح الأهم</button>' : ''), function (sh) {
+      var f1 = $('#wkF1', sh), f2 = $('#wkF2', sh);
+      f1.value = cur[0] || ''; f2.value = cur[1] || '';
+      sh.querySelectorAll('.wk-sugg').forEach(function (x) {
+        x.onclick = function () {
+          if (!f1.value.trim()) f1.value = x.dataset.n;
+          else f2.value = x.dataset.n;
+        };
+      });
+      $('#wkFCancel', sh).onclick = closeSheet;
+      var clr = $('#wkFClear', sh);
+      if (clr) clr.onclick = function () { delete w.focus[String(day)]; save(); closeSheet(); renderWeek(); toast('اتمسح'); };
+      $('#wkFSave', sh).onclick = function () {
+        var a = (f1.value || '').trim().slice(0, 24), b2 = (f2.value || '').trim().slice(0, 24);
+        var arr = [];
+        if (a) arr.push(a);
+        if (b2 && b2 !== a) arr.push(b2);
+        if (arr.length) w.focus[String(day)] = arr; else delete w.focus[String(day)];
+        save(); closeSheet(); renderWeek(); toast(arr.length ? 'اتحفظ' : 'اتمسح');
+      };
+    });
+}
+
+/* ---------- التصدير لمهامي ---------- */
+function weekDayItems(date) {
+  var i = (date.getDay() + 1) % 7, key = weekKeyOf(date);
+  var out = [];
+  wkBlocksFor(i, date, key).forEach(function (x) {
+    if (x.b.kind === 'busy') return;
+    out.push({
+      id: x.b.id,
+      title: x.b.title || 'بلوك',
+      label: x.b.part ? wkPart(x.b.part).n : wkHHMM(x.start),
+      start: x.start
+    });
+  });
+  out.sort(function (a, b) { return a.start - b.start; });
+  return out;
+}
+function weekExport(date) {
+  var d = date || new Date();
+  var key = weekKeyOf(d);
+  var w = weekData();
+  var items = weekDayItems(d);
+  if (!items.length) return { added: 0, skipped: 0, empty: true };
+  var sent = Array.isArray(w.sent[key]) ? w.sent[key] : [];
+  var todo = items.filter(function (x) { return sent.indexOf(x.id) < 0; });
+  if (!todo.length) return { added: 0, skipped: items.length };
+  if (!Array.isArray(S.tasks)) S.tasks = [];
+  var base = Date.now();
+  todo.forEach(function (x, i) {
+    S.tasks.push({
+      id: uid(), text: x.title + ' · ' + x.label, done: false,
+      created: base - i * 1000, doneAt: null, minutes: null, size: 'med',
+      week: { day: key, block: x.id }
+    });
+    sent.push(x.id);
+  });
+  w.sent[key] = sent;
+  save();
+  try { if (typeof renderTasks === 'function' && document.querySelector('#s-tasks.on')) renderTasks(); } catch (e) {}
+  try { if (typeof renderStats === 'function') renderStats(); } catch (e) {}
+  return { added: todo.length, skipped: items.length - todo.length };
+}
+function weekExportSheet() {
+  var w = weekData();
+  var items = weekDayItems(new Date());
+  var rows = items.map(function (x) {
+    return '<div class="sl-item"><span>' + esc(x.title) + '</span><span class="rm">' + esc(x.label) + '</span></div>';
+  }).join('');
+  openSheet(sheetHead('صدّر لمهامي', 'مهام النهارده من الجدول، بالترتيب.') +
+    (rows || '<p class="sh-note">مفيش بلوكات النهارده في الجدول.</p>') +
+    '<label class="wk-rep"><input type="checkbox" id="wkAuto"' + (w.auto ? ' checked' : '') + '> ينزلوا لوحدهم كل يوم</label>' +
+    '<p class="sh-note">اللي نزل قبل كده مش بينزل تاني، والأوقات المحجوزة مش بتتصدّر. التصدير بيحطهم في «مهامي» بترتيب وقتهم.</p>' +
+    '<div class="sheet-actions"><button class="btn" id="wkExp' + (items.length ? '' : ' disabled') + '" type="button">نزّل النهارده</button><button class="btn ghost" id="wkExpCancel" type="button">رجوع</button></div>', function (sh) {
+    var auto = $('#wkAuto', sh);
+    auto.onchange = function () { w.auto = !!auto.checked; save(); toast(auto.checked ? 'بينزل لوحده كل يوم' : 'التحميل التلقائي وقف'); };
+    $('#wkExpCancel', sh).onclick = closeSheet;
+    var btn = $('#wkExp', sh);
+    if (btn) btn.onclick = function () {
+      var r = weekExport(new Date());
+      closeSheet();
+      if (!r.added) toast('كله كان نازل قبل كده');
+      else toast('نزل ' + ar(r.added) + ' في مهامي');
+    };
+  });
+}
+function weekAutoRun() {
+  var w = weekData();
+  if (!w.auto) return;
+  var key = weekKeyOf(new Date());
+  if (w.autoDay === key) return;
+  var r = weekExport(new Date());
+  w.autoDay = key;
+  save();
+  if (r.added) toast('نزل ' + ar(r.added) + ' في مهامي');
 }
 
 function weekShift(n) {
@@ -20087,8 +20347,11 @@ whenDomReady(function weekBind() {
   var prev = $('#weekPrev'); if (prev) prev.addEventListener('click', function () { weekShift(-1); });
   var next = $('#weekNext'); if (next) next.addEventListener('click', function () { weekShift(1); });
   var th = $('#weekThis'); if (th) th.addEventListener('click', function () { wkStart = weekStartOf(new Date()); renderWeek(); });
+  var ex = $('#weekExport'); if (ex) ex.addEventListener('click', weekExportSheet);
   var grid = $('#weekGrid');
   if (grid) grid.addEventListener('click', function (ev) {
+    var f = ev.target.closest ? ev.target.closest('.wk-focus') : null;
+    if (f) { weekFocusSheet(Number(f.dataset.focusDay)); return; }
     var blk = ev.target.closest ? ev.target.closest('.wk-block') : null;
     if (blk) {
       var id = blk.dataset.id;
@@ -20098,6 +20361,10 @@ whenDomReady(function weekBind() {
     }
     var cell = ev.target.closest ? ev.target.closest('.wk-cell') : null;
     if (cell) weekOpenSheet(null, Number(cell.dataset.day), Number(cell.dataset.hour));
+  });
+  setTimeout(function () { try { weekAutoRun(); } catch (e) {} }, 2200);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { try { weekAutoRun(); } catch (e) {} }
   });
 });
 /* ================= الشيت ================= */
