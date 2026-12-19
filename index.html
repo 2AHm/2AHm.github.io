@@ -912,7 +912,7 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 #s-week .top{padding:20px 16px 6px; align-items:center}
 .week-chips{display:flex; gap:8px; padding:2px 16px 8px; overflow-x:auto; overflow-y:hidden}
 .week-chips .chip{white-space:nowrap; flex:none}
-.week-scroll{overflow:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; border-top:1px solid var(--line); border-bottom:1px solid var(--line)}
+.week-scroll{overflow-x:auto; overflow-y:visible; -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain; overscroll-behavior-y:auto; touch-action:pan-x pan-y; -webkit-overflow-scrolling:touch; border-top:1px solid var(--line); border-bottom:1px solid var(--line)}
 .wk-inner{min-width:0}
 .wk-head{display:flex; position:sticky; top:0; z-index:3; background:var(--bg)}
 .wk-corner{width:46px; flex:none}
@@ -924,9 +924,9 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .wk-times{width:46px; flex:none}
 .wk-time{font-size:10.5px; color:var(--ink3); text-align:center; line-height:1; padding-top:2px}
 .wk-day{flex:1 1 0; min-width:0; position:relative; border-inline-start:1px solid var(--line)}
-.wk-cell{border-bottom:1px solid var(--line)}
+.wk-cell{border-bottom:1px solid var(--line); touch-action:manipulation}
 .wk-cell:nth-child(even){background:rgba(0,0,0,.02)}
-.wk-block{position:absolute; inset-inline:2px; display:flex; flex-direction:column; gap:1px; align-items:flex-start; padding:4px 6px; border-radius:8px; border:0; background:var(--wk-c); color:#fff; font-family:inherit; text-align:right; overflow:hidden; z-index:2}
+.wk-block{position:absolute; inset-inline:2px; touch-action:manipulation; display:flex; flex-direction:column; gap:1px; align-items:flex-start; padding:4px 6px; border-radius:8px; border:0; background:var(--wk-c); color:#fff; font-family:inherit; text-align:right; overflow:hidden; z-index:2}
 .wk-block b{font-size:10.5px; font-weight:600; line-height:1.2; max-width:100%; overflow:hidden; white-space:normal; word-break:break-word}
 .wk-block small{font-size:9px; opacity:.92; white-space:nowrap}
 .wk-block.busy{background:repeating-linear-gradient(135deg,var(--wk-c),var(--wk-c) 7px,rgba(0,0,0,.30) 7px,rgba(0,0,0,.30) 14px)}
@@ -964,12 +964,18 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .wk-dcell small{font-size:10px; color:var(--ink3)}
 .wk-focus-r{margin-top:2px; padding:0; gap:3px}
 .wk-rband{position:relative; display:flex; flex:none}
-.wk-rcell{flex:none; height:64px; border-inline-start:1px solid var(--line)}
+.wk-rcell{flex:none; height:64px; border-inline-start:1px solid var(--line); touch-action:manipulation}
 .wk-rcell:nth-child(even){background:rgba(0,0,0,.02)}
-.wk-block.wk-rblock{inset-inline:auto; top:6px; height:52px; flex-direction:row; align-items:center; justify-content:flex-start; gap:7px; padding:0 9px; border-radius:9px}
+.wk-block.wk-rblock{touch-action:manipulation; inset-inline:auto; top:6px; height:52px; flex-direction:row; align-items:center; justify-content:flex-start; gap:7px; padding:0 9px; border-radius:9px}
 .wk-block.wk-rblock b{font-size:11px; white-space:nowrap; max-width:100%}
 .wk-block.wk-rblock small{font-size:9.5px; opacity:.9}
 .week-legend{flex-wrap:wrap}
+.wk-block.cut-end{border-bottom:2px dashed rgba(255,255,255,.85)}
+.wk-block.cut-start{border-top:2px dashed rgba(255,255,255,.85)}
+.wk-rblock.cut-end{border-bottom:0; border-inline-end:2px dashed rgba(255,255,255,.85)}
+.wk-rblock.cut-start{border-top:0; border-inline-start:2px dashed rgba(255,255,255,.85)}
+.wk-time.next{color:var(--accent-ink); font-weight:600}
+.wk-hcell.next{color:var(--accent-ink); font-weight:600}
 .wk-fromto{display:flex; gap:10px; margin:8px 0 4px}
 .wk-fromto label{flex:1; display:flex; flex-direction:column; gap:5px; font-size:12px; color:var(--ink3)}
 .wk-fromto select{border:1px solid var(--line); border-radius:11px; background:var(--bg2); color:var(--ink); font-family:inherit; font-size:14px; padding:10px 12px}
@@ -19977,9 +19983,12 @@ function weekDayDate(i) {
   return d;
 }
 function wkHHMM(min) {
-  var h = Math.floor(min / 60), m = min % 60;
+  var v = ((Number(min) % 1440) + 1440) % 1440;
+  var h = Math.floor(v / 60), m = v % 60;
   return ar(h) + ':' + (m ? ar(m < 10 ? '0' + m : m) : '٠٠');
 }
+function wkNextDay(min) { return Number(min) >= 1440; }
+function wkTimeLabel(min) { return wkHHMM(min) + (wkNextDay(min) ? ' (بعد منتصف الليل)' : ''); }
 function wkPart(k) {
   for (var i = 0; i < WK_PARTS.length; i++) if (WK_PARTS[i].k === k) return WK_PARTS[i];
   return null;
@@ -20015,9 +20024,10 @@ function wkBlocksFor(i, d, key) {
     .sort(function (x, y) { return (x.b.part ? 0 : 1) - (y.b.part ? 0 : 1) || x.start - y.start; });
 }
 function wkSharesDay(a, b) {
+  var key0 = weekKeyOf(wkStart || weekStartOf(new Date()));
   for (var i = 0; i < 7; i++) {
-    var d = weekDayDate(i), key = weekKeyOf(d);
-    if (wkOn(a, i, d, key) && wkOn(b, i, d, key)) return true;
+    var d = weekDayDate(i);
+    if (wkOn(a, i, d, key0) && wkOn(b, i, d, key0)) return true;
   }
   return false;
 }
@@ -20036,8 +20046,10 @@ function weekSyncSub() {
 function wkRange() {
   var w = weekData();
   var f = Number(w.from), t = Number(w.to);
-  if (!(f >= 0 && f <= 22)) f = WK_DEF_FROM;
-  if (!(t > f && t <= 24)) t = WK_DEF_TO;
+  if (!(f >= 0 && f <= 23)) f = WK_DEF_FROM;
+  if (!(t > f)) t = Math.min(f + 24, Math.max(f + 2, WK_DEF_TO));
+  if (t - f > 24) t = f + 24;
+  if (t - f < 2) t = f + 2;
   return { from: f, to: t };
 }
 function wkRot() { return !!weekData().rot; }
@@ -20073,6 +20085,8 @@ function wkBlockNode(x, clip, rg, rot) {
     node.style.top = Math.round((clip.start - rg.from * 60) / 60 * WK_ROW) + 'px';
     node.style.height = Math.max(24, Math.round((clip.end - clip.start) / 60 * WK_ROW) - 3) + 'px';
   }
+  if (clip.end < x.end) node.classList.add('cut-end');
+  if (clip.start > x.start) node.classList.add('cut-start');
   node.appendChild(el('b', '', b.title || (b.kind === 'busy' ? 'محجوز' : 'بلوك')));
   node.appendChild(el('small', '', b.part ? wkPart(b.part).n : wkHHMM(x.start)));
   node.title = (b.title || '') + ' · ' + (b.part ? wkPart(b.part).n : wkHHMM(x.start) + ' – ' + wkHHMM(x.end));
@@ -20098,7 +20112,7 @@ function renderWeekGrid(inner, rg, wd, today) {
   var body = el('div', 'wk-body');
   var times = el('div', 'wk-times');
   for (var hh = rg.from; hh < rg.to; hh++) {
-    var t = el('div', 'wk-time', wkHHMM(hh * 60));
+    var t = el('div', 'wk-time' + (hh >= 24 ? ' next' : ''), wkHHMM(hh * 60));
     t.style.height = WK_ROW + 'px';
     times.appendChild(t);
   }
@@ -20130,7 +20144,7 @@ function renderWeekRot(inner, rg, wd, today) {
   corner.style.width = WK_DCOL + 'px';
   head.appendChild(corner);
   for (var h = rg.from; h < rg.to; h++) {
-    var c = el('div', 'wk-hcell', wkHHMM(h * 60));
+    var c = el('div', 'wk-hcell' + (h >= 24 ? ' next' : ''), wkHHMM(h * 60));
     c.style.width = WK_COL + 'px';
     head.appendChild(c);
   }
@@ -20195,10 +20209,14 @@ function weekOpenSheet(block, day, hour) {
   var cad = wkCad(b), place = b.part ? 'part' : 'time', part = b.part || 'asr';
   var kind = b.kind || 'block', color = b.color || 0;
   var days = (b.days || [b.day || 0]).slice();
-  var opts = function (sel) {
+  var wkFromMin = wkRange().from * 60;
+  var opts = function (sel, fromMin) {
     var out = '';
-    var _rg = wkRange();
-    for (var i = _rg.from * 60; i <= _rg.to * 60; i += 30) out += '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + wkHHMM(i) + '</option>';
+    var hi = Math.min(Math.max(wkFromMin + 24 * 60, fromMin + 24 * 60), 24 * 60 + 12 * 60);
+    for (var i = wkFromMin; i <= hi; i += 30) {
+      if (i <= fromMin) continue;
+      out += '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + wkTimeLabel(i) + '</option>';
+    }
     return out;
   };
   var dayOpts = WK_DAYS.map(function (n, i) { return '<option value="' + i + '"' + (i === b.day ? ' selected' : '') + '>' + n + '</option>'; }).join('');
@@ -20212,7 +20230,7 @@ function weekOpenSheet(block, day, hour) {
     '<div id="wkDaysWrap" class="wk-daysel" style="display:none">' + dayChips + '</div>' +
     '<div id="wkDayWrap"><label class="nf-label" for="wkDay">اليوم</label><select id="wkDay">' + dayOpts + '</select></div>' +
     '<div class="nf-label">الوقت</div><div class="wk-kinds" id="wkPlace"><button type="button" class="chip' + (place === 'time' ? ' on' : '') + '" data-place="time">وقت محدد</button><button type="button" class="chip' + (place === 'part' ? ' on' : '') + '" data-place="part">جزء من اليوم</button></div>' +
-    '<div class="wk-fromto" id="wkTimeWrap"><label>من <select id="wkFrom">' + opts(b.start) + '</select></label><label>إلى <select id="wkTo">' + opts(b.end) + '</select></label></div>' +
+    '<div class="wk-fromto" id="wkTimeWrap"><label>من <select id="wkFrom">' + opts(b.start, -1) + '</select></label><label>إلى <select id="wkTo">' + opts(b.end, b.start) + '</select></label></div>' +
     '<div class="wk-partsel" id="wkPartWrap" style="display:none"><label class="nf-label" for="wkPart">الجزء</label><select id="wkPart">' + partOpts + '</select></div>' +
     '<div class="nf-label">النوع</div><div class="wk-kinds" id="wkKinds"><button type="button" class="chip' + (kind !== 'busy' ? ' on' : '') + '" data-kind="block">بلوك</button><button type="button" class="chip' + (kind === 'busy' ? ' on' : '') + '" data-kind="busy">وقت محجوز</button></div>' +
     '<div class="wk-colors">' + WK_COLORS.map(function (c, i) { return '<button type="button" class="wk-cdot' + (color === i ? ' on' : '') + '" data-c="' + i + '" style="--c:' + c + '" aria-label="لون"></button>'; }).join('') + '</div>' +
@@ -20231,6 +20249,13 @@ function weekOpenSheet(block, day, hour) {
         sh.querySelectorAll('#wkKinds .chip').forEach(function (x) { x.classList.toggle('on', x.dataset.kind === kind); });
         sh.querySelectorAll('.wk-dbtn').forEach(function (x) { x.classList.toggle('on', days.indexOf(Number(x.dataset.d)) >= 0); });
       }
+      var fSel0 = $('#wkFrom', sh), tSel0 = $('#wkTo', sh);
+      fSel0.onchange = function () {
+        var st0 = Number(fSel0.value);
+        var keep = Number(tSel0.value);
+        if (!(keep > st0)) keep = st0 + 60;
+        tSel0.innerHTML = opts(keep, st0);
+      };
       sh.querySelectorAll('#wkCads .chip').forEach(function (x) {
         x.onclick = function () { cad = x.dataset.cad; sync(); };
       });
@@ -20289,7 +20314,10 @@ function weekOpenSheet(block, day, hour) {
           var clash = w.blocks.filter(function (x) {
             if (x.id === rec.id || x.part) return false;
             if (!wkSharesDay(rec, x)) return false;
-            return x.start < rec.end && rec.start < x.end;
+            if (x.start < rec.end && rec.start < x.end) return true;
+            if (rec.end > 1440 && Number(x.day) === (rec.day + 1) % 7 && x.start < rec.end - 1440) return true;
+            if (x.end > 1440 && Number(rec.day) === (Number(x.day) + 1) % 7 && rec.start < x.end - 1440) return true;
+            return false;
           })[0];
           if (clash) {
             err.textContent = 'فيه «' + (clash.title || 'بلوك') + '» في نفس الوقت (' + wkHHMM(clash.start) + ' – ' + wkHHMM(clash.end) + ').';
@@ -20418,18 +20446,28 @@ function weekAutoRun() {
 
 function weekHoursSheet() {
   var rg = wkRange();
-  var out = '';
-  for (var h = 0; h <= 24; h++) out += '<option value="' + h + '"' + (h === rg.from ? ' selected' : '') + '>' + wkHHMM(h * 60) + '</option>';
-  var out2 = '';
-  for (var h2 = 0; h2 <= 24; h2++) out2 += '<option value="' + h2 + '"' + (h2 === rg.to ? ' selected' : '') + '>' + wkHHMM(h2 * 60) + '</option>';
-  openSheet(sheetHead('ساعات الجدول', 'من ساعة كام لساعة كام، والجدول بيتظبط عليها.') +
-    '<div class="wk-fromto"><label>من <select id="wkHF">' + out + '</select></label><label>لـ <select id="wkHT">' + out2 + '</select></label></div>' +
+  var fromOpts = '';
+  for (var h = 0; h < 24; h++) fromOpts += '<option value="' + h + '"' + (h === rg.from ? ' selected' : '') + '>' + wkHHMM(h * 60) + '</option>';
+  function toOpts(f, sel) {
+    var out = '';
+    for (var k = f + 1; k <= f + 24; k++) out += '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + wkTimeLabel(k * 60) + '</option>';
+    return out;
+  }
+  openSheet(sheetHead('ساعات الجدول', 'من ساعة كام لساعة كام. تقدر تخلّيها تعدّي منتصف الليل.') +
+    '<div class="wk-fromto"><label>من <select id="wkHF">' + fromOpts + '</select></label><label>لـ <select id="wkHT">' + toOpts(rg.from, rg.to) + '</select></label></div>' +
     '<p class="area-note" id="wkHErr" role="status"></p>' +
-    '<p class="sh-note">البلوكات اللي برّه الساعات دي مش بتبان في الجدول، بس مش بتتمسح.</p>' +
+    '<p class="sh-note">لو خلّيت النهاية بعد منتصف الليل، الساعات دي بتبان في نفس الجدول ومكتوب عليها «بعد منتصف الليل». البلوكات اللي برّه الساعات دي مش بتبان، بس مش بتتمسح.</p>' +
     '<div class="sheet-actions"><button class="btn" id="wkHSave" type="button">احفظ</button><button class="btn ghost" id="wkHCancel" type="button">رجوع</button></div>', function (sh) {
+      var fSel = $('#wkHF', sh), tSel = $('#wkHT', sh);
+      fSel.onchange = function () {
+        var f = Number(fSel.value);
+        var keep = Number(tSel.value);
+        if (!(keep > f && keep <= f + 24)) keep = Math.min(f + 24, Math.max(f + 2, WK_DEF_TO));
+        tSel.innerHTML = toOpts(f, keep);
+      };
       $('#wkHCancel', sh).onclick = closeSheet;
       $('#wkHSave', sh).onclick = function () {
-        var f = Number($('#wkHF', sh).value), t = Number($('#wkHT', sh).value);
+        var f = Number(fSel.value), t = Number(tSel.value);
         if (!(t > f)) { $('#wkHErr', sh).textContent = 'آخر ساعة لازم تكون بعد أول ساعة.'; return; }
         if (t - f < 2) { $('#wkHErr', sh).textContent = 'خلي المدى ساعتين على الأقل.'; return; }
         var w = weekData();
@@ -20469,7 +20507,26 @@ whenDomReady(function weekBind() {
   var hrs = $('#weekHours'); if (hrs) hrs.addEventListener('click', weekHoursSheet);
   var rbtn = $('#weekRot'); if (rbtn) rbtn.addEventListener('click', weekRotToggle);
   var grid = $('#weekGrid');
+  /* تمييز اللمس: السحب بيلفّ الجدول، والدوس بس اللي بيفتح بلوك */
+  var wkTouch = null;
+  if (grid) grid.addEventListener('touchstart', function (ev) {
+    var t = ev.touches && ev.touches[0];
+    wkTouch = t ? { x: t.clientX, y: t.clientY, t: Date.now(), moved: false } : null;
+  }, { passive: true });
+  if (grid) grid.addEventListener('touchmove', function (ev) {
+    if (!wkTouch) return;
+    var t = ev.touches && ev.touches[0];
+    if (!t) return;
+    if (Math.abs(t.clientX - wkTouch.x) > 8 || Math.abs(t.clientY - wkTouch.y) > 8) wkTouch.moved = true;
+  }, { passive: true });
+  var wkDragAt = 0;
+  if (grid) grid.addEventListener('touchend', function () {
+    if (wkTouch && wkTouch.moved) wkDragAt = Date.now();
+    setTimeout(function () { wkTouch = null; }, 700);
+  }, { passive: true });
   if (grid) grid.addEventListener('click', function (ev) {
+    if (Date.now() - wkDragAt < 700) return;
+    if (wkTouch && (wkTouch.moved || Date.now() - wkTouch.t > 800)) { wkTouch = null; return; }
     var f = ev.target.closest ? ev.target.closest('.wk-focus') : null;
     if (f) { weekFocusSheet(Number(f.dataset.focusDay)); return; }
     var blk = ev.target.closest ? ev.target.closest('.wk-block') : null;
