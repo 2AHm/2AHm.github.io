@@ -3415,13 +3415,17 @@ function kPickBackup(){
   };inp.click();
 }
 function kSettings(){
-  openSheet(sheetHead('إعدادات السوانح','خواطرك ومرفقاتك على جهازك.')+'<button class="set-row" id="kExport" type="button"><span class="sr-l">' + (kv.header?'صدّر نسخة مشفّرة':'صدّر نسخة كاملة') + '</span></button>' + (kv.header?'<button class="set-row" id="kExportPlain" type="button">صدّر نسخة من غير تشفير</button>':'') + '<button class="set-row" id="kImport" type="button">استورد نسخة خواطر</button><div class="area-note k-settings-line">استورد نسخة صدّرتها من السوانح. الاستيراد بيضيف الخواطر والمجلدات من غير ما يمسح الموجود.</div><div class="range-row" id="kThemes"></div><button class="set-row" id="kReminder" type="button">تذكير الكتابة</button><button class="set-row" id="kvSettings" type="button">حماية السوانح</button><button class="set-row" id="kAbout" type="button">حول السوانح</button>',sh=>{
+  openSheet(sheetHead('إعدادات السوانح','خواطرك ومرفقاتك على جهازك.')+'<button class="set-row" id="kExport" type="button"><span class="sr-l">' + (kv.header?'صدّر نسخة مشفّرة':'صدّر نسخة كاملة') + '</span></button>' + (kv.header?'<button class="set-row" id="kExportPlain" type="button">صدّر نسخة من غير تشفير</button>':'') + '<button class="set-row" id="kImport" type="button">استورد نسخة خواطر</button><div class="area-note k-settings-line">استورد نسخة صدّرتها من السوانح. الاستيراد بيضيف الخواطر والمجلدات من غير ما يمسح الموجود.</div><div class="nf-label">السمة</div><div class="k-themes" id="kThemes"></div><button class="set-row" id="kBgRow" type="button">خلفية التطبيق</button><button class="set-row" id="kListRow" type="button">شكل القايمة</button><button class="set-row" id="kArchRow" type="button">الأرشيف</button><button class="set-row" id="kTrashRow" type="button">السلة</button><button class="set-row" id="kReminder" type="button">تذكير الكتابة</button><button class="set-row" id="kvSettings" type="button">حماية السوانح</button><button class="set-row" id="kAbout" type="button">حول السوانح</button>',sh=>{
     $('#kExport',sh).onclick=()=>kExport();$('#kImport',sh).onclick=kPickBackup;
     if(kv.header)$('#kExportPlain',sh).onclick=()=>confirmSheet('تنزّل نسخة من غير تشفير؟','الملف هيبقى فيه النص والصور والصوت والفيديو من غير رمز. خليه في مكان آمن.','نزّل نسخة من غير تشفير',()=>kExport(true));
     $('#kvSettings',sh).onclick=kvSettings;
     const rb=$('#kReminder',sh);if(rb)rb.onclick=kRemSheet;
     $('#kAbout',sh).onclick=()=>openSheet(sheetHead('حول السوانح','دفتر للخواطر')+'<section class="about-block"><h3>تطوير</h3><div>العبد الفقير إلى الله أحمد حشمت<br>غفر الله له ولوالديه وهداهم وغفر لهم ورحمهم</div></section><button class="chip" id="kAboutBack" type="button">رجوع</button>',a=>{$('#kAboutBack',a).onclick=kSettings;});
-    [['day','دافي'],['cream','فاتح'],['night','ليلي']].forEach(([theme,label])=>{const b=el('button','chip'+(theme===S.settings.theme?' on':''),label);b.onclick=()=>{S.settings.theme=theme;document.documentElement.dataset.theme=theme;saveNow();kSettings();};$('#kThemes',sh).append(b);});
+    try{kThemeGrid($('#kThemes',sh));}catch(e){}
+    const bgRow=$('#kBgRow',sh);if(bgRow)bgRow.onclick=()=>{try{kBgSheet();}catch(e){}};
+    const listRow=$('#kListRow',sh);if(listRow)listRow.onclick=()=>{try{kListSheet();}catch(e){}};
+    const archRow=$('#kArchRow',sh);if(archRow)archRow.onclick=()=>{try{kArchiveSheet();}catch(e){}};
+    const trashRow=$('#kTrashRow',sh);if(trashRow)trashRow.onclick=()=>{try{kTrashSheet();}catch(e){}};
   });
 }
 const KPIN='konnasha-note-';let kTickBusy=false;
@@ -3951,6 +3955,242 @@ renderEntries=function(){
     b.onclick=kWeekSheet;tools.appendChild(b);
   }
   try{kTagBar();}catch(x){}
+})();
+
+/* ================= سمات ومظهر وخيارات القايمة ================= */
+const K_THEMES=[
+  {id:'cream',name:'فاتح',   bg:'#F6F1E7',card:'#FFFCF6',ink:'#3B3833',ac:'#5A6A4E'},
+  {id:'day',  name:'دافئ',   bg:'#F2EBDE',card:'#FAF4E7',ink:'#4A3B2C',ac:'#845432'},
+  {id:'sand', name:'رملي',   bg:'#F2E7D5',card:'#FCF5E8',ink:'#3C362C',ac:'#765B39'},
+  {id:'sage', name:'أخضر',   bg:'#ECEFE6',card:'#F9FBF3',ink:'#343830',ac:'#57684A'},
+  {id:'olive',name:'زيتوني', bg:'#E9E6D8',card:'#F8F5EA',ink:'#38382C',ac:'#62623F'},
+  {id:'dawn', name:'وردي',   bg:'#F4E9E4',card:'#FDF7F3',ink:'#43332E',ac:'#885140'},
+  {id:'lilac',name:'بنفسجي', bg:'#EFEAF4',card:'#F9F6FD',ink:'#322C3A',ac:'#6B5B8A'},
+  {id:'ink',  name:'رمادي',  bg:'#25231F',card:'#302D27',ink:'#E9E2D4',ac:'#C3CFB2'},
+  {id:'night',name:'ليلي',   bg:'#15160F',card:'#1E2118',ink:'#E7E1CF',ac:'#A9BC94'}
+];
+const K_NOTE_COLORS=[['','بدون'],['#B0674F','طوبي'],['#B08A3E','عسلي'],['#5A7A56','أخضر'],['#4F6C86','أزرق'],['#7A5A86','بنفسجي'],['#8A7A5A','رملي']];
+function kSet(id,val){S.settings[id]=val;saveNow();}
+function kSetDefaults(){
+  if(typeof S==='undefined'||!S||!S.settings)return {bg:{dim:74,blur:6,on:false},sort:'new',view:'list',fs:'m',words:true};
+  const s=S.settings;
+  if(!s.bg||typeof s.bg!=='object')s.bg={dim:74,blur:6,on:false};
+  if(typeof s.sort!=='string')s.sort='new';
+  if(typeof s.view!=='string')s.view='list';
+  if(typeof s.fs!=='string')s.fs='m';
+  if(typeof s.words!=='boolean')s.words=true;
+  return s;
+}
+/* ---------- الخلفية ---------- */
+let kBgUrl='';
+function kApplyBg(){
+  const s=kSetDefaults(),b=s.bg;if(!b)return;
+  document.documentElement.style.setProperty('--bg-dim',(Math.max(0,Math.min(90,b.dim))/100).toString());
+  document.documentElement.style.setProperty('--bg-blur',(Math.max(0,Math.min(24,b.blur))||0)+'px');
+  const on=!!(b.on&&kBgUrl);
+  document.body.classList.toggle('k-hasbg',on);
+  if(on)document.body.style.setProperty('--bg-img','url("'+kBgUrl+'")');
+}
+async function kLoadBg(){
+  try{const v=await getBlob('custombg');
+    if(v instanceof Blob){kBgUrl=URL.createObjectURL(v);kApplyBg();}
+  }catch(e){}
+}
+async function kPickBg(file){
+  if(!file)return;
+  try{
+    await putBlob('custombg',new Blob([file],{type:file.type||'image/jpeg'}));
+    if(kBgUrl)URL.revokeObjectURL(kBgUrl);
+    kBgUrl=URL.createObjectURL(file);
+    const s=kSetDefaults();s.bg.on=true;saveNow();kApplyBg();kBgSheet();
+    toast('الخلفية اتحفظت');
+  }catch(e){toast('مش قادر أحفظ الصورة');}
+}
+async function kClearBg(){
+  try{await delBlob('custombg');}catch(e){}
+  if(kBgUrl)URL.revokeObjectURL(kBgUrl);kBgUrl='';
+  const s=kSetDefaults();s.bg.on=false;saveNow();kApplyBg();kBgSheet();
+}
+function kBgSheet(){
+  const s=kSetDefaults(),b=s.bg;
+  openSheet(sheetHead('خلفية التطبيق','صورة من جهازك تحت الخواطر، مع تعتيم وتمويه تحكّم فيهم.')+
+   (kBgUrl?'<div class="k-bgprev"><img src="'+kBgUrl+'" alt=""></div>':'')+
+   '<div class="sheet-actions"><button class="btn" id="kPickBg" type="button">'+(kBgUrl?'غيّر الصورة':'اختار صورة')+'</button>'+(kBgUrl?'<button class="btn ghost" id="kDelBg" type="button">شيل الصورة</button>':'')+'</div>'+
+   '<label class="nf-label" for="kDim">التعتيم <b id="kDimV">'+kNum(b.dim)+'٪</b></label><input id="kDim" class="k-range" type="range" min="40" max="92" step="2" value="'+b.dim+'">'+
+   '<label class="nf-label" for="kBlur">التمويه <b id="kBlurV">'+kNum(b.blur)+'</b></label><input id="kBlur" class="k-range" type="range" min="0" max="20" step="1" value="'+b.blur+'">'+
+   '<p class="area-note">كل ما التعتيم يزيد، النص يبان أوضح على الصورة. الكروت نفسها بخلفية صلبة فالنص جواها مقروء دايمًا.</p>'+
+   '<div class="sheet-actions"><button class="btn ghost" id="kBgBack" type="button">رجوع</button></div>',sh=>{
+    $('#kBgBack',sh).onclick=kSettings;
+    const f=document.createElement('input');f.type='file';f.accept='image/*';f.style.display='none';
+    document.body.appendChild(f);
+    f.addEventListener('change',()=>{const file=f.files&&f.files[0];f.remove();kPickBg(file);});
+    $('#kPickBg',sh).onclick=()=>f.click();
+    const del=$('#kDelBg',sh);if(del)del.onclick=kClearBg;
+    const dim=$('#kDim',sh),blur=$('#kBlur',sh);
+    dim.oninput=()=>{s.bg.dim=Number(dim.value);$('#kDimV',sh).textContent=kNum(s.bg.dim)+'٪';kApplyBg();};
+    dim.onchange=()=>saveNow();
+    blur.oninput=()=>{s.bg.blur=Number(blur.value);$('#kBlurV',sh).textContent=kNum(s.bg.blur);kApplyBg();};
+    blur.onchange=()=>saveNow();
+  });
+}
+/* ---------- اختيار السمة بمعاينة ---------- */
+function kThemeGrid(host){
+  host.innerHTML='';
+  K_THEMES.forEach(t=>{
+    const b=el('button','k-th'+(S.settings.theme===t.id?' on':''));
+    b.type='button';
+    b.style.background=t.bg;
+    b.innerHTML='<span class="k-th-card" style="background:'+t.card+'"><i style="background:'+t.ink+'"></i><i style="background:'+t.ink+'"></i><i style="background:'+t.ac+'"></i></span><b style="color:'+t.ink+'">'+t.name+'</b>';
+    b.onclick=()=>{S.settings.theme=t.id;document.documentElement.dataset.theme=t.id;saveNow();kThemeGrid(host);kApplyBg();};
+    host.appendChild(b);
+  });
+}
+/* ---------- القايمة: عرض/ترتيب/كلمات ---------- */
+function kApplyView(){
+  const s=kSetDefaults();if(!s.view)return;
+  document.body.classList.toggle('k-grid',s.view==='grid');
+  document.body.dataset.kfs=s.fs;
+}
+function kListSheet(){
+  const s=kSetDefaults();
+  const chip=(id,val,label)=>'<button type="button" class="chip'+(s[id]===val?' on':'')+'" data-k="'+id+'" data-v="'+val+'">'+label+'</button>';
+  openSheet(sheetHead('شكل القايمة','خيارات بسيطة، وكلها بتتحفظ على جهازك.')+
+   '<div class="nf-label">العرض</div><div class="wk-kinds" id="kViewRow">'+chip('view','list','قايمة')+chip('view','grid','شبكة')+'</div>'+
+   '<div class="nf-label">الترتيب</div><div class="wk-kinds" id="kSortRow">'+chip('sort','new','الأحدث')+chip('sort','old','الأقدم')+chip('sort','az','أبجدي')+'</div>'+
+   '<div class="nf-label">حجم الخط</div><div class="wk-kinds" id="kFsRow">'+chip('fs','s','صغير')+chip('fs','m','عادي')+chip('fs','l','كبير')+'</div>'+
+   '<div class="nf-label">عدّاد الكلمات</div><div class="wk-kinds" id="kWordsRow"><button type="button" class="chip'+(s.words?' on':'')+'" data-k="words" data-v="1">بيظهر</button><button type="button" class="chip'+(!s.words?' on':'')+'" data-k="words" data-v="0">مخفي</button></div>'+
+   '<div class="sheet-actions"><button class="btn ghost" id="kListBack" type="button">رجوع</button></div>',sh=>{
+    $('#kListBack',sh).onclick=kSettings;
+    sh.querySelectorAll('.chip').forEach(c=>{c.onclick=()=>{
+      const key=c.dataset.k,v=c.dataset.v;
+      if(key==='words')S.settings.words=(v==='1');else S.settings[key]=v;
+      saveNow();kApplyView();renderEntries();kListSheet();
+    };});
+  });
+}
+/* ---------- الأرشيف والسلة ---------- */
+function kArchiveToggle(id){
+  const e=S.entries.find(x=>x.id===id);if(!e)return;
+  e.archived=!e.archived;if(e.archived)e.trashed=0;saveNow();renderEntries();
+  toast(e.archived?'اتنقلت للأرشيف':'رجعت للقايمة');
+}
+function kTrash(id){
+  const e=S.entries.find(x=>x.id===id);if(!e)return;
+  e.trashed=Date.now();e.archived=false;saveNow();renderEntries();toast('اتنقلت للسلة');
+}
+function kRestore(id){
+  const e=S.entries.find(x=>x.id===id);if(!e)return;
+  e.trashed=0;e.archived=false;saveNow();renderEntries();toast('رجعت');
+}
+function kEmptyTrash(){
+  const gone=S.entries.filter(e=>e.trashed);
+  if(!gone.length){toast('السلة فاضية');return;}
+  S.entries=S.entries.filter(e=>!e.trashed);saveNow();renderEntries();toast('السلة اتفضّت');
+}
+function kTrashSheet(){
+  const list=S.entries.filter(e=>e.trashed).sort((a,b)=>b.trashed-a.trashed);
+  const rows=list.length?list.map(e=>'<div class="set-row"><bdi class="sr-l">'+esc(titleOf(e))+'</bdi><span class="sr-r"><button class="chip" data-r="'+esc(e.id)+'" type="button">رجّع</button></span></div>').join(''):'<div class="area-note">السلة فاضية.</div>';
+  openSheet(sheetHead('السلة','الخواطر اللي شيلتها. تقدر ترجّعها في أي وقت.')+rows+
+   '<div class="sheet-actions">'+(list.length?'<button class="btn ghost" id="kTrashEmpty" type="button">فضّي السلة</button>':'')+'<button class="btn ghost" id="kTrashBack" type="button">رجوع</button></div>',sh=>{
+    $('#kTrashBack',sh).onclick=kSettings;
+    const em=$('#kTrashEmpty',sh);if(em)em.onclick=()=>{kEmptyTrash();kTrashSheet();};
+    sh.querySelectorAll('[data-r]').forEach(b=>{b.onclick=()=>{kRestore(b.dataset.r);kTrashSheet();};});
+  });
+}
+function kArchiveSheet(){
+  const list=S.entries.filter(e=>e.archived).sort((a,b)=>b.updated-a.updated);
+  const rows=list.length?list.map(e=>'<div class="set-row"><bdi class="sr-l">'+esc(titleOf(e))+'</bdi><span class="sr-r"><button class="chip" data-a="'+esc(e.id)+'" type="button">رجّع</button></span></div>').join(''):'<div class="area-note">مفيش خواطر في الأرشيف.</div>';
+  openSheet(sheetHead('الأرشيف','خواطر شيلتها من القايمة وبتحتفظ بيها.')+rows+
+   '<div class="sheet-actions"><button class="btn ghost" id="kArchBack" type="button">رجوع</button></div>',sh=>{
+    $('#kArchBack',sh).onclick=kSettings;
+    sh.querySelectorAll('[data-a]').forEach(b=>{b.onclick=()=>{kArchiveToggle(b.dataset.a);kArchiveSheet();};});
+  });
+}
+/* ---------- لون الخاطرة ---------- */
+function kColorSheet(id){
+  const e=S.entries.find(x=>x.id===id);if(!e)return;
+  const cur=e.color||'';
+  openSheet(sheetHead('لون الخاطرة','لون خفيف على الكارت عشان تميّزها بسرعة.')+
+   '<div class="k-colors">'+K_NOTE_COLORS.map(([v,n])=>'<button type="button" class="k-color'+(cur===v?' on':'')+'" data-c="'+v+'" title="'+n+'" style="background:'+(v||'transparent')+'"></button>').join('')+'</div>'+
+   '<div class="sheet-actions"><button class="btn ghost" id="kColorBack" type="button">رجوع</button></div>',sh=>{
+    $('#kColorBack',sh).onclick=closeSheet;
+    sh.querySelectorAll('.k-color').forEach(b=>{b.onclick=()=>{e.color=b.dataset.c||'';saveNow();closeSheet();renderEntries();};});
+  });
+}
+/* ---------- وضع القراءة بملء الشاشة ---------- */
+function kFocusToggle(){
+  const on=document.body.classList.toggle('k-focus');
+  const b=$('#kFocusBtn');if(b)b.classList.toggle('on',on);
+}
+/* ---------- رسم إضافي: لون، كلمات، أزرار ---------- */
+function kWordCount(e){
+  let t='';try{t=(entryPlain(e)||entryText(e)||'');}catch(x){}
+  const w=String(t).trim().split(/\s+/).filter(Boolean).length;
+  return w;
+}
+function kRichPaint(){
+  document.querySelectorAll('.lib-card[data-id]').forEach(card=>{
+    const id=card.dataset.id,e=S.entries.find(x=>x.id===id);if(!e)return;
+    if(e.color){card.style.setProperty('--note-color',e.color);card.classList.add('k-colored');}
+    else{card.style.removeProperty('--note-color');card.classList.remove('k-colored');}
+    let mb=card.querySelector('.k-more');
+    if(!mb){mb=el('button','k-more','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="5" cy="12" r="1.4"></circle><circle cx="12" cy="12" r="1.4"></circle><circle cx="19" cy="12" r="1.4"></circle></svg>');
+      mb.type='button';mb.title='اختيارات الخاطرة';mb.setAttribute('aria-label','اختيارات الخاطرة');
+      mb.addEventListener('click',ev=>{ev.stopPropagation();kNoteMenu(id);});card.appendChild(mb);}
+    const s=kSetDefaults();
+    const num=card.querySelector('.lib-num');
+    if(num){
+      const base=num.dataset.kbase||num.textContent;
+      if(!num.dataset.kbase)num.dataset.kbase=base;
+      num.textContent=s.words?(base+' · '+kNum(kWordCount(e))+' كلمة'):base;
+    }
+  });
+}
+function kNoteMenu(id){
+  const e=S.entries.find(x=>x.id===id);if(!e)return;
+  const row=(label,fn,cls)=>'<button class="set-row'+(cls?' '+cls:'')+'" data-act="1" type="button">'+label+'</button>';
+  openSheet(sheetHead(titleOf(e),'اختيارات سريعة للخاطرة.')+
+    '<button class="set-row" id="kMColor" type="button">لون الخاطرة</button>'+
+    '<button class="set-row" id="kMPin" type="button">'+(e.pin?'شيل التثبيت من فوق':'ثبّت في أعلى القايمة')+'</button>'+
+    '<button class="set-row" id="kMRem" type="button">تذكير للخاطرة</button>'+
+    '<button class="set-row" id="kMArch" type="button">'+(e.archived?'رجّعها من الأرشيف':'انقلها للأرشيف')+'</button>'+
+    '<button class="set-row" id="kMTrash" type="button">انقلها للسلة</button>'+
+    '<div class="sheet-actions"><button class="btn ghost" id="kMBack" type="button">رجوع</button></div>',sh=>{
+    $('#kMBack',sh).onclick=closeSheet;
+    $('#kMColor',sh).onclick=()=>kColorSheet(id);
+    $('#kMPin',sh).onclick=()=>{kPinToggle(id);closeSheet();};
+    $('#kMRem',sh).onclick=()=>{closeSheet();try{kPinWhen(e);}catch(x){}};
+    $('#kMArch',sh).onclick=()=>{kArchiveToggle(id);closeSheet();};
+    $('#kMTrash',sh).onclick=()=>{kTrash(id);closeSheet();};
+  });
+}
+const _kRichRender=renderEntries;
+renderEntries=function(){
+  const s=kSetDefaults();
+  {
+    const all=S.entries,keep=S.entries;
+    let view=all.filter(e=>!e.archived&&!e.trashed);
+    if(s.sort==='old')view=view.slice().sort((a,b)=>a.created-b.created);
+    else if(s.sort==='az')view=view.slice().sort((a,b)=>String(titleOf(a)).localeCompare(String(titleOf(b)),'ar'));
+    try{S.entries=view;_kRichRender();}finally{S.entries=keep;}
+  }
+  try{kRichPaint();}catch(x){return;}
+};
+(function kThemeBoot(){
+  kSetDefaults();kApplyView();
+  const st=document.createElement('style');
+  st.textContent='';
+  document.head.appendChild(st);
+  kLoadBg();
+  const tools=document.querySelector('.k-tools');
+  if(tools&&!document.getElementById('kArchBtn')){
+    const a=el('button','chip','الأرشيف');a.id='kArchBtn';a.type='button';a.onclick=kArchiveSheet;tools.appendChild(a);
+  }
+  const ed=document.querySelector('#edFsUp');
+  if(ed&&ed.parentElement&&!document.getElementById('kFocusBtn')){
+    const f=el('button','chip','قراءة');f.id='kFocusBtn';f.type='button';f.onclick=kFocusToggle;
+    ed.parentElement.appendChild(f);
+  }
 })();
 /* ============================================================
    زرار الرجوع: بيمشي على شاشات السوانح بالترتيب قبل ما يخرج من التطبيق.
