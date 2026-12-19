@@ -4,7 +4,7 @@
    الـ sw.js اتغير: بيعمل كاش جديد باسم البيلد الجديد ويجهّز فيه الصفحة.
    الملفات التقيلة (النص، التفسير، رياض، الاقتباسات، الخطوط) ليها كاش ثابت
    مش بيتمسح مع كل بيلد، وبتتحدث في الخلفية بهدوء. */
-const CACHE = 'rafiq-84dc305b';
+const CACHE = 'rafiq-6f2f0cb8';
 const DATA = 'rafiq-data'; /* ثابت: المحتوى بيتحدّث ملف ملف، مش بكاش جديد */
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './icon-180.png'];
 /* نص المصحف وبنك الاقتباسات محتاجينهم من أول فتحة، فبنحفظهم مع التثبيت.
@@ -40,7 +40,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (/^\/konnasha(?:\/|$)/.test(url.pathname)) return;
+  /* كناشة والتطبيق الجديد /pa/ ليهم service worker بتاعهم — نسيبهم للشبكة */
+  if (/^\/(sawanih|konnasha|pa)(?:\/|$)/.test(url.pathname)) return;
 
   /* ملف بيتنزّل (APK أو ZIP أو PDF): يتساب للشبكة زي ما هو.
      من غير السطر ده، الضغط على لينك rafiq.apk والتطبيق متثبت كان بيرجّع

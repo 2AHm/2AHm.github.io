@@ -1,0 +1,84 @@
+.k-app{max-width:560px;margin:auto;padding-bottom:36px}
+.k-brand{display:flex;align-items:center;gap:9px;color:var(--ink);margin-bottom:10px;font-family:inherit;font-size:18.5px;font-weight:700;letter-spacing:0}
+.k-brand img{width:33px;height:33px;object-fit:cover;border-radius:9px}
+.k-brand b{width:auto;min-width:max-content;white-space:nowrap;font-weight:700;line-height:1.25}
+.k-app h1{margin:0}
+.k-tools{display:flex;gap:8px;flex-wrap:wrap;margin:13px 0}
+.k-tools .chip{min-height:38px}
+.k-find{min-height:0;height:45px}
+.k-settings-line{margin:10px 0}
+#kPinList .set-row button{flex:none}
+.k-tag{font-size:12px;color:var(--ink3)}
+.kv-closed .k-app,.kv-closed #editor,.kv-closed #sheetWrap,.kv-closed #toast,.kv-closed #autoNote,.kv-closed #saveWarn{display:none!important}
+.kv-gate{max-width:410px;margin:12vh auto 0;padding:26px;display:flex;flex-direction:column;gap:10px;color:var(--ink)}
+.kv-gate img{width:58px;height:58px;border-radius:14px}
+.kv-gate h1,.kv-gate p{margin:0}
+.kv-gate form{display:grid;gap:9px;margin-top:12px}
+.kv-gate input{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px;color:var(--ink);min-height:44px}
+.kv-msg{color:var(--ink2)}
+#kIntro{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#f2ebde;color:#4a3b2c;text-align:center;padding:max(22px,env(safe-area-inset-top)) 22px max(52px,env(safe-area-inset-bottom));opacity:1;transition:opacity 250ms ease-in}
+#kIntro.ki-out{opacity:0}
+.ki-showing{overflow:hidden}
+.ki-content{width:min(100%,390px);display:grid;justify-items:center;gap:26px}
+.ki-content img{border-radius:21px;box-shadow:0 12px 30px -20px rgba(60,45,28,.45)}
+.ki-lines{display:grid;gap:14px}
+.ki-lines p{margin:0;line-height:1.9}
+.ki-bsm{font-family:'Amiri',serif;font-size:clamp(23px,6vw,29px)}
+.ki-salawat{font-family:'Aref Ruqaa','Amiri',serif;font-size:clamp(19px,5vw,25px)}
+.ki-quote{font-family:'Amiri',serif;font-size:clamp(16px,4.6vw,21px);color:#665340}
+.ki-skip{position:absolute;inset-inline-end:18px;bottom:max(14px,env(safe-area-inset-bottom));min-height:44px;padding:7px 16px;border-radius:999px;border:1px solid #cdbda1;color:#60513e;font:inherit}
+
+
+/* ===== تمريرة تباين أقوى: نص باهت أغمق، أكبر درجة، وحدود كروت أوضح ===== */
+html[data-theme="day"]{--ink3:#62533E; --line:#B3A791; --line2:#B3A791}
+html[data-theme="night"]{--ink3:#A7A18D; --line:#4F5246; --line2:#4F5246}
+html[data-theme="cream"]{--ink3:#60584E; --line:#B5AB99; --line2:#B5AB99}
+html[data-theme="sand"]{--ink3:#5E523B; --line:#B3A38A; --line2:#B3A38A}
+html[data-theme="sage"]{--ink3:#525A47; --line:#A6AC9B; --line2:#A6AC9B}
+html[data-theme="dawn"]{--ink3:#655049; --line:#B6A39B; --line2:#B6A39B}
+html[data-theme="olive"]{--ink3:#54523A; --line:#A8A38E; --line2:#A8A38E}
+html[data-theme="ink"]{--ink3:#B7AFA1; --line:#5F5B53; --line2:#5F5B53}
+
+/* النص الباهت أكبر درجة (مش الصغير جدًا) */
+.k-tag{font-size:13px}
+.lib-num{font-size:13.5px}
+.zn-s{font-size:12px}
+.lib-by{font-size:12.5px}
+.screen-sub{font-size:13px}
+
+/* التاريخ الهجري والميلادي تحت عنوان القايمة */
+.k-date{font-size:12px; color:var(--ink3); margin:2px 2px 0; letter-spacing:.1px; line-height:1.8}
+.k-date b{font-weight:600; color:var(--ink2)}
+
+/* الخاطرة المثبّتة */
+.ec-pin{position:absolute; inset-inline-end:10px; top:10px; width:30px; height:30px; display:grid; place-items:center;
+  border-radius:9px; border:1px solid var(--line); background:var(--card); color:var(--ink3)}
+.ec-pin svg{width:15px; height:15px; stroke-width:1.7}
+.ec-pin.on{color:var(--accent-ink); border-color:var(--accent-ink); background:var(--accent-soft)}
+.k-pinbadge{display:inline-block; font-size:10.5px; padding:2px 7px; border-radius:8px; margin:0 0 4px;
+  background:var(--accent-soft); color:var(--accent-ink)}
+.lib-card.k-pinned{box-shadow:0 1px 2px rgba(59,56,51,.06), inset 0 0 0 1.5px var(--accent-ink)}
+
+/* أيام التذكير: شبكة تلفّ بدل ما تخرج برّه الشيت */
+.k-rem-days{display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:2px 0 10px}
+.k-rem-days .chip{font-size:11.5px; padding:7px 2px; text-align:center; justify-content:center; white-space:nowrap}
+.k-rem-days .chip.on{background:var(--accent-soft); color:var(--accent-ink); border-color:var(--accent-ink)}
+
+/* شريط الوسوم */
+.k-tagbar{display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 2px}
+.k-tagbar .chip{font-size:12px; padding:6px 11px}
+.k-tagbar .chip.on{background:var(--accent-soft); color:var(--accent-ink); border-color:var(--accent-ink)}
+/* مهمة + كارت */
+.k-taskbox{position:absolute; inset-inline-end:46px; top:10px; width:30px; height:30px; display:grid; place-items:center;
+  border-radius:9px; border:1px solid var(--line); background:var(--card); color:var(--ink3)}
+.k-taskbox svg{width:15px; height:15px; stroke-width:1.7}
+.k-taskbox:not(.on){opacity:.55}
+.k-taskbox.on{color:var(--accent-ink); border-color:var(--accent-ink); background:var(--accent-soft)}
+.k-taskbox.done{color:#fff; background:var(--accent-ink); border-color:var(--accent-ink)}
+.k-cardbtn{position:absolute; inset-inline-start:42px; bottom:8px; width:28px; height:28px; display:grid; place-items:center;
+  border-radius:8px; color:var(--ink3)}
+.k-cardbtn svg{width:15px; height:15px; stroke-width:1.6}
+.lib-card.k-done .lib-t{text-decoration:line-through; opacity:.55}
+.lib-card.k-done{opacity:.85}
+.k-wk-count{font-size:13px; color:var(--ink3); margin:2px 0 8px}
+.k-wk-row .sr-r{font-size:11.5px; color:var(--ink3)}
