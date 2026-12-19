@@ -3428,23 +3428,59 @@ function kSettings(){
     const trashRow=$('#kTrashRow',sh);if(trashRow)trashRow.onclick=()=>{try{kTrashSheet();}catch(e){}};
   });
 }
-const KPIN='konnasha-note-';let kTickBusy=false;
+function kPermHelp(){
+  openSheet(sheetHead('تفعيل الإشعارات','مرة واحدة من إعدادات المتصفح، وبعدها كل التذكيرات تشتغل.')+
+    '<p class="area-note">في كروم: دوس على أيقونة القفل (أو «ضبط») جنب عنوان الموقع ← «الإشعارات» ← «اسمح». أو من إعدادات كروم: إعدادات المواقع ← الإشعارات ← اسمح للموقع.</p>'+
+    '<p class="area-note">'+(kNativeOn()?'في التطبيق (APK) الإشعار مش محتاج إذن المتصفح أصلًا.':'لو مش عارف توصل، من إعدادات الموبايل: التطبيقات ← كروم ← الإشعارات ← اسمح.')+'</p>'+
+    '<div class="sheet-actions"><button class="btn" id="kPermTry" type="button">جرّب تاني</button><button class="btn ghost" id="kPermBack" type="button">رجوع</button></div>',sh=>{
+      $('#kPermBack',sh).onclick=closeSheet;
+      $('#kPermTry',sh).onclick=async()=>{
+        try{const p=Notification.permission==='default'?await Notification.requestPermission():Notification.permission;
+          if(p==='granted'){closeSheet();toast('الإشعارات اتفعّلت — ظبّط التذكير تاني');}
+          else{$('#kPermTry',sh).textContent='لسه مقفولة';}
+        }catch(e){}
+      };
+    });
+}
+const KPIN='konnasha-note-';
+/* جدولة التذكير على مستوى النظام (APK). الويب مبيضمنش إشعار والتطبيق مقفول. */
+function kNativeOn(){const a=window.AndroidReminder;return !!(a&&(typeof a.setAt==='function'||typeof a.set==='function'));}
+function kNativeSet(id,at,title,text){
+  const a=window.AndroidReminder;if(!a)return false;
+  try{
+    if(typeof a.setAt==='function'){return a.setAt(String(id),Number(at),String(title||''),String(text||''),'note')===true;}
+    if(typeof a.set==='function'){
+      const d=new Date(at);
+      return a.set(String(id),d.getHours(),d.getMinutes(),String(d.getDay()),String(title||''),String(text||''),'note')===true;
+    }
+  }catch(e){}
+  return false;
+}
+function kNativeCancel(id){const a=window.AndroidReminder;if(!a||typeof a.cancel!=='function')return;try{a.cancel(String(id));}catch(e){}}let kTickBusy=false;
 function kPinClock(t){return ar(new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}));}
-async function kReg(){const r=await navigator.serviceWorker.getRegistration(location.href);if(!r?.scope.endsWith(location.pathname.replace(/[^\/]*$/,''))||!r.active||!r.showNotification)throw new Error('worker');return r;}
+function kScopePath(){return location.pathname.replace(/[^\/]*$/,'');}
+async function kReg(){if(!('serviceWorker' in navigator))throw new Error('worker');const r=await navigator.serviceWorker.getRegistration(location.href);if(!r?.scope.endsWith(kScopePath())||!r.active||!r.showNotification)throw new Error('worker');return r;}
 async function kTick(){
-  if(kTickBusy||document.hidden||!window.Notification||Notification.permission!=='granted')return;kTickBusy=true;
+  if(kTickBusy||!window.Notification||Notification.permission!=='granted')return;kTickBusy=true;
   try{
     const r=await kReg(), live=await r.getNotifications(), active=new Map(live.map(n=>[n.tag,n]));
     for(const p of S.pins.slice()){
       const e=S.entries.find(x=>x.id===p.id), tag=KPIN+p.id, n=active.get(tag);
       if(!e||(p.until&&p.until<=Date.now())||(p.shown&&!n)){if(n)n.close();S.pins=S.pins.filter(x=>x!==p);saveNow();continue;}
+      if(p.native){continue;}
       if(!p.shown&&p.at<=Date.now()){
-        await r.showNotification(kv.header?'السوانح':titleOf(e).slice(0,80),{body:kv.header?'عندك خاطرة مثبّتة':entryText(e).slice(0,130),tag,silent:true,icon:'./icon-192.png',data:{id:e.id},actions:[{action:'unpin',title:'شيل التثبيت'}]});p.shown=true;saveNow();
+        await r.showNotification(kv.header?'السوانح':titleOf(e).slice(0,80),{body:kv.header?'عندك خاطرة مثبّتة':entryText(e).slice(0,130),tag,icon:'./icon-192.png',requireInteraction:false,data:{id:e.id},actions:[{action:'unpin',title:'شيل التثبيت'}]});p.shown=true;saveNow();
       }
     }
-  }finally{kTickBusy=false;}
+  }catch(e){}finally{kTickBusy=false;}
 }
-async function kUnpin(id){const r=await kReg();const list=await r.getNotifications({tag:KPIN+id});list.forEach(n=>n.close());S.pins=S.pins.filter(p=>p.id!==id);saveNow();}
+async function kUnpin(id){
+  kNativeCancel(id);
+  if(!kNativeOn()){
+    try{const r=await kReg();const list=await r.getNotifications({tag:KPIN+id});list.forEach(n=>n.close());}catch(e){}
+  }
+  S.pins=(S.pins||[]).filter(p=>p.id!==id);saveNow();
+}
 function kPinMenu(){
   openSheet(sheetHead('شريط الإشعارات','الإشعار قابل للمسح من الموبايل. التوقيت بيشتغل والسوانح مفتوحة؛ لو قفلتها ممكن يتأخر لحد ما تفتحها.')+'<div id="kPinList"></div>',sh=>{
     const box=$('#kPinList',sh);const paint=()=>{box.replaceChildren();S.entries.forEach(e=>{const p=S.pins.find(x=>x.id===e.id);const row=el('div','set-row');const title=el('bdi','sr-l');title.textContent=titleOf(e);const b=el('button','chip',p?(p.shown?'شيل التثبيت':'إلغاء · '+kPinClock(p.at)):'ثبّت');b.onclick=()=>p?kUnpin(e.id).then(paint).catch(()=>toast('مش قادر أشيل الإشعار.')):kPinWhen(e);row.append(title,b);box.append(row);});if(!S.entries.length)box.append(el('div','area-note','اكتب خاطرة الأول عشان تقدر تثبّتها.'));};
@@ -3452,19 +3488,51 @@ function kPinMenu(){
   });
 }
 function kPinWhen(e){
-  openSheet(sheetHead('ثبّت الخاطرة',titleOf(e))+'<label class="nf-label" for="kAt">تظهر إمتى؟ (سيبها فاضية لو دلوقتي)</label><input class="sheet-ta k-find" type="datetime-local" id="kAt"><label class="nf-label" for="kDur">تفضل قد إيه؟</label><select class="sel" id="kDur"><option value="0">لحد ما أشيلها</option><option value="1">ساعة</option><option value="3">٣ ساعات</option></select><p class="area-note">نص الخاطرة ممكن يظهر على شاشة القفل حسب إعدادات جهازك.</p><p class="area-note" id="kPinError" role="status"></p><div class="sheet-actions"><button class="btn" id="kPinSave">ثبّت</button><button class="btn ghost" id="kPinBack">رجوع</button></div>',sh=>{
+  const webOnly=!kNativeOn();
+  openSheet(sheetHead('ثبّت الخاطرة',titleOf(e))+'<label class="nf-label" for="kAt">تظهر إمتى؟ (سيبها فاضية لو دلوقتي)</label><input class="sheet-ta k-find" type="datetime-local" id="kAt"><label class="nf-label" for="kDur">تفضل قد إيه؟</label><select class="sel" id="kDur"><option value="0">لحد ما أشيلها</option><option value="1">ساعة</option><option value="3">٣ ساعات</option></select><p class="area-note">'+(webOnly?'في المتصفح الإشعار بيطلع والتطبيق مفتوح (أو في الخلفية شوية). التطبيق (APK) هو اللي يضمن التذكير والتطبيق مقفول.':'التذكير بيتجدول في التطبيق نفسه، وبيوصل حتى لو التطبيق مقفول أو الجهاز اتعمّل له إعادة تشغيل.')+' نص الخاطرة ممكن يظهر على شاشة القفل حسب إعدادات جهازك.</p><p class="area-note" id="kPinError" role="status"></p><div class="sheet-actions"><button class="btn" id="kPinSave">ثبّت</button><button class="btn ghost" id="kPinBack">رجوع</button></div>',sh=>{
     $('#kPinBack',sh).onclick=closeSheet;
     $('#kPinSave',sh).onclick=async()=>{
       const b=$('#kPinSave',sh), err=$('#kPinError',sh);b.disabled=true;
       try{
-        if(!window.Notification||!navigator.serviceWorker)throw new Error('unsupported');
+        const raw=$('#kAt',sh).value;
+        const isNow=!raw;
+        /* «دلوقتي» معناها يفكّره دلوقتي: في الويب فورًا، وفي التطبيق فورًا لو الجسر بيدعم،
+           وإلا أقرب جدولة ممكنة (دقيقة) لأن setAt بترفض الوقت اللي فاضل عليه أقل من ثانية */
+        let at=isNow?Date.now():($('#kAt',sh).valueAsDate?.valueOf()||Date.parse(raw));
+        const duration=+$('#kDur',sh).value;
+        if(!isNow&&!(at>0)){err.textContent='الميعاد مش مفهوم. جرّب تاني.';return;}
+        if(!isNow&&at<Date.now()-60000){err.textContent='اختار ميعاد لسه ما جاش.';return;}
+        /* مسار التطبيق: جدولة على مستوى النظام، مش محتاج إذن متصفح ولا service worker */
+        if(kNativeOn()){
+          const api=window.AndroidReminder||{};
+          const title=titleOf(e), body=entryText(e).slice(0,130);
+          let ok=false, immediate=false;
+          if(isNow&&typeof api.notifyNow==='function'){
+            try{ok=api.notifyNow(String(title),String(body),'note')===true;immediate=ok;}catch(x){ok=false;}
+          }
+          if(!ok){
+            const when=isNow?Date.now()+60000:at;
+            ok=kNativeSet(e.id,when,title,body);
+            if(ok&&isNow)at=when;
+          }
+          if(!ok){err.textContent='التطبيق مقدرش يجدول التذكير. جرّب وقت تاني أو من شاشة الإشعارات في الموبايل.';return;}
+          if(!S.pins.some(p=>p.id===e.id))S.pins.push({id:e.id,at,until:duration?at+duration*3600000:0,shown:true,native:true});
+          if(!saveNow()){err.textContent='مش قادر أحفظ التذكير.';return;}
+          closeSheet();toast(immediate?'التذكير وصلك دلوقتي':(isNow?'التذكير هيوصلك خلال دقيقة':'التذكير اتجدول في التطبيق'));return;
+        }
+        /* مسار الويب */
+        if(!window.Notification||!navigator.serviceWorker){err.textContent='الإشعارات مش مدعومة في المتصفح ده.';return;}
         const perm=Notification.permission==='default'?await Notification.requestPermission():Notification.permission;
-        if(perm!=='granted'){err.textContent='الإشعارات مش مسموح بيها. ممكن تفعّلها من إعدادات المتصفح.';return;}
-        await kReg();const at=($('#kAt',sh).valueAsDate?.valueOf()||Date.parse($('#kAt',sh).value))||Date.now(), duration=+$('#kDur',sh).value;
-        if($('#kAt',sh).value&&at<Date.now()-60000){err.textContent='اختار ميعاد لسه ما جاش.';return;}
+        if(perm!=='granted'){
+          err.textContent='الإشعارات مقفولة من المتصفح.';
+          const sb=$('#kPinSave',sh);if(sb){sb.textContent='فعّل الإشعارات';sb.onclick=()=>kPermHelp();}
+          return;
+        }
+        await kReg();
         const prev=S.pins.slice(); if(!S.pins.some(p=>p.id===e.id))S.pins.push({id:e.id,at,until:duration?at+duration*3600000:0,shown:false});
-        try{if(!saveNow())throw new Error('save');await kTick();}catch(e){S.pins=prev;saveNow();throw e;}closeSheet();toast('التذكير اتظبط');
-      }catch(e){err.textContent='الإشعار ما اتبعتش. جرّب من المتصفح بعد السماح بالإشعارات.';}finally{b.disabled=false;}
+        try{if(!saveNow())throw new Error('save');await kTick();}catch(x){S.pins=prev;saveNow();throw x;}
+        closeSheet();toast('التذكير اتظبط — هيوصل والتطبيق مفتوح أو في الخلفية');
+      }catch(x){err.textContent='التذكير ما اتبعتش. جرّب تاني.';}finally{b.disabled=false;}
     };
   });
 }
@@ -4076,7 +4144,9 @@ function kArchiveToggle(id){
 }
 function kTrash(id){
   const e=S.entries.find(x=>x.id===id);if(!e)return;
-  e.trashed=Date.now();e.archived=false;saveNow();renderEntries();toast('اتنقلت للسلة');
+  e.trashed=Date.now();e.archived=false;
+  try{if(S.pins&&S.pins.some(p=>p.id===id)){S.pins=S.pins.filter(p=>p.id!==id);if(typeof kNativeCancel==='function')kNativeCancel(id);}}catch(x){}
+  saveNow();renderEntries();toast('اتنقلت للسلة');
 }
 function kRestore(id){
   const e=S.entries.find(x=>x.id===id);if(!e)return;
@@ -4085,6 +4155,7 @@ function kRestore(id){
 function kEmptyTrash(){
   const gone=S.entries.filter(e=>e.trashed);
   if(!gone.length){toast('السلة فاضية');return;}
+  try{gone.forEach(e=>{if(typeof kNativeCancel==='function')kNativeCancel(e.id);});}catch(x){}
   S.entries=S.entries.filter(e=>!e.trashed);saveNow();renderEntries();toast('السلة اتفضّت');
 }
 function kTrashSheet(){
