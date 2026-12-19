@@ -3561,9 +3561,31 @@ function kBoot(unlocked){
   document.addEventListener('visibilitychange',()=>{if(document.hidden){flushSave();saveNow();}else{kDateLine();kRemTick();kPinsPaint();kTick().catch(()=>{});}});
   setInterval(()=>{kDateLine();kRemTick();kTick().catch(()=>{});},12000);
   window.addEventListener('beforeunload',flushSave);
-  if(location.hash==='#new=1'){history.replaceState(null,'',location.pathname);setTimeout(()=>{try{closeSheet();newEntry();}catch(e){}},500);}
+  if(location.hash.indexOf('new=1')>=0){
+    const qs=new URLSearchParams(location.hash.replace(/^#/,''));
+    const shared=qs.get('shared')==='1', pre=qs.get('t')||'';
+    history.replaceState(null,'',location.pathname);
+    setTimeout(async()=>{
+      try{
+        closeSheet();newEntry();
+        let txt=pre;
+        if(shared){try{const r=await fetch('./__shared',{cache:'reload'});if(r&&r.ok)txt=(await r.text())||txt;}catch(e){}}
+        if(txt)kFillNew(txt);
+      }catch(e){}
+    },500);
+  }
   if(location.hash.startsWith('#note=')){try{kOpenNote(decodeURIComponent(location.hash.slice(6)));}catch(e){}}
 }
+function kFillNew(txt){
+  try{
+    const box=$('#edText');if(!box)return;
+    box.innerHTML=String(txt).split(/\n+/).filter(x=>x.trim()).map(l=>'<p>'+esc(l)+'</p>').join('')||'<p></p>';
+    box.dispatchEvent(new Event('input',{bubbles:true}));
+    try{box.focus();}catch(e){}
+    toast('وصلت خاطرة من برّه — راجعها واحفظها');
+  }catch(e){}
+}
+
 /* كل رسم للقايمة بيرسم التثبيت كمان */
 const _kRenderEntries=renderEntries;
 renderEntries=function(){_kRenderEntries();try{kPinsPaint();}catch(e){}};

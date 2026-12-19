@@ -1,10 +1,31 @@
-const CACHE='konnasha-shell-f5c582522771';
+const CACHE='konnasha-shell-70c8e3a9cbe9';
 const ASSETS=["./", "./app.js", "./app.webmanifest", "./fonts/f01.ttf", "./fonts/f02.woff2", "./fonts/f03.woff2", "./fonts/f04.woff2", "./fonts/f05.woff2", "./fonts/f06.woff2", "./fonts/f07.woff2", "./fonts/f08.woff2", "./fonts/f09.woff2", "./fonts/f10.woff2", "./fonts/f11.woff2", "./fonts/f12.woff2", "./fonts/f13.woff2", "./fonts/f14.woff2", "./fonts/f15.woff2", "./fonts/f16.woff2", "./fonts/f17.woff2", "./fonts/f18.woff2", "./fonts/f19.woff2", "./fonts/f20.woff2", "./fonts/f21.woff2", "./fonts/f22.ttf", "./icon-192.png", "./icon-512.png", "./index.html", "./konnasha.css"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('konnasha-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
  const q=e.request,u=new URL(q.url), scope=new URL(self.registration.scope);
- if(q.method!=='GET'||u.origin!==scope.origin||!u.pathname.startsWith(scope.pathname))return;
+ if(u.origin!==scope.origin||!u.pathname.startsWith(scope.pathname))return;
+ /* مشاركة من تطبيق تاني (share target) */
+ if(q.method==='POST'&&u.pathname===scope.pathname+'share'){
+  e.respondWith((async()=>{
+   let t='';
+   try{const f=await q.formData();t=[f.get('title')||'',f.get('text')||'',f.get('url')||''].filter(Boolean).join('\n');}catch(_){}
+   try{const c=await caches.open(CACHE);await c.put('./__shared',new Response(t,{headers:{'Content-Type':'text/plain; charset=utf-8'}}));}catch(_){}
+   const to=new URL('./',scope);to.hash='new=1&shared=1';
+   return Response.redirect(to.href,303);
+  })());
+  return;
+ }
+ /* قراءة المشاركة مرة واحدة */
+ if(u.pathname===scope.pathname+'__shared'){
+  e.respondWith((async()=>{
+   const c=await caches.open(CACHE);const r=await c.match('./__shared');
+   if(!r)return new Response('',{status:404});
+   await c.delete('./__shared');return r;
+  })());
+  return;
+ }
+ if(q.method!=='GET')return;
  e.respondWith(caches.open(CACHE).then(c=>q.mode==='navigate'?c.match('./index.html').then(x=>x||fetch(q)):c.match(q).then(x=>x||fetch(q))));
 });
 self.addEventListener('notificationclick',e=>{
