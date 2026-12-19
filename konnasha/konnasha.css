@@ -44,3 +44,7 @@ html[data-theme="ink"]{--ink3:#B7AFA1; --line:#5F5B53; --line2:#5F5B53}
 .zn-s{font-size:12px}
 .lib-by{font-size:12.5px}
 .screen-sub{font-size:13px}
+
+/* التاريخ الهجري والميلادي تحت عنوان القايمة */
+.k-date{font-size:12px; color:var(--ink3); margin:2px 2px 0; letter-spacing:.1px; line-height:1.8}
+.k-date b{font-weight:600; color:var(--ink2)}

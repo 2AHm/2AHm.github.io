@@ -3033,7 +3033,7 @@ function kvSettings(){
   const secretBlock='<label class="nf-label" for="kvNew" id="kvNewLbl">اختار رمز من ٨ حروف أو أرقام على الأقل</label><input id="kvNew" class="sheet-ta k-find" type="password" minlength="8" required autocomplete="new-password"><label class="nf-label" for="kvAgain">اكتبه تاني</label><input id="kvAgain" class="sheet-ta k-find" type="password" minlength="8" required autocomplete="new-password">';
   const bioRow=locked?('<button class="set-row" id="kvBio" type="button"><span class="sr-l">'+(bio?'فتح بالبصمة شغّال':'شغّل فتح بالبصمة')+'</span><span class="sr-r"><span>'+(bio?'اقفل':'فعّل')+'</span></span></button>'):'';
   openSheet(sheetHead('حماية كناشة',locked?'الخواطر والمرفقات متشفّرة على الجهاز.':'الحماية اختيارية. اختار مفتاحك، ولو حبيت شغّل البصمة كمان.')+
-    (locked?'<button id="kvNow" class="set-row" type="button">اقفل كناشة دلوقتي</button><button id="kvChange" class="set-row" type="button">غيّر المفتاح</button>':'')+
+    (locked?'<button id="kvNow" class="set-row" type="button">اقفل كناشة دلوقتي</button><button id="kvChange" class="set-row" type="button">غيّر المفتاح</button><button id="kvOff" class="set-row" type="button">شيل القفل</button>':'')+
     methodRow+
     '<form id="kvForm">'+secretBlock+
     (locked&&!bio&&bioPossible?'<label class="nf-label" for="kvBioPass">مفتاحك الحالي (عشان تفعّل البصمة)</label><input id="kvBioPass" class="sheet-ta k-find" type="password" autocomplete="current-password">':'')+
@@ -3043,7 +3043,24 @@ function kvSettings(){
       const form=$('#kvForm',sh), out=$('#kvOut',sh), submit=$('button[type=submit]',form);
       let k=kind;
       $('#kvBack',sh).onclick=kSettings;
-      if(locked){$('#kvNow',sh).onclick=kvLock;const ch=$('#kvChange',sh);if(ch)ch.onclick=()=>{const i=$('#kvBioPass',sh);if(i){i.focus();}out.textContent='اكتب مفتاحك الحالي والمفتاح الجديد تحت، وبعدين دوس «غيّر المفتاح».';};}
+      if(locked){
+        $('#kvNow',sh).onclick=kvLock;
+        const off=$('#kvOff',sh);
+        if(off)off.onclick=()=>{
+          openSheet(sheetHead('شيل القفل','الخواطر والمرفقات هتفضل زي ما هي. القفل والبصمة بس هيتشالوا، والمفتاح هيتمسح من الجهاز.')
+            +'<label class="nf-label" for="kvOffPass">مفتاحك الحالي</label><input id="kvOffPass" class="sheet-ta k-find" type="password" autocomplete="current-password">'
+            +'<p class="area-note" id="kvOffOut" role="status"></p><div class="sheet-actions"><button class="btn" id="kvOffGo" type="button">شيل القفل</button><button class="btn ghost" id="kvOffBack" type="button">رجوع</button></div>',sh2=>{
+              $('#kvOffBack',sh2).onclick=kvSettings;
+              const go=$('#kvOffGo',sh2), msg=$('#kvOffOut',sh2), inp=$('#kvOffPass',sh2);
+              go.onclick=async()=>{
+                if(!inp.value){msg.textContent='اكتب مفتاحك الحالي الأول.';return;}
+                go.disabled=true;msg.textContent='بنفك التشفير…';
+                try{await kvDisable(inp.value);}
+                catch(e){msg.textContent='مقدرتش أشيل القفل. اتأكد من المفتاح.';go.disabled=false;}
+              };
+            });
+        };
+        const ch=$('#kvChange',sh);if(ch)ch.onclick=()=>{const i=$('#kvBioPass',sh);if(i){i.focus();}out.textContent='اكتب مفتاحك الحالي والمفتاح الجديد تحت، وبعدين دوس «غيّر المفتاح».';};}
       sh.querySelectorAll('#kvKind .chip').forEach(x=>{x.onclick=()=>{
         k=x.dataset.k;
         sh.querySelectorAll('#kvKind .chip').forEach(y=>y.classList.toggle('on',y===x));
@@ -3088,6 +3105,32 @@ function kvSettings(){
       };
     });
 }
+/* شيل القفل: بنفك تشفير كل حاجة ونرجعها عادية، والخواطر ما بتتمسحش */
+async function kvDisable(pass){
+  if(!kv.header||!kv.key)throw Error('locked');
+  kv.mutating=true;
+  let raw=null;
+  try{
+    raw=await kvOpen(await kvDerive(pass,kv.header.salt),kv.header.wrap,'passcode');
+    const aes=await kvAes(raw);
+    const state=JSON.parse(kvDec.decode(await kvOpen(aes,await kvRead(KV_STATE),'state')));
+    const names=(await kvKeys()).filter(k=>!kvReserved(k));
+    const plain=[];
+    for(const name of names){
+      const v=await kvRead(name);
+      if(!kvRecord(v)){plain.push([name,v]);continue;}
+      const bytes=await kvOpen(aes,v,'blob:'+name);
+      plain.push([name, v.type==='blob'?new Blob([bytes],{type:v.mime||''}):kvDec.decode(bytes)]);
+    }
+    await kvDirect(await idb(),os=>{for(const [k,v] of plain)os.put(v,k);os.delete(KV_STATE);os.delete(KV_HEADER);});
+    localStorage.setItem(KEY,JSON.stringify(state));
+    await kvBioDisable();
+    kv.header=null;kv.key=null;
+    try{await kvClearNotifs();}catch(e){}
+  } finally { if(raw)new Uint8Array(raw).fill(0); kv.mutating=false; }
+  location.reload();
+}
+
 async function kvLock(){
   if(!kv.header||kv.locking)return;
   kv.locking=true;document.documentElement.classList.add('kv-closed');
@@ -3366,17 +3409,40 @@ function kPinWhen(e){
   });
 }
 function kOpenNote(id){const n=S.entries.find(e=>e.id===id);if(n){if(ed.entry)closeEditor();closeSheet();switchNoteFolder(n.folderId);openEditor(n.id);}}
+/* ---------- سطر التاريخ: ميلادي وهجري (أم القرى) ---------- */
+const K_AR='٠١٢٣٤٥٦٧٨٩';
+const kNum=n=>String(n).replace(/[0-9]/g,d=>K_AR[+d]);
+function kHijri(d){
+  try{
+    const f=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'});
+    if(f.formatToParts){let day='',mon='',yr='';f.formatToParts(d).forEach(p=>{if(p.type==='day')day=p.value;if(p.type==='month')mon=p.value;if(p.type==='year')yr=p.value;});
+      if(day&&mon&&yr)return kNum(day)+' '+mon.replace(/هـ/g,'').trim()+' '+kNum(yr)+' هـ';}
+    return f.format(d);
+  }catch(e){return '';}
+}
+function kDateLine(){
+  const host=document.getElementById('kDate');if(!host)return;
+  const d=new Date();
+  const wd=(typeof WDAYS!=='undefined'&&WDAYS[d.getDay()])||'';
+  const mo=(typeof MONTHS!=='undefined'&&MONTHS[d.getMonth()])||'';
+  const greg=(wd?wd+' · ':'')+kNum(d.getDate())+' '+mo+' '+kNum(d.getFullYear());
+  const hij=kHijri(d);
+  host.textContent='';
+  host.appendChild(document.createTextNode(greg));
+  if(hij){host.appendChild(document.createTextNode(' · '));const b=document.createElement('b');b.textContent=hij;host.appendChild(b);}
+  host.dataset.day=String(d.getDate());
+}
 function kBoot(unlocked){
   if(!unlocked)S=load();document.documentElement.dataset.theme=S.settings.theme;Object.entries(FONTS).forEach(([id,f])=>{const o=el('option');o.value=id;o.textContent=f.name;$('#edFont').append(o);});
-  initInk();kBindEditor();renderEntries();getBlob('custombg').then(x=>{if(typeof x==='string')customBg=x;});
+  initInk();kBindEditor();kDateLine();renderEntries();getBlob('custombg').then(x=>{if(typeof x==='string')customBg=x;});
   $('[data-open-settings]').onclick=kSettings;$('#kSearch').onclick=kFind;$('#kPins').onclick=kPinMenu;$('#scrim').onclick=closeSheet;$('#saveWarnExport').onclick=kExport;
   if(!Array.isArray(S.pins))S.pins=[];
   document.addEventListener('click',e=>{const img=e.target.closest?.('img.eb-inline');if(img&&ed.entry){e.preventDefault();inlineImgSheet(img);}});
   $('#edFsDown').onclick=()=>bumpEntryFs(-1);$('#edFsUp').onclick=()=>bumpEntryFs(1);$('#edInlineImg').onclick=insertInlineImage;
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#sheetWrap').classList.contains('on'))closeSheet();else if(ed.entry)closeEditor();}});
   if(navigator.serviceWorker){navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(()=>kTick()).catch(()=>{});navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='konnasha-open')kOpenNote(e.data.id);});}
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){flushSave();saveNow();}else kTick().catch(()=>{});});
-  setInterval(()=>kTick().catch(()=>{}),12000);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){flushSave();saveNow();}else{kDateLine();kTick().catch(()=>{});}});
+  setInterval(()=>{kDateLine();kTick().catch(()=>{});},12000);
   window.addEventListener('beforeunload',flushSave);
   if(location.hash.startsWith('#note=')){try{kOpenNote(decodeURIComponent(location.hash.slice(6)));}catch(e){}}
 }
