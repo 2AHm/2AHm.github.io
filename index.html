@@ -810,13 +810,13 @@ html[data-theme="ink"] .page.p-custom .entry-text{text-shadow:0 1px 14px rgba(0,
 .lib-empty .em-title{display:block; color:var(--ink2); font-size:14.5px; margin-bottom:8px}
 
 /* ---------- القارئ ---------- */
-.reader{position:fixed; inset:0; z-index:70; background:var(--bg); display:none; flex-direction:column; overflow:hidden}
+.reader{position:fixed; inset:0; z-index:70; background:var(--bg); display:none; flex-direction:column; overflow:hidden; height:100dvh}
 .reader.on{display:flex; animation:fadeUp .22s var(--ease)}
-.rd-top{display:flex; align-items:center; gap:10px; padding:12px 14px 8px}
+.rd-top{display:flex; align-items:center; gap:8px; padding:8px 12px 6px; flex:none}
 .rd-top .back{flex:none; white-space:nowrap; display:inline-flex; align-items:center; gap:4px; color:var(--ink2); font-size:14px}
 .rd-top .back svg{width:18px; height:18px; stroke-width:1.7}
 .rd-title{flex:1; min-width:0; font-size:12px; color:var(--ink2); text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.rd-stage{flex:1; min-height:0; overflow:auto; padding:12px; display:flex; justify-content:center; align-items:flex-start; -webkit-overflow-scrolling:touch}
+.rd-stage{flex:1; min-height:0; overflow:auto; padding:8px; display:flex; justify-content:flex-start; align-items:flex-start; -webkit-overflow-scrolling:touch; touch-action:none; overscroll-behavior:contain}
 .rd-page{position:relative; background:#FBFAF5; border-radius:6px; box-shadow:0 8px 30px -18px rgba(0,0,0,.45); overflow:hidden; flex:none}
 .rd-page canvas{display:block; width:100%; height:auto}
 .rd-text{position:absolute; inset:0; overflow:hidden; z-index:2; line-height:1; opacity:1}
@@ -825,15 +825,18 @@ html[data-theme="ink"] .page.p-custom .entry-text{text-shadow:0 1px 14px rgba(0,
 html[data-theme="night"] .rd-text ::selection{background:rgba(131,152,112,.35)}
 .hl{position:absolute; z-index:1; background:rgba(214,164,74,.42); border-radius:2px; pointer-events:auto; cursor:pointer; box-shadow:0 0 0 1px rgba(198,152,84,.28)}
 .hl:active{background:rgba(198,152,84,.45)}
-.rd-hint{margin:0 16px 8px; padding:10px 13px; border-radius:12px; background:var(--accent-soft); color:var(--accent-ink);
-  font-size:12px; line-height:1.8}
+.rd-hint{margin:0 12px 4px; padding:6px 11px; border-radius:10px; background:var(--accent-soft); color:var(--accent-ink);
+  font-size:11.5px; line-height:1.65}
 .rd-hint b{float:left; font-weight:500; text-decoration:underline; text-underline-offset:3px}
 html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
-.rd-bottom{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 14px calc(10px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--bg2)}
+.rd-bar{flex:none; display:flex; align-items:center; gap:8px; padding:5px 12px calc(7px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--bg2)}
 .rd-nav{width:36px; height:36px; border-radius:50%; display:grid; place-items:center; color:var(--ink2); border:1px solid var(--line); flex:none}
 .rd-nav:disabled{opacity:.3}
 .rd-nav svg{width:17px; height:17px; stroke-width:1.6}
-.rd-count{font-size:13px; color:var(--ink3); min-width:64px; text-align:center}
+.rd-count{flex:1; font-size:12.5px; color:var(--ink3); text-align:center}
+.rd-tools-btn{flex:none; display:inline-flex; align-items:center; gap:5px; height:36px; padding:0 12px; border-radius:11px; border:1px solid var(--line); background:var(--card); color:var(--ink2); font-family:inherit; font-size:12px}
+.rd-tools-btn svg{width:17px; height:17px; stroke-width:1.7}
+.rd-tools-btn.on{background:var(--ink); color:var(--bg); border-color:var(--ink)}
 .rd-zoom{display:flex; align-items:center; gap:6px; font-size:11px; color:var(--ink3)}
 .rd-zbtn{width:30px; height:30px; border-radius:9px; display:grid; place-items:center; color:var(--ink2); border:1px solid var(--line); font-size:15px; line-height:1}
 /* التكبير في الشريط العلوي، مش تحت النص: سطر لوحده فوق الصفحة */
@@ -895,27 +898,30 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 
 
 /* ---------- أدوات القارئ ---------- */
-.rd-tools{display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); align-items:center; gap:6px; padding:8px 12px 0}
-.rd-tools.rd-view{padding-top:6px; padding-bottom:8px}
-.rd-tools.active{background:var(--accent-soft); border-radius:12px; margin:0 12px 6px; padding:6px 8px}
-.rd-tool{width:100%; height:34px; border-radius:10px; display:grid; place-items:center; color:var(--ink2); border:1px solid var(--line); background:var(--card)}
-.rd-tool svg{width:18px; height:18px; stroke-width:1.7}
+.rd-tools{position:absolute; inset-inline:8px; bottom:calc(58px + env(safe-area-inset-bottom)); z-index:9; padding:6px 12px 12px;
+  border:1px solid var(--line); border-radius:16px; background:var(--card); box-shadow:0 18px 40px -24px rgba(0,0,0,.55);
+  max-height:62%; overflow:auto; animation:fadeUp .16s var(--ease)}
+.rd-tools-grab{width:38px; height:4px; border-radius:99px; background:var(--line); margin:2px auto 8px}
+.rd-tools-grid{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px}
+.rd-tool{height:46px; border-radius:11px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  color:var(--ink2); border:1px solid var(--line); background:var(--bg2); font-family:inherit; font-size:10px; line-height:1}
+.rd-tool svg{width:17px; height:17px; stroke-width:1.7}
+.rd-tool span{white-space:nowrap}
 .rd-tool.on{background:var(--ink); color:var(--bg); border-color:var(--ink)}
-.rd-tool.rd-theme{grid-column:span 3; padding:0 11px; display:flex; gap:6px; font-size:11.5px; color:var(--ink2)}
-.rd-tool.rd-theme svg{width:16px; height:16px}
-.rd-tool.rd-theme span{white-space:nowrap}
-.rd-tsep{flex:none; width:1px; height:20px; background:var(--line); margin:0 3px}
-.rd-colors{grid-column:span 2; display:flex; gap:10px; align-items:center; justify-content:center; height:34px; border:1px solid var(--line); border-radius:10px; background:var(--card)}
-.rd-cdot{width:18px; height:18px; border-radius:50%; background:var(--c); border:2px solid transparent; box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.rd-colors{grid-column:1/-1; display:flex; gap:12px; align-items:center; justify-content:center; height:42px; border:1px solid var(--line); border-radius:11px; background:var(--bg2)}
+.rd-cdot{width:20px; height:20px; border-radius:50%; background:var(--c); border:2px solid transparent; box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
 .rd-cdot.on{border-color:var(--ink)}
-.reader.full .rd-top,.reader.full .rd-tools,.reader.full .rd-bottom,.reader.full .rd-hint{display:none}
+.rd-zoom{grid-column:1/-1; display:flex; align-items:center; justify-content:center; gap:12px; height:42px; border:1px solid var(--line); border-radius:11px; background:var(--bg2); font-size:12px; color:var(--ink2)}
+.rd-zoom .rd-zbtn{width:32px; height:32px; border-radius:9px; display:grid; place-items:center; color:var(--ink2); border:1px solid var(--line); background:var(--card); font-size:16px; line-height:1}
+.rd-inkcount{grid-column:1/-1; text-align:center; font-size:11px; color:var(--ink3); min-height:0}
+.reader.full .rd-top,.reader.full .rd-tools,.reader.full .rd-bar,.reader.full .rd-scrub,.reader.full .rd-hint{display:none}
 .reader.full .rd-stage{padding:2px}
 [hidden]{display:none !important}
 .rd-exit{position:absolute; top:calc(8px + env(safe-area-inset-top)); inset-inline-end:10px; z-index:6;
   width:36px; height:36px; border-radius:50%; display:grid; place-items:center;
   background:rgba(0,0,0,.42); color:#fff; backdrop-filter:blur(4px)}
 .rd-exit svg{width:18px; height:18px; stroke-width:1.9}
-.rd-rotwrap{position:relative; display:flex; flex:none; justify-content:center; align-items:flex-start}
+.rd-rotwrap{position:relative; display:flex; flex:none; justify-content:center; align-items:flex-start; margin:auto; will-change:transform}
 .rd-page.rot{transform-origin:center center; will-change:transform}
 .rd-inkcount{grid-column:1/-1; justify-self:start; font-size:10.5px; color:var(--ink3); padding:2px 2px 0; white-space:nowrap}
 .rd-inkcount:empty{display:none}
@@ -1784,7 +1790,7 @@ body.warm-read .crd-here-t{color:#B8A78F}
 .crd-posb svg{width:13px; height:13px}
 .crd-zoom{display:flex; gap:5px; align-items:center}
 .crd-zoom .crd-fsb{min-width:30px; height:30px; padding:0 6px; font-size:11.5px; border-radius:9px; opacity:.85}
-.rd-scrub{position:relative; padding:10px 18px 2px; touch-action:none}
+.rd-scrub{flex:none;position:relative; padding:10px 18px 2px; touch-action:none}
 .rd-scrub input[type=range]{-webkit-appearance:none; appearance:none; width:100%; height:26px; background:transparent; margin:0; display:block}
 .rd-scrub input[type=range]::-webkit-slider-runnable-track{height:6px; border-radius:99px; background:var(--line)}
 .rd-scrub input[type=range]::-moz-range-track{height:6px; border-radius:99px; background:var(--line)}
@@ -2347,50 +2353,58 @@ body.warm-read .crd-here-t{color:#B8A78F}
   <button class="rd-exit" id="rdExit" hidden aria-label="اقفل ملء الشاشة">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
   </button>
-  <div class="rd-tools" id="rdTools">
-    <button class="rd-tool" data-tool="pen" aria-label="قلم">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4.2-1.1L19 8.1a2.2 2.2 0 0 0-3.1-3.1L5.1 15.8z"></path><path d="M15.2 5.6l3.2 3.2"></path></svg>
-    </button>
-    <button class="rd-tool" data-tool="mark" aria-label="هايلايتر">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18.5h5.5L19 10l-4-4-8.5 8.5z"></path><path d="M3.5 21.5h13"></path></svg>
-    </button>
-    <button class="rd-tool" data-tool="erase" aria-label="ممحاة">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 16.2l7.4-7.4 6.4 6.4-3.6 3.6H8.2z"></path><path d="M3.5 21.5h17"></path></svg>
-    </button>
-    <div class="rd-colors">
-      <button class="rd-cdot" data-c="#C0392B" style="--c:#C0392B" aria-label="أحمر"></button>
-      <button class="rd-cdot" data-c="#1F6FEB" style="--c:#1F6FEB" aria-label="أزرق"></button>
-      <button class="rd-cdot" data-c="#2E7D4F" style="--c:#2E7D4F" aria-label="أخضر"></button>
-      <button class="rd-cdot" data-c="#C89A54" style="--c:#C89A54" aria-label="ذهبي"></button>
+  <div class="rd-tools" id="rdTools" hidden>
+    <div class="rd-tools-grab"></div>
+    <div class="rd-tools-grid">
+      <button class="rd-tool" data-tool="pen" aria-label="قلم">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4.2-1.1L19 8.1a2.2 2.2 0 0 0-3.1-3.1L5.1 15.8z"></path><path d="M15.2 5.6l3.2 3.2"></path></svg>
+        <span>قلم</span>
+      </button>
+      <button class="rd-tool" data-tool="mark" aria-label="هايلايتر">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18.5h5.5L19 10l-4-4-8.5 8.5z"></path><path d="M3.5 21.5h13"></path></svg>
+        <span>هايلايتر</span>
+      </button>
+      <button class="rd-tool" data-tool="erase" aria-label="ممحاة">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 16.2l7.4-7.4 6.4 6.4-3.6 3.6H8.2z"></path><path d="M3.5 21.5h17"></path></svg>
+        <span>ممحاة</span>
+      </button>
+      <button class="rd-tool" id="rdUndo" aria-label="تراجع">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 7.5H5v4.5"></path><path d="M5 12a7.5 7.5 0 1 1 2.4 5.4"></path></svg>
+        <span>تراجع</span>
+      </button>
+      <div class="rd-colors">
+        <button class="rd-cdot" data-c="#C0392B" style="--c:#C0392B" aria-label="أحمر"></button>
+        <button class="rd-cdot" data-c="#1F6FEB" style="--c:#1F6FEB" aria-label="أزرق"></button>
+        <button class="rd-cdot" data-c="#2E7D4F" style="--c:#2E7D4F" aria-label="أخضر"></button>
+        <button class="rd-cdot" data-c="#C89A54" style="--c:#C89A54" aria-label="ذهبي"></button>
+      </div>
+      <button class="rd-tool" id="rdMarks" aria-label="العلامات">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"></path></svg>
+        <span>العلامات</span>
+      </button>
+      <button class="rd-tool" id="rdPtheme" aria-label="ثيم الصفحة">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"></circle><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none"></path></svg>
+        <span id="rdPthemeLbl">نهاري</span>
+      </button>
+      <button class="rd-tool" id="rdRot" aria-label="تدوير">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.3"></path><path d="M20 5v6h-6"></path></svg>
+        <span>تدوير</span>
+      </button>
+      <button class="rd-tool" id="rdFull" aria-label="ملء الشاشة">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5"></path><path d="M20 15v5h-5"></path><path d="M15 4h5v5"></path><path d="M9 20H4v-5"></path></svg>
+        <span>ملء الشاشة</span>
+      </button>
+      <button class="rd-tool" id="rdSound" aria-label="صوت">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10v4h3l4 3V7L8 10z"></path><path d="M16.5 9.5a4 4 0 0 1 0 5"></path><path d="M18.8 7a7 7 0 0 1 0 10"></path></svg>
+        <span>صوت</span>
+      </button>
+      <div class="rd-zoom">
+        <button class="rd-zbtn" id="rdZoomOut" aria-label="تصغير">−</button>
+        <span id="rdZoomLbl">١٠٠٪</span>
+        <button class="rd-zbtn" id="rdZoomIn" aria-label="تكبير">+</button>
+      </div>
+      <span class="rd-inkcount" id="rdInkCount"></span>
     </div>
-    <button class="rd-tool" id="rdMarks" aria-label="العلامات والتظليلات">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"></path></svg>
-    </button>
-    <button class="rd-tool" id="rdUndo" aria-label="تراجع">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 7.5H5v4.5"></path><path d="M5 12a7.5 7.5 0 1 1 2.4 5.4"></path></svg>
-    </button>
-    <span class="rd-inkcount" id="rdInkCount"></span>
-  </div>
-  <div class="rd-tools rd-view" id="rdView">
-    <button class="rd-tool rd-theme" id="rdPtheme" aria-label="ثيم الصفحة">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"></circle><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none"></path></svg>
-      <span id="rdPthemeLbl">نهاري</span>
-    </button>
-    <button class="rd-tool" id="rdFull" aria-label="ملء الشاشة">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5"></path><path d="M20 15v5h-5"></path><path d="M15 4h5v5"></path><path d="M9 20H4v-5"></path></svg>
-    </button>
-    <button class="rd-tool" id="rdRot" aria-label="تدوير الصفحة">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.3"></path><path d="M20 5v6h-6"></path></svg>
-    </button>
-    <div class="rd-zoom rd-zoom-top">
-      <button class="rd-zbtn" id="rdZoomOut" aria-label="تصغير">−</button>
-      <span id="rdZoomLbl">١٠٠٪</span>
-      <button class="rd-zbtn" id="rdZoomIn" aria-label="تكبير">+</button>
-    </div>
-    <button class="rd-tool" id="rdSound" aria-label="صوت التقليب">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10v4h3l4 3V7L8 10z"></path><path d="M16.5 9.5a4 4 0 0 1 0 5"></path><path d="M18.8 7a7 7 0 0 1 0 10"></path></svg>
-    </button>
-    
   </div>
   <div class="rd-stage" id="rdStage">
     <div class="rd-rotwrap" id="rdRotWrap">
@@ -2406,13 +2420,17 @@ body.warm-read .crd-here-t{color:#B8A78F}
     <div class="rd-bubble" id="rdBubble" hidden>١</div>
     <input type="range" id="rdRange" min="1" max="1" value="1" step="1" aria-label="موضع القراءة في الكتاب" dir="ltr">
   </div>
-  <div class="rd-bottom">
+  <div class="rd-bar" id="rdBar">
     <button class="rd-nav" id="rdNext" aria-label="التالي">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>
     </button>
     <div class="rd-count" id="rdCount">١ / ١</div>
     <button class="rd-nav" id="rdPrev" aria-label="السابق">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+    </button>
+    <button class="rd-tools-btn" id="rdToolsBtn" aria-expanded="false" aria-controls="rdTools">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M4 12h16M4 17h7"></path><circle cx="18" cy="7" r="2"></circle><circle cx="14" cy="17" r="2"></circle></svg>
+      <span>أدوات</span>
     </button>
   </div>
 </div>
@@ -5177,6 +5195,7 @@ window.addEventListener('orientationchange', rdRefit);
 
 var rdFromScreen = 's-read';
 function closeReader() {
+  try { if (typeof window.rdToolsClose === 'function') window.rdToolsClose(); } catch (e) {}
   $('#reader').classList.remove('on');
   $('#reader').setAttribute('aria-hidden', 'true');
   document.body.style.overflow = '';
@@ -5332,6 +5351,13 @@ function showHlHint() {
       try { localStorage.setItem('rafiq.hlHint', '1'); } catch (e) {}
     });
   }
+  /* السطر ده مش سطر دائم: بيقعد شويّة وبعدها يسيب الصفحة */
+  if (!showHlHint.t) showHlHint.t = setTimeout(() => {
+    showHlHint.t = null;
+    if (h.hidden) return;
+    h.hidden = true;
+    try { localStorage.setItem('rafiq.hlHint', '1'); } catch (e) {}
+  }, 7000);
 }
 
 /* --- التظليل --- */
@@ -11072,12 +11098,15 @@ function rdTurnBind() {
   if (!stage || stage.__turnBound) return;
   stage.__turnBound = 1;
   let sx = 0, sy = 0, st = 0, moved = false, touch = false, hadSel = false;
+  let sheetWasOpen = false;
   stage.addEventListener('pointerdown', function (e) {
     if (AN.mode) return;
     sx = e.clientX; sy = e.clientY; st = Date.now(); moved = false;
     touch = (e.pointerType === 'touch' || e.pointerType === 'pen');
     const s0 = window.getSelection();
     hadSel = !!(s0 && !s0.isCollapsed);
+    const sh = document.getElementById('rdTools');
+    sheetWasOpen = !!(sh && !sh.hidden);
   });
   stage.addEventListener('pointermove', function (e) {
     if (AN.mode) return;
@@ -11085,7 +11114,14 @@ function rdTurnBind() {
   });
   stage.addEventListener('pointerup', function (e) {
     if (AN.mode) return;
+    /* لمسة بتقفل الأدوات، أو الصفحة مكبّرة: مش قلب صفحة */
+    if (sheetWasOpen) return;
+    if (rdScale > 1.02) return;
+    const selNow = window.getSelection();
+    if (selNow && !selNow.isCollapsed) return;
+    if (hlPending) return;
     const dx = e.clientX - sx, dy = e.clientY - sy, dt = Date.now() - st;
+    if (dt > 500) return;
     if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4 && dt < 900 && !hadSel) {
       try { window.getSelection().removeAllRanges(); } catch (e2) {}
       rdTurn(dx < 0 ? 1 : -1);
@@ -11116,8 +11152,10 @@ function rdTurnBind() {
   }, { passive: true });
   stage.addEventListener('touchend', function (e) {
     if (AN.mode || !e.changedTouches || !e.changedTouches.length) return;
+    if (rdScale > 1.02 || hlPending) return;
     const dy = e.changedTouches[0].clientY - ty0, dx = e.changedTouches[0].clientX - tx0;
     const dt = Date.now() - tt0;
+    if (dt > 500) return;
     const sel = window.getSelection();
     if (sel && !sel.isCollapsed) return;
     if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 1.5 && dt < 900) {
@@ -20322,16 +20360,97 @@ function bind() {
   });
   $('#hlFloat').addEventListener('click', saveHighlight);
   document.addEventListener('selectionchange', onSelectionChange);
+  /* الأدوات: قايمة بتفتح وتقفل، والشريط اللي تحت بيفضل صغير */
   (function () {
-    const st = $('#rdStage');
-    let x0 = null;
-    st.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
-    st.addEventListener('touchend', e => {
-      if (x0 === null) return;
-      const dx = e.changedTouches[0].clientX - x0;
-      x0 = null;
-      if (Math.abs(dx) > 60) renderPage(dx > 0 ? rdPageNum - 1 : rdPageNum + 1);
+    const btn = $('#rdToolsBtn'), sheet = $('#rdTools');
+    if (!btn || !sheet) return;
+    const close = () => { if (sheet.hidden) return; sheet.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+    const open = () => { if (!sheet.hidden) return; sheet.hidden = false; btn.setAttribute('aria-expanded', 'true'); };
+    window.rdToolsClose = close;
+    btn.addEventListener('click', (ev) => { ev.stopPropagation(); if (sheet.hidden) open(); else close(); });
+    sheet.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button');
+      if (!b) return;
+      if (b.classList.contains('rd-zbtn') || b.classList.contains('rd-cdot')) return;
+      setTimeout(close, 0);
+    });
+    document.addEventListener('click', (ev) => {
+      if (sheet.hidden) return;
+      if (sheet.contains(ev.target) || ev.target.closest('#rdToolsBtn')) return;
+      close();
+    });
+    try {
+      new MutationObserver(() => btn.classList.toggle('on', sheet.classList.contains('active')))
+        .observe(sheet, { attributes: true, attributeFilter: ['class'] });
+    } catch (e) {}
+  })();
+
+  /* التكبير بالإصبعين والسحب بإصبع واحد: بيتحركوا مع الصوابع بالظبط */
+  (function () {
+    const st = $('#rdStage'), wrap = $('#rdRotWrap');
+    if (!st || !wrap) return;
+    let mode = null, base = null, pinch0 = 0, k0 = 1, kLive = 1, focal = null;
+    const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const clamp = k => Math.max(0.7, Math.min(2.6, k));
+    const wrapLeft = () => wrap.getBoundingClientRect().left;
+    st.addEventListener('touchstart', e => {
+      if (AN.mode) { mode = null; return; }
+      if (e.touches.length === 1) {
+        mode = 'pan';
+        base = { x: e.touches[0].clientX, y: e.touches[0].clientY, l: st.scrollLeft, t: st.scrollTop };
+        return;
+      }
+      if (e.touches.length === 2) {
+        mode = 'pinch';
+        pinch0 = dist(e.touches); if (!pinch0) { mode = null; return; }
+        k0 = rdScale; kLive = k0;
+        const r = st.getBoundingClientRect();
+        const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        focal = { x: cx - r.left, y: cy - r.top };
+        base = { l: st.scrollLeft, t: st.scrollTop, left: wrapLeft(), top: wrap.getBoundingClientRect().top };
+        wrap.style.transformOrigin = '0 0';
+      }
     }, { passive: true });
+    st.addEventListener('touchmove', e => {
+      if (mode === 'pan' && e.touches.length === 1) {
+        e.preventDefault();
+        st.scrollLeft = base.l - (e.touches[0].clientX - base.x);
+        st.scrollTop = base.t - (e.touches[0].clientY - base.y);
+        return;
+      }
+      if (mode === 'pinch' && e.touches.length === 2) {
+        e.preventDefault();
+        const s = clamp(k0 * dist(e.touches) / pinch0) / k0;
+        kLive = k0 * s;
+        wrap.style.transform = 'scale(' + s + ')';
+        /* بنخلّي النقطة اللي بين الصوابع ثابتة في مكانها */
+        const wantLeft = focal.x - (focal.x - base.left) * s;
+        const wantTop = focal.y - (focal.y - base.top) * s;
+        st.scrollLeft = base.l - (wantLeft - base.left);
+        st.scrollTop = base.t - (wantTop - base.top);
+      }
+    }, { passive: false });
+    const settle = () => {
+      if (mode === 'pinch') {
+        const k = +clamp(kLive).toFixed(2);
+        const s = k / k0;
+        wrap.style.transform = '';
+        if (Math.abs(k - rdScale) >= 0.02) {
+          const f = focal, b = base;
+          rdScale = k;
+          Promise.resolve(renderPage(rdPageNum)).then(() => {
+            const wantLeft = f.x - (f.x - b.left) * s;
+            const wantTop = f.y - (f.y - b.top) * s;
+            st.scrollLeft = b.l - (wantLeft - b.left);
+            st.scrollTop = b.t - (wantTop - b.top);
+          }).catch(() => {});
+        }
+      }
+      mode = null; base = null; pinch0 = 0;
+    };
+    st.addEventListener('touchend', e => { if (e.touches.length < 2) settle(); }, { passive: true });
+    st.addEventListener('touchcancel', settle, { passive: true });
   })();
 
   // لوحة المفاتيح: خروج من المحرر
