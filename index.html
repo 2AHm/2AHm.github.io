@@ -908,6 +908,34 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .week-entry .we-t small{font-size:11.5px; color:var(--ink3)}
 .week-entry .we-go{color:var(--ink3); flex:none; display:grid; place-items:center}
 .week-entry .we-go svg{width:16px; height:16px; stroke-width:1.8}
+
+/* ---------- كارت الجدول المختصر في الواجهة الأولى ---------- */
+.wk-home{display:block; width:100%; margin:16px 0 4px; padding:12px 14px 11px; border:1px solid var(--line);
+  border-radius:16px; background:var(--card); font-family:inherit; color:var(--ink); text-align:right;
+  cursor:pointer; -webkit-tap-highlight-color:transparent; box-shadow:0 1px 2px rgba(59,56,51,.04)}
+.wk-home:active{background:var(--accent-soft)}
+.wk-home .wh-top{display:flex; align-items:center; gap:8px}
+.wk-home .wh-lbl{font-size:12px; font-weight:600; color:var(--accent-ink); letter-spacing:.3px}
+.wk-home .wh-count{flex:1; font-size:11.5px; color:var(--ink3)}
+.wk-home .wh-go{flex:none; font-size:16px; line-height:1; color:var(--ink3)}
+.wk-home .wh-focus{margin-top:7px; font-size:12.5px; color:var(--ink2); line-height:1.7}
+.wk-home .wh-focus i{font-style:normal; color:var(--ink3); font-size:11.5px}
+.wk-home .wh-focus b{font-weight:600; color:var(--ink)}
+.wk-home .wh-rows{margin-top:7px; display:flex; flex-direction:column}
+.wk-home .wh-row{display:flex; align-items:baseline; gap:8px; padding:3.5px 0}
+.wk-home .wh-row + .wh-row{border-top:1px solid var(--line)}
+.wk-home .wh-time{flex:none; min-width:78px; font-size:11.5px; color:var(--ink3);
+  font-variant-numeric:tabular-nums; letter-spacing:.2px}
+.wk-home .wh-plus{font-style:normal; font-size:9.5px; color:var(--ink3); vertical-align:super; line-height:0; margin-inline-start:1px}
+.wk-home .wh-name{flex:1; min-width:0; font-size:13px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.wk-home .wh-tag{flex:none; font-size:10.5px; padding:2px 7px; border-radius:8px; background:var(--accent-soft); color:var(--accent-ink)}
+.wk-home .wh-row.past .wh-name,.wk-home .wh-row.past .wh-time{color:var(--ink3); opacity:.7}
+.wk-home .wh-row.busy .wh-name{color:var(--ink3); font-weight:400}
+.wk-home .wh-row.now .wh-time{color:var(--accent-ink)}
+.wk-home .wh-row.now .wh-name{font-weight:600}
+.wk-home .wh-more{margin-top:6px; font-size:11.5px; color:var(--ink3)}
+.wk-home .wh-empty{margin-top:9px; font-size:12.5px; color:var(--ink3); line-height:1.9}
+.wk-home .wh-empty b{font-weight:600; color:var(--accent-ink)}
 #s-week{padding:0 0 calc(96px + env(safe-area-inset-bottom))}
 #s-week .top{padding:20px 16px 6px; align-items:center}
 .week-chips{display:flex; gap:8px; padding:2px 16px 8px; overflow-x:auto; overflow-y:hidden}
@@ -1973,6 +2001,7 @@ body.warm-read .crd-here-t{color:#B8A78F}
 
     <div class="home-main">
     <div id="todayMain"></div>
+    <div id="todayWeek"></div>
     <div id="todayBank"></div>
     <div id="todayRows"></div>
     <div class="quote-page" id="quotePage" style="display:none">
@@ -2972,6 +3001,8 @@ function renderHome() {
   renderTogether();
   renderQuote(false);
   renderSuggestion();
+  /* كارت الجدول المختصر: بيتحدّث مع كل دخول للواجهة الأولى */
+  if (typeof renderWeekCard === 'function') { try { renderWeekCard(); } catch (e) {} }
 }
 
 function suggestionToday() {
@@ -19958,6 +19989,7 @@ var WK_CADS = [
   { k: 'days', n: 'أيام محددة' }
 ];
 var wkStart = null;
+var wkBackTo = 'plans';   /* الجدول بيرجع للشاشة اللي اتفتح منها */
 
 function weekData() {
   if (!S.week || typeof S.week !== 'object') S.week = {};
@@ -20489,11 +20521,119 @@ function weekShift(n) {
   renderWeek();
 }
 
+/* ---------- كارت الجدول المختصر في الواجهة الأولى ----------
+   أهم حاجة في اليوم + بلوكات النهاردة بترتيب وقتها، والضغط عليه يفتح الجدول. */
+function wkCardCount(n) {
+  if (n === 1) return 'بلوك';
+  if (n === 2) return 'بلوكين';
+  if (n <= 10) return 'بلوكات';
+  return 'بلوك';
+}
+function wkCardTime(x) {
+  if (x.b.part) { var p = wkPart(x.b.part); if (p) return p.n; }
+  return wkHHMM(x.start) + ' – ' + wkHHMM(x.end);
+}
+/* نفس وقت البلوك، وبعلامة صغيرة لو نهايته بعد منتصف الليل */
+function wkCardTimeNode(x) {
+  var sp = el('span', 'wh-time');
+  if (x.b.part) {
+    var p = wkPart(x.b.part);
+    sp.textContent = p ? p.n : '';
+    return sp;
+  }
+  sp.appendChild(document.createTextNode(wkCardTime(x)));
+  if (x.end > 1440) {
+    var pl = el('i', 'wh-plus', '+');
+    pl.title = 'بعد منتصف الليل';
+    sp.appendChild(pl);
+  }
+  return sp;
+}
+function wkCardItems(d) {
+  var i = (d.getDay() + 1) % 7, key = weekKeyOf(d);
+  var nowMin = d.getHours() * 60 + d.getMinutes();
+  var out = [];
+  /* بلوك امبارح اللي لسه مكمّل بعد منتصف الليل وواقف دلوقتي */
+  var y = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
+  wkBlocksFor((y.getDay() + 1) % 7, y, weekKeyOf(y)).forEach(function (x) {
+    if (x.end > 1440 && nowMin < x.end - 1440) out.push({ b: x.b, start: x.start, end: x.end, tail: true, st: 'now' });
+  });
+  var running = {};
+  out.forEach(function (x) { running[x.b.id] = true; });
+  wkBlocksFor(i, d, key).forEach(function (x) {
+    /* بلوك شغّال دلوقتي من امبارح: بيتعرض مرة واحدة بس، مش هو وهو */
+    if (running[x.b.id]) return;
+    var st = 'next';
+    if (x.end > 1440 ? nowMin >= x.start : nowMin >= x.end) st = 'past';
+    if (nowMin >= x.start && (x.end > 1440 || nowMin < x.end)) st = 'now';
+    out.push({ b: x.b, start: x.start, end: x.end, tail: false, st: st });
+  });
+  out.sort(function (p, q) {
+    if (p.tail !== q.tail) return p.tail ? -1 : 1;
+    return p.start - q.start;
+  });
+  return out;
+}
+function renderWeekCard() {
+  var host = $('#todayWeek');
+  if (!host) return;
+  var d = new Date(), i = (d.getDay() + 1) % 7;
+  var wd = weekData();
+  var items = wkCardItems(d);
+  var focus = (wd.focus[String(i)] || []).filter(function (x) { return !!x; });
+  var live = items.filter(function (x) { return x.b.kind !== 'busy'; }).length;
+  host.innerHTML = '';
+  var card = el('button', 'wk-home');
+  card.type = 'button';
+  card.setAttribute('aria-label', 'الجدول الأسبوعي');
+  var top = el('div', 'wh-top');
+  top.appendChild(el('span', 'wh-lbl', 'الجدول · النهاردة'));
+  top.appendChild(el('span', 'wh-count', live ? (ar(live) + ' ' + wkCardCount(live)) : ''));
+  top.appendChild(el('span', 'wh-go', '‹'));
+  card.appendChild(top);
+  if (focus.length) {
+    var fl = el('div', 'wh-focus');
+    fl.appendChild(el('i', '', 'الأهم: '));
+    fl.appendChild(el('b', '', focus.slice(0, 2).join(' · ')));
+    card.appendChild(fl);
+  }
+  if (!items.length) {
+    var em = el('div', 'wh-empty');
+    em.appendChild(document.createTextNode('مفيش حاجة متحجزة النهاردة.'));
+    em.appendChild(el('br'));
+    em.appendChild(el('b', '', 'رتّب يومك في الجدول'));
+    card.appendChild(em);
+  } else {
+    var rows = el('div', 'wh-rows');
+    /* الكارت بيوري ٤ سطور: الجاي أهم من اللي فات، فبنبدأ من اللي شغّال
+       دلوقتي (وسطر واحد قبله للسياق) بدل أول اليوم */
+    var cap = 4, start = 0;
+    if (items.length > cap) {
+      var k = 0;
+      while (k < items.length && items[k].st === 'past') k++;
+      start = k > 1 ? k - 1 : 0;
+      if (start + cap > items.length) start = Math.max(0, items.length - cap);
+    }
+    var shown = items.slice(start, start + cap), rest = items.length - shown.length;
+    shown.forEach(function (x) {
+      var r = el('div', 'wh-row' + (x.st === 'now' ? ' now' : (x.st === 'past' ? ' past' : '')) + (x.b.kind === 'busy' ? ' busy' : ''));
+      r.appendChild(wkCardTimeNode(x));
+      r.appendChild(el('span', 'wh-name', x.b.title || (x.b.kind === 'busy' ? 'محجوز' : 'بلوك')));
+      if (x.st === 'now') r.appendChild(el('span', 'wh-tag', 'دلوقتي'));
+      rows.appendChild(r);
+    });
+    card.appendChild(rows);
+    if (rest > 0) card.appendChild(el('div', 'wh-more', 'و' + ar(rest) + ' كمان'));
+  }
+  card.addEventListener('click', function () { wkBackTo = 'home'; showScreen('week'); });
+  host.appendChild(card);
+}
+
 whenDomReady(function weekBind() {
   var open = $('#openWeek');
-  if (open) open.addEventListener('click', function () { showScreen('week'); });
+  if (open) open.addEventListener('click', function () { wkBackTo = 'plans'; showScreen('week'); });
   var back = $('#weekBack');
-  if (back) back.addEventListener('click', function () { showScreen('plans'); });
+  if (back) back.addEventListener('click', function () { var to = wkBackTo; wkBackTo = 'plans'; showScreen(to); });
   var add = $('#weekAdd');
   if (add) add.addEventListener('click', function () {
     var now = new Date();
