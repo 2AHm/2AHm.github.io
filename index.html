@@ -899,6 +899,52 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .hl-book{font-size:12.5px; color:var(--accent-ink); margin-bottom:4px}
 
 
+/* ---------- الجدول الأسبوعي ---------- */
+.week-entry{width:100%; display:flex; align-items:center; gap:10px; padding:12px 14px; margin:12px 0 0; border:1px solid var(--line); border-radius:14px; background:var(--card); font-family:inherit; text-align:right; color:var(--ink)}
+.week-entry .we-ic{width:34px; height:34px; border-radius:10px; display:grid; place-items:center; background:var(--accent-soft); color:var(--accent-ink); flex:none}
+.week-entry .we-ic svg{width:18px; height:18px; stroke-width:1.7}
+.week-entry .we-t{flex:1; display:flex; flex-direction:column; gap:2px}
+.week-entry .we-t b{font-size:14px; font-weight:600}
+.week-entry .we-t small{font-size:11.5px; color:var(--ink3)}
+.week-entry .we-go{color:var(--ink3); flex:none; display:grid; place-items:center}
+.week-entry .we-go svg{width:16px; height:16px; stroke-width:1.8}
+#s-week{padding:0 0 calc(96px + env(safe-area-inset-bottom))}
+#s-week .top{padding:20px 16px 6px; align-items:center}
+.week-chips{display:flex; gap:8px; padding:2px 16px 8px; overflow:auto}
+.week-scroll{overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; border-top:1px solid var(--line); border-bottom:1px solid var(--line)}
+.wk-inner{min-width:0}
+.wk-head{display:flex; position:sticky; top:0; z-index:3; background:var(--bg)}
+.wk-corner{width:46px; flex:none}
+.wk-dhead{flex:1 1 0; min-width:0; padding:7px 2px; text-align:center; border-inline-start:1px solid var(--line)}
+.wk-dhead b{display:block; font-size:11px; color:var(--ink2); font-weight:500}
+.wk-dhead small{font-size:10px; color:var(--ink3)}
+.wk-dhead.today b{color:var(--accent-ink); font-weight:700}
+.wk-body{display:flex; position:relative}
+.wk-times{width:46px; flex:none}
+.wk-time{font-size:10px; color:var(--ink3); text-align:center; line-height:1; padding-top:2px}
+.wk-day{flex:1 1 0; min-width:0; position:relative; border-inline-start:1px solid var(--line)}
+.wk-cell{border-bottom:1px solid var(--line)}
+.wk-cell:nth-child(even){background:rgba(0,0,0,.02)}
+.wk-block{position:absolute; inset-inline:2px; display:flex; flex-direction:column; gap:1px; align-items:flex-start; padding:4px 6px; border-radius:8px; border:0; background:var(--wk-c); color:#fff; font-family:inherit; text-align:right; overflow:hidden; z-index:2}
+.wk-block b{font-size:9.5px; font-weight:600; line-height:1.2; max-width:100%; overflow:hidden; white-space:normal; word-break:break-word}
+.wk-block small{font-size:8.5px; opacity:.92; white-space:nowrap}
+.wk-block.busy{background:repeating-linear-gradient(135deg,var(--wk-c),var(--wk-c) 7px,rgba(0,0,0,.30) 7px,rgba(0,0,0,.30) 14px)}
+.wk-block.rep{box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}
+.week-legend{display:flex; gap:16px; padding:10px 16px; font-size:11px; color:var(--ink3)}
+.week-legend i{display:inline-block; width:12px; height:12px; border-radius:4px; margin-inline-end:5px; vertical-align:-2px; background:var(--accent)}
+.week-legend .lg-busy{background:repeating-linear-gradient(135deg,#A9714A,#A9714A 4px,rgba(0,0,0,.3) 4px,rgba(0,0,0,.3) 8px)}
+.week-legend .lg-rep{box-shadow:inset 0 0 0 2px #fff}
+.sheet input#wkTitle,.sheet select#wkDay{min-height:0; height:48px; padding:0 12px; line-height:48px; box-sizing:border-box}
+.wk-fromto{display:flex; gap:10px; margin:8px 0 4px}
+.wk-fromto label{flex:1; display:flex; flex-direction:column; gap:5px; font-size:12px; color:var(--ink3)}
+.wk-fromto select{border:1px solid var(--line); border-radius:11px; background:var(--bg2); color:var(--ink); font-family:inherit; font-size:14px; padding:10px 12px}
+.wk-kinds{display:flex; gap:8px; margin:12px 0 4px}
+.wk-colors{display:flex; gap:12px; margin:12px 0 6px}
+.wk-cdot{width:28px; height:28px; border-radius:50%; background:var(--c); border:2px solid transparent; box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
+.wk-cdot.on{border-color:var(--ink)}
+.wk-rep{display:flex; align-items:center; gap:9px; font-size:13.5px; color:var(--ink2); margin:8px 0 10px}
+.wk-rep input{width:18px; height:18px; accent-color:var(--accent)}
+
 /* ---------- أدوات القارئ ---------- */
 .rd-tools{position:absolute; inset-inline:8px; bottom:calc(58px + env(safe-area-inset-bottom)); z-index:9; padding:6px 12px 12px;
   border:1px solid var(--line); border-radius:16px; background:var(--card); box-shadow:0 18px 40px -24px rgba(0,0,0,.55);
@@ -2035,6 +2081,12 @@ body.warm-read .crd-here-t{color:#B8A78F}
     </header>
 
 
+    <button class="week-entry" id="openWeek">
+      <span class="we-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path><path d="M7 14h3M14 14h3M7 17.5h3"></path></svg></span>
+      <span class="we-t"><b>الجدول الأسبوعي</b><small id="weekEntrySub">رتّب أيامك في جدول</small></span>
+      <span class="we-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></span>
+    </button>
+
     <div class="areas" id="areasList"></div>
 
     <button class="btn ghost wide" id="newArea">
@@ -2044,6 +2096,33 @@ body.warm-read .crd-here-t{color:#B8A78F}
   </section>
 
   <!-- ================= مكتبتي ================= -->
+  <!-- ================= الجدول الأسبوعي ================= -->
+  <section class="screen" id="s-week">
+    <header class="top">
+      <button class="icon-btn" id="weekBack" aria-label="رجوع">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M9 6l6 6-6 6"></path></svg>
+      </button>
+      <div>
+        <div class="screen-title">الجدول الأسبوعي</div>
+        <div class="screen-sub" id="weekRange"></div>
+      </div>
+      <button class="icon-btn" id="weekAdd" aria-label="بلوك جديد">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M12 5v14M5 12h14"></path></svg>
+      </button>
+    </header>
+    <div class="week-chips">
+      <button class="chip" id="weekPrev">الأسبوع اللي فات</button>
+      <button class="chip" id="weekThis">الأسبوع ده</button>
+      <button class="chip" id="weekNext">الأسبوع الجاي</button>
+    </div>
+    <div class="week-scroll"><div class="week-grid" id="weekGrid"></div></div>
+    <div class="week-legend">
+      <span><i class="lg-block"></i>بلوك</span>
+      <span><i class="lg-busy"></i>وقت محجوز</span>
+      <span><i class="lg-rep"></i>كل أسبوع</span>
+    </div>
+  </section>
+
   <section class="screen" id="s-read">
     <header class="top">
       <div>
@@ -2972,6 +3051,8 @@ function showScreen(name) {
   if (name === 'read') renderShelf();
   if (name === 'azkar') renderAzkar();
   if (name === 'quotes') renderQuotes();
+  if (name === 'week' && typeof renderWeek === 'function') renderWeek();
+  if (name === 'plans' && typeof weekSyncSub === 'function') weekSyncSub();
   if (name === 'settings') renderSettings();
   if (name === 'mushaf') mushafHome();
   window.scrollTo(0, 0);
@@ -19803,6 +19884,222 @@ function initPdfEngine() {
   })();
   return window.__pdfReady;
 }
+/* ================= الجدول الأسبوعي =================
+   جدول ٧ أيام × ساعات اليوم، فيه بلوكات (حاجة بتعملها) وأوقات محجوزة (وقت مش فاضي).
+   كل بلوك ليه يوم ووقت واسم، ولو «يتكرر كل أسبوع» بيتفضل في كل الأسابيع. */
+var WK_DAYS = ['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];
+var WK_COLORS = ['#A9714A','#4F6D7A','#6B8F5E','#9A6A8F','#B58A3C'];
+var WK_FROM = 6, WK_TO = 24, WK_ROW = 44;
+var wkStart = null;
+
+function weekData() {
+  if (!S.week || typeof S.week !== 'object') S.week = { blocks: [] };
+  if (!Array.isArray(S.week.blocks)) S.week.blocks = [];
+  return S.week;
+}
+function weekStartOf(date) {
+  var d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  var diff = (d.getDay() + 1) % 7; /* السبت أول الأسبوع */
+  d.setDate(d.getDate() - diff);
+  return d;
+}
+function weekKeyOf(d) {
+  var p = function (n) { return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function weekDayDate(i) {
+  var d = new Date(wkStart.getFullYear(), wkStart.getMonth(), wkStart.getDate());
+  d.setDate(d.getDate() + i);
+  return d;
+}
+function wkHHMM(min) {
+  var h = Math.floor(min / 60), m = min % 60;
+  return ar(h) + ':' + (m ? ar(m < 10 ? '0' + m : m) : '٠٠');
+}
+function wkBlocks() {
+  var key = weekKeyOf(wkStart || weekStartOf(new Date()));
+  return weekData().blocks.filter(function (b) { return b.repeat || b.week === key; })
+    .sort(function (a, b) { return a.start - b.start; });
+}
+function wkSameDay(a, b) { return a.day === b.day && a.start < b.end && b.start < a.end; }
+
+function weekSyncSub() {
+  var sub = $('#weekEntrySub');
+  if (!sub) return;
+  if (!wkStart) wkStart = weekStartOf(new Date());
+  var n = wkBlocks().length;
+  if (!n) { sub.textContent = 'رتّب أيامك في جدول'; return; }
+  var word = n === 1 ? 'بلوك' : (n === 2 ? 'بلوكين' : (n <= 10 ? 'بلوكات' : 'بلوك'));
+  sub.textContent = ar(n) + ' ' + word + ' الأسبوع ده';
+}
+
+function renderWeek() {
+  var wrap = $('#weekGrid');
+  if (!wrap) return;
+  if (!wkStart) wkStart = weekStartOf(new Date());
+  var key = weekKeyOf(wkStart);
+  var blocks = wkBlocks();
+  weekSyncSub();
+  var today = weekKeyOf(new Date());
+  var end = weekDayDate(6);
+  var rng = $('#weekRange');
+  if (rng) {
+    var fmt = function (d) { return ar(d.getDate()) + ' ' + MONTHS[d.getMonth()]; };
+    rng.textContent = 'من ' + fmt(wkStart) + ' إلى ' + fmt(end);
+  }
+
+  var inner = el('div', 'wk-inner');
+  /* رأس الجدول */
+  var head = el('div', 'wk-head');
+  head.appendChild(el('div', 'wk-corner', ''));
+  WK_DAYS.forEach(function (name, i) {
+    var d = weekDayDate(i), h = el('div', 'wk-dhead' + (weekKeyOf(d) === today ? ' today' : ''));
+    h.appendChild(el('b', '', name));
+    h.appendChild(el('small', '', ar(d.getDate())));
+    head.appendChild(h);
+  });
+  inner.appendChild(head);
+
+  /* جسم الجدول */
+  var body = el('div', 'wk-body');
+  var times = el('div', 'wk-times');
+  for (var hh = WK_FROM; hh < WK_TO; hh++) {
+    var t = el('div', 'wk-time', wkHHMM(hh * 60));
+    t.style.height = WK_ROW + 'px';
+    times.appendChild(t);
+  }
+  body.appendChild(times);
+
+  for (var day = 0; day < 7; day++) {
+    var col = el('div', 'wk-day');
+    col.dataset.day = String(day);
+    for (var h2 = WK_FROM; h2 < WK_TO; h2++) {
+      var cell = el('div', 'wk-cell');
+      cell.style.height = WK_ROW + 'px';
+      cell.dataset.day = String(day);
+      cell.dataset.hour = String(h2);
+      col.appendChild(cell);
+    }
+    blocks.filter(function (b) { return b.day === day; }).forEach(function (b) {
+      var top = (b.start - WK_FROM * 60) / 60 * WK_ROW;
+      var height = Math.max(22, (b.end - b.start) / 60 * WK_ROW - 3);
+      var node = el('button', 'wk-block' + (b.kind === 'busy' ? ' busy' : '') + (b.repeat ? ' rep' : ''));
+      node.type = 'button';
+      node.style.top = Math.round(top) + 'px';
+      node.style.height = Math.round(height) + 'px';
+      node.style.setProperty('--wk-c', WK_COLORS[(b.color || 0) % WK_COLORS.length]);
+      node.dataset.id = b.id;
+      node.appendChild(el('b', '', b.title || (b.kind === 'busy' ? 'محجوز' : 'بلوك')));
+      node.appendChild(el('small', '', wkHHMM(b.start)));
+      node.title = wkHHMM(b.start) + ' – ' + wkHHMM(b.end);
+      col.appendChild(node);
+    });
+    body.appendChild(col);
+  }
+  inner.appendChild(body);
+  wrap.replaceChildren(inner);
+}
+
+function weekOpenSheet(block, day, hour) {
+  var isNew = !block;
+  var b = block || { id: '', title: '', day: day || 0, start: (hour || WK_FROM) * 60, end: Math.min((hour || WK_FROM) * 60 + 60, WK_TO * 60), kind: 'block', color: 0, repeat: false };
+  var opts = function (sel) {
+    var out = '';
+    for (var i = WK_FROM * 60; i <= WK_TO * 60; i += 30) out += '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + wkHHMM(i) + '</option>';
+    return out;
+  };
+  var dayOpts = WK_DAYS.map(function (n, i) { return '<option value="' + i + '"' + (i === b.day ? ' selected' : '') + '>' + n + '</option>'; }).join('');
+  openSheet(sheetHead(isNew ? 'بلوك جديد' : 'تعديل البلوك', 'اختار اليوم والوقت، وسمّيه باسم تعرفه.') +
+    '<label class="nf-label" for="wkTitle">الاسم</label><input id="wkTitle" class="sheet-ta" type="text" maxlength="40" autocomplete="off" placeholder="مثال: مذاكرة، دكتور، جيم">' +
+    '<label class="nf-label" for="wkDay">اليوم</label><select id="wkDay" class="sheet-ta">' + dayOpts + '</select>' +
+    '<div class="wk-fromto"><label>من <select id="wkFrom">' + opts(b.start) + '</select></label><label>إلى <select id="wkTo">' + opts(b.end) + '</select></label></div>' +
+    '<div class="wk-kinds"><button type="button" class="chip' + (b.kind !== 'busy' ? ' on' : '') + '" data-kind="block">بلوك</button><button type="button" class="chip' + (b.kind === 'busy' ? ' on' : '') + '" data-kind="busy">وقت محجوز</button></div>' +
+    '<div class="wk-colors">' + WK_COLORS.map(function (c, i) { return '<button type="button" class="wk-cdot' + ((b.color || 0) === i ? ' on' : '') + '" data-c="' + i + '" style="--c:' + c + '" aria-label="لون"></button>'; }).join('') + '</div>' +
+    '<label class="wk-rep"><input type="checkbox" id="wkRepeat"' + (b.repeat ? ' checked' : '') + '> يتكرر كل أسبوع</label>' +
+    '<p class="area-note" id="wkErr" role="status"></p>' +
+    '<div class="sheet-actions"><button class="btn" id="wkSave" type="button">احفظ</button><button class="btn ghost" id="wkCancel" type="button">رجوع</button></div>' +
+    (isNew ? '' : '<button class="t-quiet" id="wkDel" type="button">امسح البلوك</button>'), function (sh) {
+      var inp = $('#wkTitle', sh), kind = b.kind || 'block', color = b.color || 0, err = $('#wkErr', sh);
+      inp.value = b.title || '';
+      sh.querySelectorAll('.wk-kinds .chip').forEach(function (x) {
+        x.onclick = function () {
+          kind = x.dataset.kind;
+          sh.querySelectorAll('.wk-kinds .chip').forEach(function (y) { y.classList.toggle('on', y === x); });
+        };
+      });
+      sh.querySelectorAll('.wk-cdot').forEach(function (x) {
+        x.onclick = function () {
+          color = Number(x.dataset.c) || 0;
+          sh.querySelectorAll('.wk-cdot').forEach(function (y) { y.classList.toggle('on', y === x); });
+        };
+      });
+      $('#wkCancel', sh).onclick = closeSheet;
+      if (!isNew) $('#wkDel', sh).onclick = function () {
+        var wd = weekData();
+        wd.blocks = wd.blocks.filter(function (x) { return x.id !== b.id; });
+        save(); closeSheet(); renderWeek(); toast('البلوك اتمسح');
+      };
+      $('#wkSave', sh).onclick = function () {
+        var start = Number($('#wkFrom', sh).value), endT = Number($('#wkTo', sh).value);
+        if (!(endT > start)) { err.textContent = 'وقت النهاية لازم يكون بعد البداية.'; return; }
+        var wd = weekData();
+        var clash = wd.blocks.filter(function (x) {
+          if (x.id === b.id) return false;
+          if (!(x.repeat || x.week === (b.week || weekKeyOf(wkStart || weekStartOf(new Date()))))) return false;
+          return Number($('#wkDay', sh).value) === x.day && x.start < endT && start < x.end;
+        })[0];
+        if (clash) {
+          err.textContent = 'فيه «' + (clash.title || 'بلوك') + '» في نفس الوقت (' + wkHHMM(clash.start) + ' – ' + wkHHMM(clash.end) + ').';
+          return;
+        }
+        var rec = {
+          id: b.id || uid(), title: (inp.value || '').trim().slice(0, 40),
+          day: Number($('#wkDay', sh).value) || 0, start: start, end: endT,
+          kind: kind, color: color, repeat: !!$('#wkRepeat', sh).checked,
+          week: b.week || weekKeyOf(wkStart || weekStartOf(new Date()))
+        };
+        if (isNew) wd.blocks.push(rec);
+        else wd.blocks = wd.blocks.map(function (x) { return x.id === rec.id ? rec : x; });
+        if (!save()) { err.textContent = 'البلوك ما اتحفظش، جرّب تاني.'; return; }
+        closeSheet(); renderWeek();
+        toast(isNew ? 'البلوك اتحفظ' : 'البلوك اتعدّل');
+      };
+    });
+}
+
+function weekShift(n) {
+  var d = new Date((wkStart || weekStartOf(new Date())).getTime());
+  d.setDate(d.getDate() + 7 * n);
+  wkStart = d;
+  renderWeek();
+}
+
+whenDomReady(function weekBind() {
+  var open = $('#openWeek');
+  if (open) open.addEventListener('click', function () { showScreen('week'); });
+  var back = $('#weekBack');
+  if (back) back.addEventListener('click', function () { showScreen('plans'); });
+  var add = $('#weekAdd');
+  if (add) add.addEventListener('click', function () {
+    var now = new Date();
+    weekOpenSheet(null, (now.getDay() + 1) % 7, Math.min(WK_TO - 1, Math.max(WK_FROM, now.getHours())));
+  });
+  var prev = $('#weekPrev'); if (prev) prev.addEventListener('click', function () { weekShift(-1); });
+  var next = $('#weekNext'); if (next) next.addEventListener('click', function () { weekShift(1); });
+  var th = $('#weekThis'); if (th) th.addEventListener('click', function () { wkStart = weekStartOf(new Date()); renderWeek(); });
+  var grid = $('#weekGrid');
+  if (grid) grid.addEventListener('click', function (ev) {
+    var blk = ev.target.closest ? ev.target.closest('.wk-block') : null;
+    if (blk) {
+      var id = blk.dataset.id;
+      var found = weekData().blocks.filter(function (x) { return x.id === id; })[0];
+      if (found) weekOpenSheet(found);
+      return;
+    }
+    var cell = ev.target.closest ? ev.target.closest('.wk-cell') : null;
+    if (cell) weekOpenSheet(null, Number(cell.dataset.day), Number(cell.dataset.hour));
+  });
+});
 /* ================= الشيت ================= */
 function openSheet(html, setup) {
   const sh = $('#sheet');
