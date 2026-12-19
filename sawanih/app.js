@@ -3013,12 +3013,42 @@ async function kvSetPrfRaw(raw){
     await kvWrite(KV_HEADER,h);kv.header=h;
   }
 }
+async function kvPurge(){
+  try{const d=await idb();await kvDirect(d,os=>{os.clear();});}catch(e){}
+  try{localStorage.removeItem('konnasha.v1');}catch(e){}
+}
+function kvForgotPanel(pane){
+  const keep=pane.innerHTML;
+  pane.innerHTML='<img src="icon-192.png" alt=""><h1>نسيت المفتاح؟</h1>'
+   +'<p>الخواطر والمرفقات مشفّرة بمفتاحك، ومن غيره مفيش طريقة تفتحها — لا أنا ولا أي حد.</p>'
+   +'<p>أقدر أمسح القفل وأرجّعك تدخل من غير كلمة، بس الخواطر والمرفقات القديمة هتتمسح معاه.</p>'
+   +'<div class="kv-acts"><button class="btn" id="kvForgotBack" type="button">رجوع</button>'
+   +'<button class="btn ghost" id="kvForgotWipe" type="button">امسح القفل وابدأ من جديد</button></div>'
+   +'<p class="kv-msg" id="kvForgotMsg" role="status"></p>';
+  const back=pane.querySelector('#kvForgotBack'),wipe=pane.querySelector('#kvForgotWipe'),msg=pane.querySelector('#kvForgotMsg');
+  back.onclick=()=>{pane.innerHTML=keep;kvAuthFormBind(pane);};
+  wipe.onclick=async()=>{
+    if(wipe.dataset.sure!=='1'){wipe.dataset.sure='1';wipe.textContent='متأكد؟ المسح نهائي';msg.textContent='دوس تاني عشان يتمسح فعلًا.';return;}
+    wipe.disabled=true;msg.textContent='بنمسح…';
+    await kvPurge();
+    location.reload();
+  };
+}
 function kvAuthForm(){
   document.documentElement.classList.add('kv-closed');
   const kind=(kv.header&&kv.header.kind)==='pin'?'pin':'pass', pin=kind==='pin';
   const bio=kvBioOn();
   const pane=el('main','kv-gate','<img src="icon-192.png" alt=""><h1>السوانح مقفولة</h1><p>'+(bio?'افتح ببصمة الإصبع، أو بمفتاحك تحت.':'افتح دفترك بمفتاحك.')+'</p><div id="kvBioWrap"></div><form><label for="kvPin">'+(pin?'رمز PIN':'رمز السوانح')+'</label><input id="kvPin" type="password" autocomplete="'+(pin?'off':'current-password')+'" '+(pin?'inputmode="numeric" pattern="[0-9]*" maxlength="8" minlength="4"':'minlength="8"')+' required><button class="btn" type="submit">افتح السوانح</button></form><p class="kv-msg" role="status"></p>');
-  pane.id='kvGate';document.body.append(pane);
+  pane.id='kvGate';
+  const forgot=el('button','kv-forgot','نسيت المفتاح؟');forgot.type='button';
+  pane.appendChild(forgot);
+  document.body.append(pane);
+  kvAuthFormBind(pane);
+}
+function kvAuthFormBind(pane){
+  const kind=(kv.header&&kv.header.kind)==='pin'?'pin':'pass', pin=kind==='pin';
+  const bio=kvBioOn();
+  const fg=$('.kv-forgot',pane);if(fg)fg.onclick=()=>kvForgotPanel(pane);
   const form=$('form',pane), msg=$('.kv-msg',pane), inp=$('input',pane);let busy=false;
   const run=async fn=>{if(busy)return;busy=true;msg.textContent='';try{await fn();}catch(e){msg.textContent=pin?'مقدرتش أفتح الدفتر. جرّب رمز الـPIN.':'مقدرتش أفتح الدفتر. جرّب رمز السوانح.';inp.value='';}finally{busy=false;}};
   form.onsubmit=e=>{e.preventDefault();run(async()=>{await kvUnlock(await kvOpen(await kvDerive(inp.value,kv.header.salt),kv.header.wrap,'passcode'));});};
@@ -3038,8 +3068,8 @@ function kvSettings(){
   const kind=(kv.header&&kv.header.kind)==='pin'?'pin':'pass';
   const bio=locked?kvBioOn():false;
   const bioPossible=kvReady()||!!(kvApk()&&typeof kvApk().enroll==='function');
-  const methodRow='<div class="nf-label">'+(locked?'المفتاح الجديد':'طريقة القفل')+'</div><div class="wk-kinds" id="kvKind"><button type="button" class="chip'+(kind==='pass'?' on':'')+'" data-k="pass">رمز (حروف وأرقام)</button><button type="button" class="chip'+(kind==='pin'?' on':'')+'" data-k="pin">PIN أرقام</button></div>';
-  const secretBlock='<label class="nf-label" for="kvNew" id="kvNewLbl">اختار رمز من ٨ حروف أو أرقام على الأقل</label><input id="kvNew" class="sheet-ta k-find" type="password" minlength="8" required autocomplete="new-password"><label class="nf-label" for="kvAgain">اكتبه تاني</label><input id="kvAgain" class="sheet-ta k-find" type="password" minlength="8" required autocomplete="new-password">';
+  const methodRow='<div class="nf-label">'+(locked?'المفتاح الجديد':'طريقة القفل')+'</div><div class="wk-kinds" id="kvKind"><button type="button" class="chip'+(!locked?' on':'')+'" data-k="none">بدون حماية</button><button type="button" class="chip'+(locked&&kind==='pass'?' on':'')+'" data-k="pass">رمز</button><button type="button" class="chip'+(locked&&kind==='pin'?' on':'')+'" data-k="pin">PIN</button></div>';
+  const secretBlock='<div id="kvSecret"><label class="nf-label" for="kvNew" id="kvNewLbl">اختار رمز من ٨ حروف أو أرقام على الأقل</label><input id="kvNew" class="sheet-ta k-find" type="password" minlength="8" required autocomplete="new-password"><label class="nf-label" for="kvAgain">اكتبه تاني</label><input id="kvAgain" class="sheet-ta k-find" type="password" minlength="8" required autocomplete="new-password"></div>';
   const bioRow=locked?('<button class="set-row" id="kvBio" type="button"><span class="sr-l">'+(bio?'فتح بالبصمة شغّال':'شغّل فتح بالبصمة')+'</span><span class="sr-r"><span>'+(bio?'اقفل':'فعّل')+'</span></span></button>'):'';
   openSheet(sheetHead('حماية السوانح',locked?'الخواطر والمرفقات متشفّرة على الجهاز.':'الحماية اختيارية. اختار مفتاحك، ولو حبيت شغّل البصمة كمان.')+
     (locked?'<button id="kvNow" class="set-row" type="button">اقفل السوانح دلوقتي</button><button id="kvChange" class="set-row" type="button">غيّر المفتاح</button><button id="kvOff" class="set-row" type="button">شيل القفل</button>':'')+
@@ -3073,6 +3103,16 @@ function kvSettings(){
       sh.querySelectorAll('#kvKind .chip').forEach(x=>{x.onclick=()=>{
         k=x.dataset.k;
         sh.querySelectorAll('#kvKind .chip').forEach(y=>y.classList.toggle('on',y===x));
+        const sec=$('#kvSecret',sh), sb=$('button[type=submit]',form);
+        if(k==='none'){
+          if(sec)sec.style.display='none';
+          if(sb)sb.textContent=locked?'شيل القفل':'تمام';
+          if(locked){const offBtn=$('#kvOff',sh);if(offBtn){offBtn.click();return;}}
+          out.textContent='مفيش قفل شغّال دلوقتي. الخواطر على جهازك زي ما هي.';
+          return;
+        }
+        if(sec)sec.style.display='';
+        if(sb)sb.textContent=locked?'غيّر المفتاح':'فعّل الحماية';
         const l=$('#kvNewLbl',sh), inp=$('#kvNew',sh), ag=$('#kvAgain',sh);
         if(k==='pin'){l.textContent='اختار ٤ أرقام أو أكتر';inp.setAttribute('inputmode','numeric');inp.setAttribute('pattern','[0-9]*');inp.setAttribute('maxlength','8');inp.setAttribute('minlength','4');ag.setAttribute('maxlength','8');}
         else{l.textContent='اختار رمز من ٨ حروف أو أرقام على الأقل';inp.removeAttribute('inputmode');inp.removeAttribute('pattern');inp.removeAttribute('maxlength');inp.setAttribute('minlength','8');ag.removeAttribute('maxlength');}
@@ -3088,8 +3128,14 @@ function kvSettings(){
         catch(e){out.textContent='مقدرتش أفعّل البصمة. اتأكد من المفتاح ومن دعم الجهاز. المفتاح شغال.';}
         finally{bioBtn.disabled=false;}
       };
-      if(!locked&&!navigator.locks){submit.disabled=true;out.textContent='الحماية مش مدعومة في المتصفح ده.';}
+      if(!locked){
+        const sec0=$('#kvSecret',sh);if(sec0)sec0.style.display='none';
+        submit.textContent='تمام';
+        out.textContent='مفيش قفل شغّال دلوقتي. اختار «رمز» أو «PIN» لو عايز تقفل الدفتر.';
+        if(!navigator.locks){submit.disabled=true;out.textContent='الحماية مش مدعومة في المتصفح ده.';}
+      }
       form.onsubmit=async e=>{e.preventDefault();
+        if(k==='none'&&!locked){closeSheet();toast('مفيش قفل شغّال');return;}
         if(locked){ // غيّر المفتاح
           const cur=$('#kvBioPass',sh)?$('#kvBioPass',sh).value:''; if(!cur){out.textContent='اكتب مفتاحك الحالي.';return;}
           const np=$('#kvNew',sh), ag=$('#kvAgain',sh); if(np.value!==ag.value){out.textContent='المفتاحين مش زي بعض.';return;}
@@ -3752,6 +3798,13 @@ function kExtraPaint(){
     tb.classList.toggle('on',!!e.task);tb.classList.toggle('done',!!(e.task&&e.task.done));
     tb.title=e.task?(e.task.done?'خلّصتها':'شيل علامة الإنجاز'):'حوّلها لمهمة';
     tb.setAttribute('aria-label',tb.title);
+    let bb=card.querySelector('.k-bell');
+    if(!bb){bb=el('button','k-bell','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"></path><path d="M10.3 21a2 2 0 0 0 3.4 0"></path></svg>');
+      bb.type='button';bb.title='تذكير للخاطرة';bb.setAttribute('aria-label','تذكير للخاطرة');
+      bb.addEventListener('click',ev=>{ev.stopPropagation();try{kPinWhen(e);}catch(x){toast('مش قادر أفتح التذكير');}});card.appendChild(bb);}
+    const hasPin=(S.pins||[]).some(p=>p.id===id);
+    bb.classList.toggle('on',hasPin);
+    bb.title=hasPin?'في تذكير للخاطرة':'تذكير للخاطرة';
     let cb=card.querySelector('.k-cardbtn');
     if(!cb){cb=el('button','k-cardbtn','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M7 15l3-3 2 2 3-4 2 2"></path></svg>');
       cb.type='button';cb.title='كارت مشاركة';cb.setAttribute('aria-label','كارت مشاركة');

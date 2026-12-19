@@ -82,3 +82,12 @@ html[data-theme="ink"]{--ink3:#B7AFA1; --line:#5F5B53; --line2:#5F5B53}
 .lib-card.k-done{opacity:.85}
 .k-wk-count{font-size:13px; color:var(--ink3); margin:2px 0 8px}
 .k-wk-row .sr-r{font-size:11.5px; color:var(--ink3)}
+
+/* تذكير لخاطرة معينة */
+.k-bell{position:absolute; inset-inline-start:74px; bottom:8px; width:28px; height:28px; display:grid; place-items:center;
+  border-radius:8px; color:var(--ink3)}
+.k-bell svg{width:15px; height:15px; stroke-width:1.6}
+.k-bell.on{color:var(--accent-ink)}
+/* نسيت المفتاح */
+.kv-forgot{margin-top:14px; background:none; border:0; color:var(--ink3); font:inherit; font-size:13px; text-decoration:underline; padding:6px}
+.kv-acts{display:flex; flex-direction:column; gap:8px; width:100%; margin-top:8px}
