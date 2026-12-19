@@ -852,6 +852,8 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .zoom-pair .crd-fsb:active{background:var(--accent-soft); border-color:var(--accent-ink)}
 .rd-zoom-top #rdZoomLbl{flex:none}
 .rd-zoom-top #rdZoomLbl{font-size:10.5px; min-width:30px; text-align:center}
+.hl-title{font-family:var(--font-display); font-size:16px; color:var(--ink); margin:2px 0 6px}
+.hl-prev{font-family:var(--font-quote); font-size:14.5px; line-height:1.9; color:var(--ink2); background:var(--bg2); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:0 0 12px; max-height:34vh; overflow:auto}
 .hl-float{position:fixed; z-index:96; background:var(--ink); color:var(--bg); padding:9px 18px; border-radius:999px; font-size:13px; box-shadow:0 8px 24px -12px rgba(0,0,0,.5); display:none}
 .hl-float.on{display:block; animation:fadeUp .16s var(--ease)}
 
@@ -5406,7 +5408,20 @@ function selectionText(range) {
     const spans = Array.prototype.slice.call(document.querySelectorAll('#rdText span'));
     const picked = spans.filter(s => { try { return range.intersectsNode(s); } catch (e) { return false; } });
     if (!picked.length) return range.toString();
-    return picked.map(s => s.textContent).join(' ');
+    /* لو الملف مقسّم الكلام حروف، بنلزق الحروف ونحط مسافة مكان الفراغ */
+    const avg = picked.reduce((n, s) => n + (s.textContent || '').length, 0) / picked.length;
+    if (avg > 2.2) return picked.map(s => s.textContent).join(' ');
+    let out = '', prev = null;
+    picked.forEach(s => {
+      const r = s.getBoundingClientRect();
+      if (prev) {
+        const gap = Math.max(prev.left - r.right, r.left - prev.right);
+        if (gap > Math.max(1.2, r.height * 0.22) && !/^[\u064B-\u0652\u0670\u0640]/.test(s.textContent || '')) out += ' ';
+      }
+      out += s.textContent;
+      prev = { left: r.left, right: r.right };
+    });
+    return out;
   } catch (e) { return range.toString(); }
 }
 
@@ -5458,15 +5473,34 @@ function hideFloat() {
 function saveHighlight() {
   const cap = hlPending;
   if (!cap || !openBook) return;
-  hlList().unshift({
-    id: uid(), bookId: openBook.id, bookName: openBook.name,
-    page: cap.page, text: cap.text, rects: cap.rects, at: Date.now()
-  });
-  save();
-  renderHighlights();
-  try { window.getSelection().removeAllRanges(); } catch (e) {}
-  hideFloat();
-  toast('اتحفظ في اقتباساتي · صفحة ' + ar(cap.page));
+  const fallback = (openBook.name || 'كتاب').trim();
+  /* بيسأله على عنوان قبل الحفظ، والصفحة بتفضل مكانها */
+  openSheet(sheetHead('احفظ الاقتباس', 'العنوان اللي تكتبه هنا هو اللي هيتجمع تحته الاقتباس في اقتباساتي.') +
+    '<div class="hl-prev" id="hlPrev"></div>' +
+    '<label class="nf-label" for="hlTitle">عنوان الاقتباس</label>' +
+    '<input id="hlTitle" class="sheet-ta" type="text" maxlength="60" autocomplete="off">' +
+    '<p class="area-note" id="hlNote"></p>' +
+    '<div class="sheet-actions"><button class="btn" id="hlSave" type="button">احفظ الاقتباس</button><button class="btn ghost" id="hlCancel" type="button">إلغاء</button></div>',
+    function (sh) {
+      const inp = $('#hlTitle', sh), prev = $('#hlPrev', sh), note = $('#hlNote', sh);
+      prev.textContent = cap.text.slice(0, 220);
+      inp.value = fallback;
+      note.textContent = 'لو سيبت العنوان فاضي، الاقتباس هيتعرف باسم الكتاب وصفحة ' + ar(cap.page) + '.';
+      $('#hlCancel', sh).onclick = function () { closeSheet(); };
+      $('#hlSave', sh).onclick = function () {
+        const title = (inp.value || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+        hlList().unshift({
+          id: uid(), bookId: openBook.id, bookName: openBook.name, title: title,
+          page: cap.page, text: cap.text, rects: cap.rects, at: Date.now()
+        });
+        save();
+        renderHighlights();
+        try { window.getSelection().removeAllRanges(); } catch (e) {}
+        hideFloat();
+        closeSheet();
+        toast(title ? 'اتحفظ تحت «' + title + '» · صفحة ' + ar(cap.page) : 'اتحفظ في اقتباساتي · صفحة ' + ar(cap.page));
+      };
+    });
 }
 
 /* --- اقتباساتي --- */
@@ -5985,6 +6019,7 @@ function hlCard(h) {
   var wrap = el('div', 'hl-wrap');
   var item = el('button', 'hl-item',
     '<div class="hl-book">' + esc(h.bookName || 'كتاب') + ' · صفحة ' + ar(h.page) + (h.kind === 'draw' ? ' · تظليل على الصفحة' : '') + '</div>' +
+    (h.title ? '<div class="hl-title">' + esc(h.title) + '</div>' : '') +
     (isImg ? '<div class="hl-thumb-wrap"></div>' : '<div class="hl-text">' + esc(h.text || '') + '</div>'));
   if (isImg) {
     (function (hh, it) {
