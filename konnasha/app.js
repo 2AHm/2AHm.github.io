@@ -164,7 +164,8 @@ function snippetOf(entry) {
 function renderEntries() {
   const list = $('#entriesList');
   list.innerHTML = '';
-  const entries = renderNoteFolders(S.entries.slice().sort((a, b) => b.updated - a.updated));
+  /* المثبّتة الأول (كناشة بتستخدم e.pin، وكناشة مش بيعمل pin فمفيش تغيير عنده) */
+  const entries = renderNoteFolders(S.entries.slice().sort((a, b) => ((b.pin?1:0)-(a.pin?1:0)) || (b.updated - a.updated)));
   if (!entries.length) {
     const e = el('div', 'empty', writeFolderId
       ? '<span class="em-title">المجلد لسه فاضي</span>اكتب خاطرة هنا أو انقل واحدة من مكان تاني.'
@@ -2951,15 +2952,21 @@ function kvB64(buf){let s='';const b=new Uint8Array(buf);for(let i=0;i<b.length;
 function kvUnb64(str){const s=atob(String(str||''));const out=new Uint8Array(s.length);for(let i=0;i<s.length;i++)out[i]=s.charCodeAt(i);return out;}
 window.KonnashaBiometricResult=function(id,ok,key){
   const w=kvApkWait;if(!w||w.id!==id)return;kvApkWait=null;clearTimeout(w.t);
-  if(ok&&key){try{w.ok(kvUnb64(key));}catch(e){w.fail(e);}}else w.fail(Error('biometric failed'));
+  if(!ok){w.fail(Error('biometric failed'));return;}
+  try{w.ok(key?kvUnb64(key):null);}catch(e){w.fail(e);}
 };
-function kvApkUnlock(){
+/* نداء واحد للجسر: بنبعت requestId وبنستنى KonnashaBiometricResult */
+function kvApkCall(fn){
   const api=kvApk();if(!api)return Promise.reject(Error('no bridge'));
   const id='bio-'+Date.now().toString(36)+'-'+Math.floor(Math.random()*1e6).toString(36);
   return new Promise((ok,fail)=>{
-    kvApkWait={id,ok,fail,t:setTimeout(()=>{const w=kvApkWait;if(w&&w.id===id){kvApkWait=null;w.fail(Error('timeout'));}},45000)};
-    try{api.unlock(id);}catch(e){clearTimeout(kvApkWait.t);kvApkWait=null;fail(e);}
+    kvApkWait={id,ok,fail,t:setTimeout(()=>{const w=kvApkWait;if(w&&w.id===id){kvApkWait=null;w.fail(Error('timeout'));}},60000)};
+    try{fn(id);}catch(e){clearTimeout(kvApkWait.t);kvApkWait=null;fail(e);}
   });
+}
+function kvApkUnlock(){
+  const api=kvApk();if(!api)return Promise.reject(Error('no bridge'));
+  return kvApkCall(id=>api.unlock(id)).then(raw=>{if(!raw)throw Error('no key');return raw;});
 }
 function kvBioOn(){return (kvReady()&&!!(kv.header&&kv.header.passkey))||(!!kvApk()&&kvApkOn());}
 /* تفعيل البصمة: في المتصفح بWebAuthn، وفي الـAPK بجسر التطبيق. المفتاح نفسه هو اللي بيتلفّ. */
@@ -2969,7 +2976,9 @@ async function kvBioEnable(pass){
   try{
     const api=kvApk();
     if(api&&typeof api.enroll==='function'){
-      await Promise.resolve(api.enroll(kvB64(raw)));
+      /* التطبيق بيفتح بصمة النظام، والمفتاح بيتخزن بعد ما المستخدم يعدّي —
+         فبنستنى الرد قبل ما نقول إنها اتفعّلت */
+      await kvApkCall(id=>api.enroll(id,kvB64(raw)));
       try{localStorage.setItem(KV_APK_FLAG,'1');}catch(e){}
       return 'apk';
     }
@@ -3360,10 +3369,11 @@ function kPickBackup(){
   };inp.click();
 }
 function kSettings(){
-  openSheet(sheetHead('إعدادات كناشة','خواطرك ومرفقاتك على جهازك.')+'<button class="set-row" id="kExport" type="button"><span class="sr-l">' + (kv.header?'صدّر نسخة مشفّرة':'صدّر نسخة كاملة') + '</span></button>' + (kv.header?'<button class="set-row" id="kExportPlain" type="button">صدّر نسخة من غير تشفير</button>':'') + '<button class="set-row" id="kImport" type="button">استورد نسخة خواطر</button><div class="area-note k-settings-line">استورد نسخة صدّرتها من كناشة. الاستيراد بيضيف الخواطر والمجلدات من غير ما يمسح الموجود.</div><div class="range-row" id="kThemes"></div><button class="set-row" id="kvSettings" type="button">حماية كناشة</button><button class="set-row" id="kAbout" type="button">حول كناشة</button>',sh=>{
+  openSheet(sheetHead('إعدادات كناشة','خواطرك ومرفقاتك على جهازك.')+'<button class="set-row" id="kExport" type="button"><span class="sr-l">' + (kv.header?'صدّر نسخة مشفّرة':'صدّر نسخة كاملة') + '</span></button>' + (kv.header?'<button class="set-row" id="kExportPlain" type="button">صدّر نسخة من غير تشفير</button>':'') + '<button class="set-row" id="kImport" type="button">استورد نسخة خواطر</button><div class="area-note k-settings-line">استورد نسخة صدّرتها من كناشة. الاستيراد بيضيف الخواطر والمجلدات من غير ما يمسح الموجود.</div><div class="range-row" id="kThemes"></div><button class="set-row" id="kReminder" type="button">تذكير الكتابة</button><button class="set-row" id="kvSettings" type="button">حماية كناشة</button><button class="set-row" id="kAbout" type="button">حول كناشة</button>',sh=>{
     $('#kExport',sh).onclick=()=>kExport();$('#kImport',sh).onclick=kPickBackup;
     if(kv.header)$('#kExportPlain',sh).onclick=()=>confirmSheet('تنزّل نسخة من غير تشفير؟','الملف هيبقى فيه النص والصور والصوت والفيديو من غير رمز. خليه في مكان آمن.','نزّل نسخة من غير تشفير',()=>kExport(true));
     $('#kvSettings',sh).onclick=kvSettings;
+    const rb=$('#kReminder',sh);if(rb)rb.onclick=kRemSheet;
     $('#kAbout',sh).onclick=()=>openSheet(sheetHead('حول كناشة','دفتر للخواطر')+'<section class="about-block"><h3>تطوير</h3><div>العبد الفقير إلى الله أحمد حشمت<br>غفر الله له ولوالديه وهداهم وغفر لهم ورحمهم</div></section><button class="chip" id="kAboutBack" type="button">رجوع</button>',a=>{$('#kAboutBack',a).onclick=kSettings;});
     [['day','دافي'],['cream','فاتح'],['night','ليلي']].forEach(([theme,label])=>{const b=el('button','chip'+(theme===S.settings.theme?' on':''),label);b.onclick=()=>{S.settings.theme=theme;document.documentElement.dataset.theme=theme;saveNow();kSettings();};$('#kThemes',sh).append(b);});
   });
@@ -3409,6 +3419,113 @@ function kPinWhen(e){
   });
 }
 function kOpenNote(id){const n=S.entries.find(e=>e.id===id);if(n){if(ed.entry)closeEditor();closeSheet();switchNoteFolder(n.folderId);openEditor(n.id);}}
+
+/* ================= تذكير الكتابة ================= */
+const K_REM_TEXT='هل تريد أن تكتب شيئًا؟';
+function kRem(){
+  if(!S.reminder||typeof S.reminder!=='object')S.reminder={on:false,hh:21,mm:0,days:[0,1,2,3,4,5,6],text:K_REM_TEXT,fired:''};
+  const r=S.reminder;
+  if(typeof r.hh!=='number')r.hh=21;if(typeof r.mm!=='number')r.mm=0;
+  if(!Array.isArray(r.days)||!r.days.length)r.days=[0,1,2,3,4,5,6];
+  if(typeof r.text!=='string'||!r.text.trim())r.text=K_REM_TEXT;
+  return r;
+}
+/* الجدولة الأصلية في الـAPK (لو الجسر موجود) */
+function kRemApk(){const a=window.AndroidReminder;return (a&&typeof a.set==='function')?a:null;}
+function kRemPush(){
+  const api=kRemApk(),r=kRem();if(!api)return;
+  try{
+    if(r.on){
+      /* العقد المفضّل: set(id, hour24, minute, daysCsv, title, text, openTarget) */
+      if(api.set.length>=3)api.set('konnasha-remind',r.hh,r.mm,r.days.join(','),'كناشة',r.text,'new');
+      else api.set(JSON.stringify({id:'konnasha-remind',hh:r.hh,mm:r.mm,days:r.days,title:'كناشة',text:r.text,open:'new'}));
+    }else{
+      if(typeof api.cancel==='function')api.cancel('konnasha-remind');
+      if(typeof api.clear==='function')api.clear();
+    }
+  }catch(e){}
+}
+async function kRemNotify(text,key){
+  if(kRemApk())return false;
+  if(!('Notification' in window)||Notification.permission!=='granted')return false;
+  const opts={tag:'konnasha-remind-'+key,body:text,icon:'icon-192.png',badge:'icon-192.png',data:{fresh:1}};
+  try{
+    const reg=await navigator.serviceWorker.getRegistration();
+    if(reg&&reg.showNotification){await reg.showNotification('كناشة',opts);return true;}
+  }catch(e){}
+  try{new Notification('كناشة',opts);return true;}catch(e){return false;}
+}
+function kRemTick(){
+  const r=kRem();if(!r.on)return;
+  const d=new Date();
+  if(r.days.indexOf(d.getDay())<0)return;
+  if(d.getHours()!==r.hh||d.getMinutes()!==r.mm)return;
+  const key=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()+' '+r.hh+':'+r.mm;
+  if(r.fired===key)return;
+  r.fired=key;saveNow();
+  kRemNotify(r.text,key).catch(()=>{});
+}
+function kRemSheet(){
+  const r=kRem();
+  const hrs=Array.from({length:24},(_,i)=>'<option value="'+i+'"'+(i===r.hh?' selected':'')+'>'+kNum(i<10?'0'+i:i)+'</option>').join('');
+  const mns=[0,5,10,15,20,25,30,35,40,45,50,55].map(i=>'<option value="'+i+'"'+(i===r.mm?' selected':'')+'>'+kNum(i<10?'0'+i:i)+'</option>').join('');
+  const dayNames=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  const days=dayNames.map((n,i)=>'<button type="button" class="chip'+(r.days.indexOf(i)>=0?' on':'')+'" data-d="'+i+'">'+n+'</button>').join('');
+  const perm=('Notification' in window)?Notification.permission:'unsupported';
+  openSheet(sheetHead('تذكير الكتابة','إشعار في وقت تختاره، ويفتحلك خاطرة جديدة.')+
+    '<button class="set-row" id="kRemOn" type="button"><span class="sr-l">التذكير</span><span class="sr-r"><span id="kRemState">'+(r.on?'شغّال':'مقفول')+'</span></span></button>'+
+    '<div class="nf-label">الوقت</div><div class="wk-fromto"><label>الساعة <select id="kRemH">'+hrs+'</select></label><label>الدقيقة <select id="kRemM">'+mns+'</select></label></div>'+
+    '<div class="nf-label">أيام التكرار</div><div class="k-rem-days" id="kRemDays">'+days+'</div>'+
+    '<label class="nf-label" for="kRemText">نص الرسالة</label><input id="kRemText" class="sheet-ta k-find" type="text" maxlength="120">'+
+    '<p class="area-note" id="kRemNote"></p><div class="sheet-actions"><button class="btn" id="kRemSave" type="button">احفظ</button><button class="btn ghost" id="kRemBack" type="button">رجوع</button></div>',sh=>{
+      const txt=$('#kRemText',sh);txt.value=r.text;
+      const note=$('#kRemNote',sh);
+      const paint=()=>{
+        $('#kRemState',sh).textContent=r.on?'شغّال':'مقفول';
+        const apk=!!kRemApk();
+        note.textContent=apk?'الإشعار بيوصل من التطبيق حتى وهو مقفول.'
+          :(perm==='granted'?'في المتصفح: الإشعار بيوصل والتطبيق مفتوح (أو في الخلفية شوية). والتطبيق مقفول خالص مش مضمون من غير التطبيق (APK).':'لازم تسمح بالإشعارات الأول عشان يوصلك.')
+          +' ودوسة على الإشعار بتفتح خاطرة جديدة.';
+      };
+      paint();
+      $('#kRemOn',sh).onclick=()=>{r.on=!r.on;paint();};
+      $('#kRemBack',sh).onclick=kSettings;
+      sh.querySelectorAll('#kRemDays .chip').forEach(c=>{c.onclick=()=>{const i=Number(c.dataset.d);const at=r.days.indexOf(i);if(at>=0)r.days.splice(at,1);else r.days.push(i);r.days.sort((a,b)=>a-b);c.classList.toggle('on',r.days.indexOf(i)>=0);};});
+      $('#kRemSave',sh).onclick=async()=>{
+        r.hh=Number($('#kRemH',sh).value);r.mm=Number($('#kRemM',sh).value);
+        r.text=(txt.value||'').trim()||K_REM_TEXT;
+        if(!r.days.length){note.textContent='اختار يوم واحد على الأقل.';return;}
+        r.fired='';
+        if(r.on&&'Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission();}catch(e){}}
+        saveNow();kRemPush();closeSheet();toast(r.on?'التذكير اتفعّل':'التذكير اتقفل');
+      };
+    });
+}
+/* ---------- تثبيت خاطرة في أعلى القايمة ---------- */
+function kPinToggle(id){
+  const e=S.entries.find(x=>x.id===id);if(!e)return;
+  e.pin=!e.pin;saveNow();renderEntries();
+  toast(e.pin?'الخاطرة اتثبّتت فوق':'الخاطرة اتفكّ تثبيتها');
+}
+function kPinsPaint(){
+  document.querySelectorAll('.lib-card[data-id]').forEach(card=>{
+    const id=card.dataset.id, e=S.entries.find(x=>x.id===id);if(!e)return;
+    card.classList.toggle('k-pinned',!!e.pin);
+    let b=card.querySelector('.ec-pin');
+    if(!b){
+      b=el('button','ec-pin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z"></path><path d="M12 15v5"></path></svg>');
+      b.type='button';b.setAttribute('aria-label','تثبيت الخاطرة');
+      b.addEventListener('click',ev=>{ev.stopPropagation();kPinToggle(id);});
+      card.appendChild(b);
+    }
+    b.classList.toggle('on',!!e.pin);
+    b.title=e.pin?'فك التثبيت':'ثبّت في الأعلى';
+    let badge=card.querySelector('.k-pinbadge');
+    if(e.pin&&!badge){badge=el('span','k-pinbadge','مثبّتة');card.insertBefore(badge,card.firstChild);}
+    if(!e.pin&&badge)badge.remove();
+  });
+}
+
 /* ---------- سطر التاريخ: ميلادي وهجري (أم القرى) ---------- */
 const K_AR='٠١٢٣٤٥٦٧٨٩';
 const kNum=n=>String(n).replace(/[0-9]/g,d=>K_AR[+d]);
@@ -3434,18 +3551,23 @@ function kDateLine(){
 }
 function kBoot(unlocked){
   if(!unlocked)S=load();document.documentElement.dataset.theme=S.settings.theme;Object.entries(FONTS).forEach(([id,f])=>{const o=el('option');o.value=id;o.textContent=f.name;$('#edFont').append(o);});
-  initInk();kBindEditor();kDateLine();renderEntries();getBlob('custombg').then(x=>{if(typeof x==='string')customBg=x;});
+  initInk();kBindEditor();kDateLine();renderEntries();kPinsPaint();try{kRemPush();}catch(e){}getBlob('custombg').then(x=>{if(typeof x==='string')customBg=x;});
   $('[data-open-settings]').onclick=kSettings;$('#kSearch').onclick=kFind;$('#kPins').onclick=kPinMenu;$('#scrim').onclick=closeSheet;$('#saveWarnExport').onclick=kExport;
   if(!Array.isArray(S.pins))S.pins=[];
   document.addEventListener('click',e=>{const img=e.target.closest?.('img.eb-inline');if(img&&ed.entry){e.preventDefault();inlineImgSheet(img);}});
   $('#edFsDown').onclick=()=>bumpEntryFs(-1);$('#edFsUp').onclick=()=>bumpEntryFs(1);$('#edInlineImg').onclick=insertInlineImage;
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#sheetWrap').classList.contains('on'))closeSheet();else if(ed.entry)closeEditor();}});
-  if(navigator.serviceWorker){navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(()=>kTick()).catch(()=>{});navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='konnasha-open')kOpenNote(e.data.id);});}
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){flushSave();saveNow();}else{kDateLine();kTick().catch(()=>{});}});
-  setInterval(()=>{kDateLine();kTick().catch(()=>{});},12000);
+  if(navigator.serviceWorker){navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(()=>kTick()).catch(()=>{});navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.type==='konnasha-open')kOpenNote(d.id);else if(d.type==='konnasha-new'){try{closeSheet();newEntry();}catch(x){}}});}
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){flushSave();saveNow();}else{kDateLine();kRemTick();kPinsPaint();kTick().catch(()=>{});}});
+  setInterval(()=>{kDateLine();kRemTick();kTick().catch(()=>{});},12000);
   window.addEventListener('beforeunload',flushSave);
+  if(location.hash==='#new=1'){history.replaceState(null,'',location.pathname);setTimeout(()=>{try{closeSheet();newEntry();}catch(e){}},500);}
   if(location.hash.startsWith('#note=')){try{kOpenNote(decodeURIComponent(location.hash.slice(6)));}catch(e){}}
 }
+/* كل رسم للقايمة بيرسم التثبيت كمان */
+const _kRenderEntries=renderEntries;
+renderEntries=function(){_kRenderEntries();try{kPinsPaint();}catch(e){}};
+
 kIntro();
 kvRun();
 /* ============================================================
