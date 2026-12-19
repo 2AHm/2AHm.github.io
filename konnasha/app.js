@@ -2912,7 +2912,7 @@ function kvSave(){
   }).catch(e=>{kv.fail=e;saveWarn(e);});return true;
 }
 async function kvKeys(){const d=await idb();return new Promise((ok,fail)=>{const r=d.transaction('blobs').objectStore('blobs').getAllKeys();r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error);});}
-async function kvEnable(pass){
+async function kvEnable(pass, kind){
   if(kv.header||kv.mutating)throw Error('already configured');
   if(!window.isSecureContext||!crypto.subtle)throw Error('secure context');
   if(!navigator.locks)throw Error('browser not supported');
@@ -2922,7 +2922,7 @@ async function kvEnable(pass){
     const prior=await kvRead(KV_HEADER);if(prior)throw Error('another window');
     raw=kvRandom(32);const aes=await kvAes(raw), salt=kvRandom(16);
     const passKey=await kvDerive(pass,salt), wrap=await kvCrypt(passKey,raw,'passcode');
-    const header={version:1,salt,wrap,passkey:null};
+    const header={version:1,salt,wrap,passkey:null,kind:kind==='pin'?'pin':'pass'};
     const names=(await kvKeys()).filter(k=>!kvReserved(k)), patches=[];
     for(const name of names){const value=await kvRead(name);if(value!=null)patches.push([name,await kvPack(aes,name,value)]);}
     const state=await kvCrypt(aes,kvEnc.encode(snap),'state');
@@ -2939,6 +2939,49 @@ async function kvUnlock(raw){
   }finally{new Uint8Array(raw).fill(0);}
 }
 function kvReady(){return !!(window.PublicKeyCredential&&navigator.credentials&&window.isSecureContext);}
+/* ---------- البصمة جوّه تطبيق أندرويد (APK) ----------
+   الـWebView مفيهاش WebAuthn، فالتطبيق بيعرّف جسر بسيط:
+   window.AndroidBiometric = { enroll(b64), unlock(id), forget() }
+   وبيرد على الصفحة: window.KonnashaBiometricResult(id, ok, b64) */
+const KV_APK_FLAG='konnasha.bio.apk';
+function kvApk(){const a=window.AndroidBiometric;return (a&&typeof a.unlock==='function')?a:null;}
+function kvApkOn(){try{return localStorage.getItem(KV_APK_FLAG)==='1';}catch(e){return false;}}
+let kvApkWait=null;
+function kvB64(buf){let s='';const b=new Uint8Array(buf);for(let i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s);}
+function kvUnb64(str){const s=atob(String(str||''));const out=new Uint8Array(s.length);for(let i=0;i<s.length;i++)out[i]=s.charCodeAt(i);return out;}
+window.KonnashaBiometricResult=function(id,ok,key){
+  const w=kvApkWait;if(!w||w.id!==id)return;kvApkWait=null;clearTimeout(w.t);
+  if(ok&&key){try{w.ok(kvUnb64(key));}catch(e){w.fail(e);}}else w.fail(Error('biometric failed'));
+};
+function kvApkUnlock(){
+  const api=kvApk();if(!api)return Promise.reject(Error('no bridge'));
+  const id='bio-'+Date.now().toString(36)+'-'+Math.floor(Math.random()*1e6).toString(36);
+  return new Promise((ok,fail)=>{
+    kvApkWait={id,ok,fail,t:setTimeout(()=>{const w=kvApkWait;if(w&&w.id===id){kvApkWait=null;w.fail(Error('timeout'));}},45000)};
+    try{api.unlock(id);}catch(e){clearTimeout(kvApkWait.t);kvApkWait=null;fail(e);}
+  });
+}
+function kvBioOn(){return (kvReady()&&!!(kv.header&&kv.header.passkey))||(!!kvApk()&&kvApkOn());}
+/* تفعيل البصمة: في المتصفح بWebAuthn، وفي الـAPK بجسر التطبيق. المفتاح نفسه هو اللي بيتلفّ. */
+async function kvBioEnable(pass){
+  if(!kv.header||!kv.key)throw Error('locked');
+  const raw=await kvOpen(await kvDerive(pass,kv.header.salt),kv.header.wrap,'passcode');
+  try{
+    const api=kvApk();
+    if(api&&typeof api.enroll==='function'){
+      await Promise.resolve(api.enroll(kvB64(raw)));
+      try{localStorage.setItem(KV_APK_FLAG,'1');}catch(e){}
+      return 'apk';
+    }
+    await kvSetPrfRaw(raw);
+    return 'web';
+  } finally { new Uint8Array(raw).fill(0); }
+}
+async function kvBioDisable(){
+  if(kv.header&&kv.header.passkey){const h={...kv.header,passkey:null};await kvWrite(KV_HEADER,h);kv.header=h;}
+  try{localStorage.removeItem(KV_APK_FLAG);}catch(e){}
+  const api=kvApk();if(api&&typeof api.forget==='function'){try{api.forget();}catch(e){}}
+}
 async function kvPrfGet(credential,salt){
   const c=await navigator.credentials.get({publicKey:{challenge:kvRandom(32),allowCredentials:[{id:credential,type:'public-key',transports:['internal']}],userVerification:'required',timeout:60000,extensions:{prf:{eval:{first:salt}}}}});
   const data=c?.response?.authenticatorData;
@@ -2948,58 +2991,102 @@ async function kvPrfGet(credential,salt){
 async function kvSetPrf(pass){
   if(!kv.header||!kv.key||!kvReady())throw Error('not supported');
   const raw=await kvOpen(await kvDerive(pass,kv.header.salt),kv.header.wrap,'passcode');
-  try{
+  try{ await kvSetPrfRaw(raw); } finally { new Uint8Array(raw).fill(0); }
+}
+async function kvSetPrfRaw(raw){
+  if(!kv.header||!kv.key||!kvReady())throw Error('not supported');
+  {
     const salt=kvRandom(32), c=await navigator.credentials.create({publicKey:{challenge:kvRandom(32),rp:{name:'كناشة'},user:{id:kvRandom(32),name:'konnasha-local',displayName:'كناشة'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'discouraged',userVerification:'required'},timeout:60000,extensions:{prf:{eval:{first:salt}}}}});
     const result=c?.getClientExtensionResults().prf;
     if(!result?.enabled)throw Error('unsupported');
     const key=result.results?.first?await kvAes(result.results.first):await kvPrfGet(c.rawId,salt);
     const h={...kv.header,passkey:{id:c.rawId,salt,wrap:await kvCrypt(key,raw,'device')}};
     await kvWrite(KV_HEADER,h);kv.header=h;
-  }finally{new Uint8Array(raw).fill(0);}
+  }
 }
 function kvAuthForm(){
   document.documentElement.classList.add('kv-closed');
-  const pane=el('main','kv-gate','<img src="icon-192.png" alt=""><h1>كناشة مقفولة</h1><p>افتح دفترك بالرمز.</p><form><label for="kvPin">رمز كناشة</label><input id="kvPin" type="password" autocomplete="current-password" minlength="8" required><button class="btn" type="submit">افتح كناشة</button></form><p class="kv-msg" role="status"></p>');pane.id='kvGate';document.body.append(pane);
+  const kind=(kv.header&&kv.header.kind)==='pin'?'pin':'pass', pin=kind==='pin';
+  const bio=kvBioOn();
+  const pane=el('main','kv-gate','<img src="icon-192.png" alt=""><h1>كناشة مقفولة</h1><p>'+(bio?'افتح ببصمة الإصبع، أو بمفتاحك تحت.':'افتح دفترك بمفتاحك.')+'</p><div id="kvBioWrap"></div><form><label for="kvPin">'+(pin?'رمز PIN':'رمز كناشة')+'</label><input id="kvPin" type="password" autocomplete="'+(pin?'off':'current-password')+'" '+(pin?'inputmode="numeric" pattern="[0-9]*" maxlength="8" minlength="4"':'minlength="8"')+' required><button class="btn" type="submit">افتح كناشة</button></form><p class="kv-msg" role="status"></p>');
+  pane.id='kvGate';document.body.append(pane);
   const form=$('form',pane), msg=$('.kv-msg',pane), inp=$('input',pane);let busy=false;
-  const run=async fn=>{if(busy)return;busy=true;msg.textContent='';try{await fn();}catch(e){msg.textContent='مقدرتش أفتح الدفتر. جرّب رمز كناشة.';inp.value='';}finally{busy=false;}};
+  const run=async fn=>{if(busy)return;busy=true;msg.textContent='';try{await fn();}catch(e){msg.textContent=pin?'مقدرتش أفتح الدفتر. جرّب رمز الـPIN.':'مقدرتش أفتح الدفتر. جرّب رمز كناشة.';inp.value='';}finally{busy=false;}};
   form.onsubmit=e=>{e.preventDefault();run(async()=>{await kvUnlock(await kvOpen(await kvDerive(inp.value,kv.header.salt),kv.header.wrap,'passcode'));});};
-  if(kvReady()&&kv.header.passkey){const b=el('button','btn ghost','افتح بقفل الجهاز');b.type='button';b.onclick=()=>run(async()=>{const p=kv.header.passkey;await kvUnlock(await kvOpen(await kvPrfGet(p.id,p.salt),p.wrap,'device'));});pane.insertBefore(b,msg);}
+  if(bio){
+    const wrap=$('#kvBioWrap',pane);
+    const b=el('button','btn','افتح ببصمة الإصبع');b.type='button';
+    b.onclick=()=>run(async()=>{
+      if(kvApk()&&kvApkOn()) await kvUnlock(await kvApkUnlock());
+      else { const p=kv.header.passkey; await kvUnlock(await kvOpen(await kvPrfGet(p.id,p.salt),p.wrap,'device')); }
+    });
+    wrap.appendChild(b);
+    wrap.appendChild(el('p','kv-or','أو بمفتاحك تحت'));
+  }
 }
 function kvSettings(){
   const locked=!!kv.header;
-  openSheet(sheetHead('حماية كناشة',locked?'الخواطر والمرفقات متشفّرة على الجهاز.':'حط رمز للدفتر وشغّل التشفير على الجهاز.')+
-    (locked?'<button id="kvNow" class="set-row" type="button">اقفل كناشة دلوقتي</button><button id="kvChange" class="set-row" type="button">غيّر رمز كناشة</button>':'')+
-    '<form id="kvForm"><label class="nf-label" for="kvNew">'+(locked?'رمز كناشة':'اختار رمز من ٨ حروف أو أرقام على الأقل')+'</label><input id="kvNew" class="sheet-ta k-find" type="password" minlength="8" required autocomplete="'+(locked?'current-password':'new-password')+'">'+
-    (locked?'':'<label class="nf-label" for="kvAgain">اكتب الرمز تاني</label><input id="kvAgain" class="sheet-ta k-find" type="password" minlength="8" required autocomplete="new-password"><p class="area-note">لو نسيت الرمز، مفيش استرجاع. النسخ اللي صدّرتها قبل التشفير مش هتتشفّر تلقائيًا.</p>')+
-    '<p class="area-note" id="kvOut" role="status"></p><div class="sheet-actions"><button class="btn" type="submit">'+(locked?'فعّل فتح بقفل الجهاز':'فعّل الحماية')+'</button><button class="btn ghost" id="kvBack" type="button">رجوع</button></div></form>',sh=>{
-      const form=$('#kvForm',sh), inp=$('#kvNew',sh), out=$('#kvOut',sh), submit=$('button[type=submit]',form);
-      $('#kvBack',sh).onclick=kSettings;if(locked){$('#kvNow',sh).onclick=kvLock;$('#kvChange',sh).onclick=kvChangePass;}
-      if(locked&&!kvReady()){submit.disabled=true;out.textContent='المتصفح ده مش بيدعم فتح بقفل الجهاز. الرمز شغال.';}
+  const kind=(kv.header&&kv.header.kind)==='pin'?'pin':'pass';
+  const bio=locked?kvBioOn():false;
+  const bioPossible=kvReady()||!!(kvApk()&&typeof kvApk().enroll==='function');
+  const methodRow='<div class="nf-label">'+(locked?'المفتاح الجديد':'طريقة القفل')+'</div><div class="wk-kinds" id="kvKind"><button type="button" class="chip'+(kind==='pass'?' on':'')+'" data-k="pass">رمز (حروف وأرقام)</button><button type="button" class="chip'+(kind==='pin'?' on':'')+'" data-k="pin">PIN أرقام</button></div>';
+  const secretBlock='<label class="nf-label" for="kvNew" id="kvNewLbl">اختار رمز من ٨ حروف أو أرقام على الأقل</label><input id="kvNew" class="sheet-ta k-find" type="password" minlength="8" required autocomplete="new-password"><label class="nf-label" for="kvAgain">اكتبه تاني</label><input id="kvAgain" class="sheet-ta k-find" type="password" minlength="8" required autocomplete="new-password">';
+  const bioRow=locked?('<button class="set-row" id="kvBio" type="button"><span class="sr-l">'+(bio?'فتح بالبصمة شغّال':'شغّل فتح بالبصمة')+'</span><span class="sr-r"><span>'+(bio?'اقفل':'فعّل')+'</span></span></button>'):'';
+  openSheet(sheetHead('حماية كناشة',locked?'الخواطر والمرفقات متشفّرة على الجهاز.':'الحماية اختيارية. اختار مفتاحك، ولو حبيت شغّل البصمة كمان.')+
+    (locked?'<button id="kvNow" class="set-row" type="button">اقفل كناشة دلوقتي</button><button id="kvChange" class="set-row" type="button">غيّر المفتاح</button>':'')+
+    methodRow+
+    '<form id="kvForm">'+secretBlock+
+    (locked&&!bio&&bioPossible?'<label class="nf-label" for="kvBioPass">مفتاحك الحالي (عشان تفعّل البصمة)</label><input id="kvBioPass" class="sheet-ta k-find" type="password" autocomplete="current-password">':'')+
+    (locked?'':'<p class="area-note">لو نسيت المفتاح، مفيش استرجاع. النسخ اللي صدّرتها قبل التشفير مش هتتشفّر تلقائيًا.</p>')+
+    '<p class="area-note" id="kvOut" role="status"></p><div class="sheet-actions"><button class="btn" type="submit">'+(locked?'غيّر المفتاح':'فعّل الحماية')+'</button><button class="btn ghost" id="kvBack" type="button">رجوع</button></div></form>'+
+    bioRow,sh=>{
+      const form=$('#kvForm',sh), out=$('#kvOut',sh), submit=$('button[type=submit]',form);
+      let k=kind;
+      $('#kvBack',sh).onclick=kSettings;
+      if(locked){$('#kvNow',sh).onclick=kvLock;const ch=$('#kvChange',sh);if(ch)ch.onclick=()=>{const i=$('#kvBioPass',sh);if(i){i.focus();}out.textContent='اكتب مفتاحك الحالي والمفتاح الجديد تحت، وبعدين دوس «غيّر المفتاح».';};}
+      sh.querySelectorAll('#kvKind .chip').forEach(x=>{x.onclick=()=>{
+        k=x.dataset.k;
+        sh.querySelectorAll('#kvKind .chip').forEach(y=>y.classList.toggle('on',y===x));
+        const l=$('#kvNewLbl',sh), inp=$('#kvNew',sh), ag=$('#kvAgain',sh);
+        if(k==='pin'){l.textContent='اختار ٤ أرقام أو أكتر';inp.setAttribute('inputmode','numeric');inp.setAttribute('pattern','[0-9]*');inp.setAttribute('maxlength','8');inp.setAttribute('minlength','4');ag.setAttribute('maxlength','8');}
+        else{l.textContent='اختار رمز من ٨ حروف أو أرقام على الأقل';inp.removeAttribute('inputmode');inp.removeAttribute('pattern');inp.removeAttribute('maxlength');inp.setAttribute('minlength','8');ag.removeAttribute('maxlength');}
+      };});
+      if(locked&&!bio&&bioPossible&&!$('#kvBio',sh)){}
+      const bioBtn=$('#kvBio',sh);
+      if(bioBtn)bioBtn.onclick=async()=>{
+        if(bio){ await kvBioDisable(); closeSheet(); toast('فتح بالبصمة اتوقف. المفتاح شغال زي ما هو.'); return; }
+        const pass=($('#kvBioPass',sh)?.value||'');
+        if(!pass){out.textContent='اكتب مفتاحك الحالي الأول.';return;}
+        bioBtn.disabled=true;out.textContent='بنجهّز البصمة…';
+        try{const how=await kvBioEnable(pass);closeSheet();toast(how==='apk'?'فتح بالبصمة اتفعّل':'فتح بالبصمة اتفعّل');}
+        catch(e){out.textContent='مقدرتش أفعّل البصمة. اتأكد من المفتاح ومن دعم الجهاز. المفتاح شغال.';}
+        finally{bioBtn.disabled=false;}
+      };
       if(!locked&&!navigator.locks){submit.disabled=true;out.textContent='الحماية مش مدعومة في المتصفح ده.';}
-      form.onsubmit=async e=>{e.preventDefault(); const pass=inp.value;if(!locked&&pass!==$('#kvAgain',sh).value){out.textContent='الرمزين مش زي بعض.';return;}
+      form.onsubmit=async e=>{e.preventDefault();
+        if(locked){ // غيّر المفتاح
+          const cur=$('#kvBioPass',sh)?$('#kvBioPass',sh).value:''; if(!cur){out.textContent='اكتب مفتاحك الحالي.';return;}
+          const np=$('#kvNew',sh), ag=$('#kvAgain',sh); if(np.value!==ag.value){out.textContent='المفتاحين مش زي بعض.';return;}
+          const min=k==='pin'?4:8; if((np.value||'').length<min){out.textContent=k==='pin'?'الـPIN لازم ٤ أرقام أو أكتر.':'الرمز لازم ٨ حروف أو أكتر.';return;}
+          submit.disabled=true;out.textContent='ثواني…';
+          let raw;
+          try{const h=kv.header;raw=await kvOpen(await kvDerive(cur,h.salt),h.wrap,'passcode');
+            const salt=kvRandom(16),wrap=await kvCrypt(await kvDerive(np.value,salt),raw,'passcode');
+            const nh={...h,salt,wrap,kind:k};await kvWrite(KV_HEADER,nh);kv.header=nh;closeSheet();toast('المفتاح اتغيّر');
+          }catch(e){out.textContent='مقدرتش أغيّر المفتاح. اتأكد من الحالي.';}
+          finally{if(raw)new Uint8Array(raw).fill(0);submit.disabled=false;}
+          return;
+        }
+        const pass=$('#kvNew',sh).value;
+        if(pass!==$('#kvAgain',sh).value){out.textContent='المفتاحين مش زي بعض.';return;}
+        if(k==='pin'&&!/^[0-9]{4,8}$/.test(pass)){out.textContent='الـPIN أرقام بس، من ٤ لـ٨.';return;}
+        if(k==='pass'&&pass.length<8){out.textContent='الرمز لازم ٨ حروف أو أكتر.';return;}
         submit.disabled=true;out.textContent='ثواني…';
-        try{if(locked)await kvSetPrf(pass);else await kvEnable(pass);closeSheet();toast(locked?'فتح بقفل الجهاز اتفعّل':'الحماية اتفعّلت');}
-        catch(e){out.textContent=locked?'مقدرتش أفعّل قفل الجهاز. اتأكد من الرمز ودعم المتصفح. الرمز لسه شغال.':'الحماية ما اتفعّلتش. جرّب تقفل أي نسخة تانية مفتوحة وتتأكد من المساحة.';}
-        finally{inp.value='';submit.disabled=false;}
+        try{await kvEnable(pass,k);closeSheet();toast('الحماية اتفعّلت');}
+        catch(e){out.textContent='الحماية ما اتفعّلتش. جرّب تقفل أي نسخة تانية مفتوحة وتتأكد من المساحة.';}
+        finally{$('#kvNew',sh).value='';submit.disabled=false;}
       };
     });
-}
-function kvChangePass(){
-  const field=(id,label,auto)=>'<label class="nf-label" for="'+id+'">'+label+'</label><input id="'+id+'" class="sheet-ta k-find" type="password" required minlength="8" autocomplete="'+auto+'">';
-  openSheet(sheetHead('غيّر رمز كناشة','محتوى الدفتر هيفضل زي ما هو.')+'<form id="kvChangeForm">'+
-    field('kvOld','الرمز الحالي','current-password')+field('kvNext','الرمز الجديد','new-password')+field('kvNextAgain','اكتب الرمز الجديد تاني','new-password')+
-    '<p class="area-note" id="kvChangeStatus" role="status"></p><div class="sheet-actions"><button class="btn" type="submit">احفظ الرمز</button><button class="btn ghost" id="kvChangeBack" type="button">رجوع</button></div></form>',sh=>{
-    $('#kvChangeBack',sh).onclick=kvSettings;
-    $('#kvChangeForm',sh).onsubmit=async e=>{e.preventDefault();const out=$('#kvChangeStatus',sh), b=$('button[type=submit]',sh), next=$('#kvNext',sh).value;
-      if(next!==$('#kvNextAgain',sh).value){out.textContent='الرمزين مش زي بعض.';return;}
-      let raw;b.disabled=true;
-      try{const h=kv.header;raw=await kvOpen(await kvDerive($('#kvOld',sh).value,h.salt),h.wrap,'passcode');
-        const salt=kvRandom(16), wrap=await kvCrypt(await kvDerive(next,salt),raw,'passcode');
-        const newHeader={...h,salt,wrap};await kvWrite(KV_HEADER,newHeader);kv.header=newHeader;closeSheet();toast('الرمز اتغيّر');
-      }catch(e){out.textContent='مقدرتش أغيّر الرمز. اتأكد من الرمز الحالي.';}
-      finally{if(raw)new Uint8Array(raw).fill(0);['kvOld','kvNext','kvNextAgain'].forEach(id=>{const i=$('#'+id,sh);if(i)i.value='';});b.disabled=false;}
-    };
-  });
 }
 async function kvLock(){
   if(!kv.header||kv.locking)return;
