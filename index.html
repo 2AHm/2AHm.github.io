@@ -912,7 +912,7 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 #s-week .top{padding:20px 16px 6px; align-items:center}
 .week-chips{display:flex; gap:8px; padding:2px 16px 8px; overflow-x:auto; overflow-y:hidden}
 .week-chips .chip{white-space:nowrap; flex:none}
-.week-scroll{overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; border-top:1px solid var(--line); border-bottom:1px solid var(--line)}
+.week-scroll{overflow:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; border-top:1px solid var(--line); border-bottom:1px solid var(--line)}
 .wk-inner{min-width:0}
 .wk-head{display:flex; position:sticky; top:0; z-index:3; background:var(--bg)}
 .wk-corner{width:46px; flex:none}
@@ -922,13 +922,13 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .wk-dhead.today b{color:var(--accent-ink); font-weight:700}
 .wk-body{display:flex; position:relative}
 .wk-times{width:46px; flex:none}
-.wk-time{font-size:10px; color:var(--ink3); text-align:center; line-height:1; padding-top:2px}
+.wk-time{font-size:10.5px; color:var(--ink3); text-align:center; line-height:1; padding-top:2px}
 .wk-day{flex:1 1 0; min-width:0; position:relative; border-inline-start:1px solid var(--line)}
 .wk-cell{border-bottom:1px solid var(--line)}
 .wk-cell:nth-child(even){background:rgba(0,0,0,.02)}
 .wk-block{position:absolute; inset-inline:2px; display:flex; flex-direction:column; gap:1px; align-items:flex-start; padding:4px 6px; border-radius:8px; border:0; background:var(--wk-c); color:#fff; font-family:inherit; text-align:right; overflow:hidden; z-index:2}
-.wk-block b{font-size:9.5px; font-weight:600; line-height:1.2; max-width:100%; overflow:hidden; white-space:normal; word-break:break-word}
-.wk-block small{font-size:8.5px; opacity:.92; white-space:nowrap}
+.wk-block b{font-size:10.5px; font-weight:600; line-height:1.2; max-width:100%; overflow:hidden; white-space:normal; word-break:break-word}
+.wk-block small{font-size:9px; opacity:.92; white-space:nowrap}
 .wk-block.busy{background:repeating-linear-gradient(135deg,var(--wk-c),var(--wk-c) 7px,rgba(0,0,0,.30) 7px,rgba(0,0,0,.30) 14px)}
 .wk-block.rep{box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}
 .week-legend{display:flex; gap:16px; padding:10px 16px; font-size:11px; color:var(--ink3)}
@@ -953,6 +953,23 @@ html[data-theme="night"] .hl{background:rgba(131,152,112,.24)}
 .wk-suggs{display:flex; flex-wrap:wrap; gap:7px; margin:4px 0 6px}
 .wk-cads{flex-wrap:wrap; gap:7px}
 .wk-cads .chip{font-size:12px}
+.wk-rhead{display:flex; position:sticky; top:0; z-index:3; background:var(--bg)}
+.wk-dcorner{flex:none; border-inline-start:1px solid var(--line); position:sticky; inset-inline-start:0; z-index:5; background:var(--bg)}
+.wk-hcell{flex:none; font-size:10.5px; color:var(--ink3); text-align:center; padding:7px 0; border-inline-start:1px solid var(--line)}
+.wk-rrow{display:flex; width:max-content; border-top:1px solid var(--line)}
+.wk-inner.wk-rot{width:max-content}
+.wk-rrow.today .wk-dcell b{color:var(--accent-ink); font-weight:700}
+.wk-dcell{flex:none; padding:6px 8px; display:flex; flex-direction:column; gap:3px; border-inline-start:1px solid var(--line); background:var(--bg); position:sticky; inset-inline-start:0; z-index:4}
+.wk-dcell b{font-size:12.5px; color:var(--ink2); font-weight:600}
+.wk-dcell small{font-size:10px; color:var(--ink3)}
+.wk-focus-r{margin-top:2px; padding:0; gap:3px}
+.wk-rband{position:relative; display:flex; flex:none}
+.wk-rcell{flex:none; height:64px; border-inline-start:1px solid var(--line)}
+.wk-rcell:nth-child(even){background:rgba(0,0,0,.02)}
+.wk-block.wk-rblock{inset-inline:auto; top:6px; height:52px; flex-direction:row; align-items:center; justify-content:flex-start; gap:7px; padding:0 9px; border-radius:9px}
+.wk-block.wk-rblock b{font-size:11px; white-space:nowrap; max-width:100%}
+.wk-block.wk-rblock small{font-size:9.5px; opacity:.9}
+.week-legend{flex-wrap:wrap}
 .wk-fromto{display:flex; gap:10px; margin:8px 0 4px}
 .wk-fromto label{flex:1; display:flex; flex-direction:column; gap:5px; font-size:12px; color:var(--ink3)}
 .wk-fromto select{border:1px solid var(--line); border-radius:11px; background:var(--bg2); color:var(--ink); font-family:inherit; font-size:14px; padding:10px 12px}
@@ -2133,6 +2150,8 @@ body.warm-read .crd-here-t{color:#B8A78F}
       <button class="chip" id="weekThis">الأسبوع ده</button>
       <button class="chip" id="weekNext">الأسبوع الجاي</button>
       <button class="chip" id="weekExport">صدّر لمهامي</button>
+      <button class="chip" id="weekHours">ساعات الجدول</button>
+      <button class="chip" id="weekRot">دوّر الجدول</button>
     </div>
     <div class="week-scroll"><div class="week-grid" id="weekGrid"></div></div>
     <div class="week-legend">
@@ -2140,6 +2159,7 @@ body.warm-read .crd-here-t{color:#B8A78F}
       <span><i class="lg-busy"></i>وقت محجوز</span>
       <span><i class="lg-rep"></i>متكرر</span>
       <span><i class="lg-band"></i>جزء من اليوم</span>
+      <span id="weekHidden"></span>
     </div>
   </section>
 
@@ -19911,7 +19931,10 @@ function initPdfEngine() {
    وفيه تصدير لمهامي: مهام النهارده بالترتيب، ولو عايز بينزل لوحده كل يوم. */
 var WK_DAYS = ['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];
 var WK_COLORS = ['#A9714A','#4F6D7A','#6B8F5E','#9A6A8F','#B58A3C'];
-var WK_FROM = 4, WK_TO = 24, WK_ROW = 44;
+var WK_DEF_FROM = 4, WK_DEF_TO = 24;
+var WK_ROW = 56;   /* ارتفاع ساعة في الوضع العادي */
+var WK_COL = 56;   /* عرض ساعة في الوضع المدوّر */
+var WK_DCOL = 96;  /* عرض عمود اليوم في الوضع المدوّر */
 /* أجزاء اليوم: تقديرية (مواقيت الصلاة بتتغيّر مع الفصول)، والوقت المحدد موجود برضه */
 var WK_PARTS = [
   { k: 'fajr', n: 'الفجر', from: 4 * 60, to: 6 * 60 },
@@ -19964,7 +19987,8 @@ function wkPart(k) {
 function wkCad(b) { return b.cad || (b.repeat ? 'weekly' : 'once'); }
 function wkSpan(b) {
   if (b.part) { var p = wkPart(b.part); if (p) return { start: p.from, end: p.to }; }
-  return { start: Number(b.start) || WK_FROM * 60, end: Number(b.end) || (WK_FROM + 1) * 60 };
+  var rg = wkRange();
+  return { start: Number(b.start) || rg.from * 60, end: Number(b.end) || (rg.from + 1) * 60 };
 }
 function wkDayDiff(a, b) {
   var pa = a.split('-'), pb = b.split('-');
@@ -20009,23 +20033,53 @@ function weekSyncSub() {
   sub.textContent = 'النهارده ' + ar(n) + ' ' + word;
 }
 
-function renderWeek() {
-  var wrap = $('#weekGrid');
-  if (!wrap) return;
-  if (!wkStart) wkStart = weekStartOf(new Date());
-  var key = weekKeyOf(wkStart);
-  weekSyncSub();
-  var today = weekKeyOf(new Date());
-  var end = weekDayDate(6);
-  var rng = $('#weekRange');
-  if (rng) {
-    var fmt = function (d) { return ar(d.getDate()) + ' ' + MONTHS[d.getMonth()]; };
-    rng.textContent = 'من ' + fmt(wkStart) + ' إلى ' + fmt(end);
+function wkRange() {
+  var w = weekData();
+  var f = Number(w.from), t = Number(w.to);
+  if (!(f >= 0 && f <= 22)) f = WK_DEF_FROM;
+  if (!(t > f && t <= 24)) t = WK_DEF_TO;
+  return { from: f, to: t };
+}
+function wkRot() { return !!weekData().rot; }
+function wkClip(x, rg) {
+  var s0 = Math.max(x.start, rg.from * 60), e0 = Math.min(x.end, rg.to * 60);
+  if (!(e0 > s0)) return null;
+  return { start: s0, end: e0 };
+}
+function wkFocusCell(day, wd, cls) {
+  var names = (wd.focus[String(day)] || []).filter(function (x) { return !!x; });
+  var fb = el('button', cls + (names.length ? ' has' : ''));
+  fb.type = 'button';
+  fb.dataset.focusDay = String(day);
+  if (names.length) {
+    names.slice(0, 2).forEach(function (nm, k) {
+      var chip = el('span', 'wk-fchip' + (k ? ' two' : ''), esc(nm));
+      chip.title = nm;
+      fb.appendChild(chip);
+    });
+  } else fb.appendChild(el('span', 'wk-fadd', '+ الأهم'));
+  return fb;
+}
+function wkBlockNode(x, clip, rg, rot) {
+  var b = x.b;
+  var node = el('button', 'wk-block' + (b.kind === 'busy' ? ' busy' : '') + (b.part ? ' band' : '') + (wkCad(b) !== 'once' ? ' rep' : '') + (rot ? ' wk-rblock' : ''));
+  node.type = 'button';
+  node.style.setProperty('--wk-c', WK_COLORS[(b.color || 0) % WK_COLORS.length]);
+  node.dataset.id = b.id;
+  if (rot) {
+    node.style.insetInlineStart = Math.round((clip.start - rg.from * 60) / 60 * WK_COL) + 'px';
+    node.style.width = Math.max(30, Math.round((clip.end - clip.start) / 60 * WK_COL) - 4) + 'px';
+  } else {
+    node.style.top = Math.round((clip.start - rg.from * 60) / 60 * WK_ROW) + 'px';
+    node.style.height = Math.max(24, Math.round((clip.end - clip.start) / 60 * WK_ROW) - 3) + 'px';
   }
-  var wd = weekData();
-  var inner = el('div', 'wk-inner');
-
-  /* رأس الجدول */
+  node.appendChild(el('b', '', b.title || (b.kind === 'busy' ? 'محجوز' : 'بلوك')));
+  node.appendChild(el('small', '', b.part ? wkPart(b.part).n : wkHHMM(x.start)));
+  node.title = (b.title || '') + ' · ' + (b.part ? wkPart(b.part).n : wkHHMM(x.start) + ' – ' + wkHHMM(x.end));
+  return node;
+}
+function renderWeekGrid(inner, rg, wd, today) {
+  var key = weekKeyOf(wkStart);
   var head = el('div', 'wk-head');
   head.appendChild(el('div', 'wk-corner', ''));
   WK_DAYS.forEach(function (name, i) {
@@ -20036,31 +20090,14 @@ function renderWeek() {
   });
   inner.appendChild(head);
 
-  /* سطر الأهم في كل يوم */
   var frow = el('div', 'wk-focus-row');
   frow.appendChild(el('div', 'wk-corner', ''));
-  for (var fd = 0; fd < 7; fd++) {
-    var names = (wd.focus[String(fd)] || []).filter(function (x) { return !!x; });
-    var fb = el('button', 'wk-focus' + (names.length ? ' has' : ''));
-    fb.type = 'button';
-    fb.dataset.focusDay = String(fd);
-    if (names.length) {
-      names.slice(0, 2).forEach(function (nm, k) {
-        var chip = el('span', 'wk-fchip' + (k ? ' two' : ''), esc(nm));
-        chip.title = nm;
-        fb.appendChild(chip);
-      });
-    } else {
-      fb.appendChild(el('span', 'wk-fadd', '+ الأهم'));
-    }
-    frow.appendChild(fb);
-  }
+  for (var fd = 0; fd < 7; fd++) frow.appendChild(wkFocusCell(fd, wd, 'wk-focus'));
   inner.appendChild(frow);
 
-  /* جسم الجدول */
   var body = el('div', 'wk-body');
   var times = el('div', 'wk-times');
-  for (var hh = WK_FROM; hh < WK_TO; hh++) {
+  for (var hh = rg.from; hh < rg.to; hh++) {
     var t = el('div', 'wk-time', wkHHMM(hh * 60));
     t.style.height = WK_ROW + 'px';
     times.appendChild(t);
@@ -20071,45 +20108,97 @@ function renderWeek() {
     var col = el('div', 'wk-day');
     col.dataset.day = String(day);
     if ((wd.focus[String(day)] || []).filter(function (x) { return !!x; }).length) col.classList.add('has-focus');
-    for (var h2 = WK_FROM; h2 < WK_TO; h2++) {
+    for (var h2 = rg.from; h2 < rg.to; h2++) {
       var cell = el('div', 'wk-cell');
       cell.style.height = WK_ROW + 'px';
       cell.dataset.day = String(day);
       cell.dataset.hour = String(h2);
       col.appendChild(cell);
     }
-    var dayDate = weekDayDate(day);
-    wkBlocksFor(day, dayDate, key).forEach(function (x) {
-      var b = x.b;
-      var top = (x.start - WK_FROM * 60) / 60 * WK_ROW;
-      var height = Math.max(20, (x.end - x.start) / 60 * WK_ROW - 3);
-      var node = el('button', 'wk-block' + (b.kind === 'busy' ? ' busy' : '') + (b.part ? ' band' : '') + (wkCad(b) !== 'once' ? ' rep' : ''));
-      node.type = 'button';
-      node.style.top = Math.round(top) + 'px';
-      node.style.height = Math.round(height) + 'px';
-      node.style.setProperty('--wk-c', WK_COLORS[(b.color || 0) % WK_COLORS.length]);
-      node.dataset.id = b.id;
-      node.appendChild(el('b', '', b.title || (b.kind === 'busy' ? 'محجوز' : 'بلوك')));
-      node.appendChild(el('small', '', b.part ? wkPart(b.part).n : wkHHMM(x.start)));
-      node.title = (b.title || '') + ' · ' + (b.part ? wkPart(b.part).n : wkHHMM(x.start) + ' – ' + wkHHMM(x.end));
-      col.appendChild(node);
+    wkBlocksFor(day, weekDayDate(day), key).forEach(function (x) {
+      var clip = wkClip(x, rg);
+      if (clip) col.appendChild(wkBlockNode(x, clip, rg, false));
     });
     body.appendChild(col);
   }
   inner.appendChild(body);
+}
+function renderWeekRot(inner, rg, wd, today) {
+  var key = weekKeyOf(wkStart);
+  var head = el('div', 'wk-rhead');
+  var corner = el('div', 'wk-dcorner', '');
+  corner.style.width = WK_DCOL + 'px';
+  head.appendChild(corner);
+  for (var h = rg.from; h < rg.to; h++) {
+    var c = el('div', 'wk-hcell', wkHHMM(h * 60));
+    c.style.width = WK_COL + 'px';
+    head.appendChild(c);
+  }
+  inner.appendChild(head);
+
+  for (var day = 0; day < 7; day++) {
+    var d = weekDayDate(day);
+    var row = el('div', 'wk-rrow' + (weekKeyOf(d) === today ? ' today' : ''));
+    var dc = el('div', 'wk-dcell');
+    dc.style.width = WK_DCOL + 'px';
+    dc.appendChild(el('b', '', WK_DAYS[day]));
+    dc.appendChild(el('small', '', ar(d.getDate()) + ' ' + MONTHS[d.getMonth()]));
+    dc.appendChild(wkFocusCell(day, wd, 'wk-focus wk-focus-r'));
+    row.appendChild(dc);
+    var band = el('div', 'wk-rband');
+    band.style.width = ((rg.to - rg.from) * WK_COL) + 'px';
+    for (var h2 = rg.from; h2 < rg.to; h2++) {
+      var cell = el('div', 'wk-rcell');
+      cell.style.width = WK_COL + 'px';
+      cell.dataset.day = String(day);
+      cell.dataset.hour = String(h2);
+      band.appendChild(cell);
+    }
+    wkBlocksFor(day, d, key).forEach(function (x) {
+      var clip = wkClip(x, rg);
+      if (clip) band.appendChild(wkBlockNode(x, clip, rg, true));
+    });
+    row.appendChild(band);
+    inner.appendChild(row);
+  }
+}
+function renderWeek() {
+  var wrap = $('#weekGrid');
+  if (!wrap) return;
+  if (!wkStart) wkStart = weekStartOf(new Date());
+  weekSyncSub();
+  var today = weekKeyOf(new Date());
+  var rng = $('#weekRange');
+  if (rng) {
+    var fmt = function (d) { return ar(d.getDate()) + ' ' + MONTHS[d.getMonth()]; };
+    rng.textContent = 'من ' + fmt(wkStart) + ' إلى ' + fmt(weekDayDate(6));
+  }
+  var wd = weekData(), rg = wkRange(), rot = wkRot();
+  var rotBtn = $('#weekRot');
+  if (rotBtn) rotBtn.textContent = rot ? 'رجّع الجدول' : 'دوّر الجدول';
+  var key0 = weekKeyOf(wkStart), hidden = 0;
+  for (var hi = 0; hi < 7; hi++) {
+    wkBlocksFor(hi, weekDayDate(hi), key0).forEach(function (x) { if (!wkClip(x, rg)) hidden++; });
+  }
+  var hEl = $('#weekHidden');
+  if (hEl) hEl.textContent = hidden ? '· ' + ar(hidden) + ' برّه الساعات دي' : '';
+  var inner = el('div', 'wk-inner' + (rot ? ' wk-rot' : ''));
+  if (rot) renderWeekRot(inner, rg, wd, today); else renderWeekGrid(inner, rg, wd, today);
   wrap.replaceChildren(inner);
 }
 
 /* ---------- شيت البلوك ---------- */
 function weekOpenSheet(block, day, hour) {
   var isNew = !block;
-  var b = block || { id: '', title: '', day: day === undefined ? 0 : day, start: (hour === undefined ? WK_FROM : hour) * 60, end: (hour === undefined ? WK_FROM + 1 : hour + 1) * 60, kind: 'block', color: 0, cad: 'once' };
+  var _rg0 = wkRange();
+  var b = block || { id: '', title: '', day: day === undefined ? 0 : day, start: (hour === undefined ? _rg0.from : hour) * 60, end: (hour === undefined ? Math.min(_rg0.from + 1, _rg0.to) : Math.min(hour + 1, _rg0.to)) * 60, kind: 'block', color: 0, cad: 'once' };
   var cad = wkCad(b), place = b.part ? 'part' : 'time', part = b.part || 'asr';
   var kind = b.kind || 'block', color = b.color || 0;
   var days = (b.days || [b.day || 0]).slice();
   var opts = function (sel) {
     var out = '';
-    for (var i = WK_FROM * 60; i <= WK_TO * 60; i += 30) out += '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + wkHHMM(i) + '</option>';
+    var _rg = wkRange();
+    for (var i = _rg.from * 60; i <= _rg.to * 60; i += 30) out += '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + wkHHMM(i) + '</option>';
     return out;
   };
   var dayOpts = WK_DAYS.map(function (n, i) { return '<option value="' + i + '"' + (i === b.day ? ' selected' : '') + '>' + n + '</option>'; }).join('');
@@ -20327,6 +20416,34 @@ function weekAutoRun() {
   if (r.added) toast('نزل ' + ar(r.added) + ' في مهامي');
 }
 
+function weekHoursSheet() {
+  var rg = wkRange();
+  var out = '';
+  for (var h = 0; h <= 24; h++) out += '<option value="' + h + '"' + (h === rg.from ? ' selected' : '') + '>' + wkHHMM(h * 60) + '</option>';
+  var out2 = '';
+  for (var h2 = 0; h2 <= 24; h2++) out2 += '<option value="' + h2 + '"' + (h2 === rg.to ? ' selected' : '') + '>' + wkHHMM(h2 * 60) + '</option>';
+  openSheet(sheetHead('ساعات الجدول', 'من ساعة كام لساعة كام، والجدول بيتظبط عليها.') +
+    '<div class="wk-fromto"><label>من <select id="wkHF">' + out + '</select></label><label>لـ <select id="wkHT">' + out2 + '</select></label></div>' +
+    '<p class="area-note" id="wkHErr" role="status"></p>' +
+    '<p class="sh-note">البلوكات اللي برّه الساعات دي مش بتبان في الجدول، بس مش بتتمسح.</p>' +
+    '<div class="sheet-actions"><button class="btn" id="wkHSave" type="button">احفظ</button><button class="btn ghost" id="wkHCancel" type="button">رجوع</button></div>', function (sh) {
+      $('#wkHCancel', sh).onclick = closeSheet;
+      $('#wkHSave', sh).onclick = function () {
+        var f = Number($('#wkHF', sh).value), t = Number($('#wkHT', sh).value);
+        if (!(t > f)) { $('#wkHErr', sh).textContent = 'آخر ساعة لازم تكون بعد أول ساعة.'; return; }
+        if (t - f < 2) { $('#wkHErr', sh).textContent = 'خلي المدى ساعتين على الأقل.'; return; }
+        var w = weekData();
+        w.from = f; w.to = t;
+        save(); closeSheet(); renderWeek(); toast('ساعات الجدول اتظبطت');
+      };
+    });
+}
+function weekRotToggle() {
+  var w = weekData();
+  w.rot = !w.rot;
+  save(); renderWeek();
+}
+
 function weekShift(n) {
   var d = new Date((wkStart || weekStartOf(new Date())).getTime());
   d.setDate(d.getDate() + 7 * n);
@@ -20342,12 +20459,15 @@ whenDomReady(function weekBind() {
   var add = $('#weekAdd');
   if (add) add.addEventListener('click', function () {
     var now = new Date();
-    weekOpenSheet(null, (now.getDay() + 1) % 7, Math.min(WK_TO - 1, Math.max(WK_FROM, now.getHours())));
+    var rg = wkRange();
+    weekOpenSheet(null, (now.getDay() + 1) % 7, Math.min(rg.to - 1, Math.max(rg.from, now.getHours())));
   });
   var prev = $('#weekPrev'); if (prev) prev.addEventListener('click', function () { weekShift(-1); });
   var next = $('#weekNext'); if (next) next.addEventListener('click', function () { weekShift(1); });
   var th = $('#weekThis'); if (th) th.addEventListener('click', function () { wkStart = weekStartOf(new Date()); renderWeek(); });
   var ex = $('#weekExport'); if (ex) ex.addEventListener('click', weekExportSheet);
+  var hrs = $('#weekHours'); if (hrs) hrs.addEventListener('click', weekHoursSheet);
+  var rbtn = $('#weekRot'); if (rbtn) rbtn.addEventListener('click', weekRotToggle);
   var grid = $('#weekGrid');
   if (grid) grid.addEventListener('click', function (ev) {
     var f = ev.target.closest ? ev.target.closest('.wk-focus') : null;
@@ -20359,7 +20479,7 @@ whenDomReady(function weekBind() {
       if (found) weekOpenSheet(found);
       return;
     }
-    var cell = ev.target.closest ? ev.target.closest('.wk-cell') : null;
+    var cell = ev.target.closest ? ev.target.closest('.wk-cell, .wk-rcell') : null;
     if (cell) weekOpenSheet(null, Number(cell.dataset.day), Number(cell.dataset.hour));
   });
   setTimeout(function () { try { weekAutoRun(); } catch (e) {} }, 2200);
