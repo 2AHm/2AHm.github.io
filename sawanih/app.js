@@ -3453,7 +3453,7 @@ function kPinMenu(){
 }
 function kPinWhen(e){
   openSheet(sheetHead('ثبّت الخاطرة',titleOf(e))+'<label class="nf-label" for="kAt">تظهر إمتى؟ (سيبها فاضية لو دلوقتي)</label><input class="sheet-ta k-find" type="datetime-local" id="kAt"><label class="nf-label" for="kDur">تفضل قد إيه؟</label><select class="sel" id="kDur"><option value="0">لحد ما أشيلها</option><option value="1">ساعة</option><option value="3">٣ ساعات</option></select><p class="area-note">نص الخاطرة ممكن يظهر على شاشة القفل حسب إعدادات جهازك.</p><p class="area-note" id="kPinError" role="status"></p><div class="sheet-actions"><button class="btn" id="kPinSave">ثبّت</button><button class="btn ghost" id="kPinBack">رجوع</button></div>',sh=>{
-    $('#kPinBack',sh).onclick=kPinMenu;
+    $('#kPinBack',sh).onclick=closeSheet;
     $('#kPinSave',sh).onclick=async()=>{
       const b=$('#kPinSave',sh), err=$('#kPinError',sh);b.disabled=true;
       try{
@@ -3463,7 +3463,7 @@ function kPinWhen(e){
         await kReg();const at=($('#kAt',sh).valueAsDate?.valueOf()||Date.parse($('#kAt',sh).value))||Date.now(), duration=+$('#kDur',sh).value;
         if($('#kAt',sh).value&&at<Date.now()-60000){err.textContent='اختار ميعاد لسه ما جاش.';return;}
         const prev=S.pins.slice(); if(!S.pins.some(p=>p.id===e.id))S.pins.push({id:e.id,at,until:duration?at+duration*3600000:0,shown:false});
-        try{if(!saveNow())throw new Error('save');await kTick();}catch(e){S.pins=prev;saveNow();throw e;}kPinMenu();
+        try{if(!saveNow())throw new Error('save');await kTick();}catch(e){S.pins=prev;saveNow();throw e;}closeSheet();toast('التذكير اتظبط');
       }catch(e){err.textContent='الإشعار ما اتبعتش. جرّب من المتصفح بعد السماح بالإشعارات.';}finally{b.disabled=false;}
     };
   });
@@ -3602,7 +3602,7 @@ function kDateLine(){
 function kBoot(unlocked){
   if(!unlocked)S=load();document.documentElement.dataset.theme=S.settings.theme;Object.entries(FONTS).forEach(([id,f])=>{const o=el('option');o.value=id;o.textContent=f.name;$('#edFont').append(o);});
   initInk();kBindEditor();kDateLine();renderEntries();kPinsPaint();try{kRemPush();}catch(e){}getBlob('custombg').then(x=>{if(typeof x==='string')customBg=x;});
-  $('[data-open-settings]').onclick=kSettings;$('#kSearch').onclick=kFind;$('#kPins').onclick=kPinMenu;$('#scrim').onclick=closeSheet;$('#saveWarnExport').onclick=kExport;
+  $('[data-open-settings]').onclick=kSettings;$('#kSearch').onclick=kFind;{const _pb=$('#kPins');if(_pb)_pb.onclick=kPinMenu;}$('#scrim').onclick=closeSheet;$('#saveWarnExport').onclick=kExport;
   if(!Array.isArray(S.pins))S.pins=[];
   document.addEventListener('click',e=>{const img=e.target.closest?.('img.eb-inline');if(img&&ed.entry){e.preventDefault();inlineImgSheet(img);}});
   $('#edFsDown').onclick=()=>bumpEntryFs(-1);$('#edFsUp').onclick=()=>bumpEntryFs(1);$('#edInlineImg').onclick=insertInlineImage;
