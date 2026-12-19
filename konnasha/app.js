@@ -3570,6 +3570,194 @@ renderEntries=function(){_kRenderEntries();try{kPinsPaint();}catch(e){}};
 
 kIntro();
 kvRun();
+
+/* ================= وسوم (#) ================= */
+let kTag='';
+function kTagsOf(e){
+  let t='';try{t=(entryPlain(e)||'')+' '+(entryText(e)||'');}catch(x){}
+  const out=[],re=/#([\p{L}\p{N}_]{1,24})/gu;let m;
+  while((m=re.exec(t))){const g=m[1].trim();if(g&&out.indexOf(g)<0)out.push(g);}
+  return out;
+}
+function kTagBar(){
+  const tools=document.querySelector('.k-tools');if(!tools)return;
+  let host=document.getElementById('kTagBar');
+  if(!host){host=el('div','k-tagbar');host.id='kTagBar';tools.parentNode.insertBefore(host,tools.nextSibling);}
+  const counts={};S.entries.forEach(e=>kTagsOf(e).forEach(t=>{counts[t]=(counts[t]||0)+1;}));
+  const keys=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]);
+  const tasks=S.entries.filter(e=>e.task).length;
+  if(!keys.length&&!tasks){host.innerHTML='';host.style.display='none';return;}
+  host.style.display='';
+  host.innerHTML='<button class="chip'+(kTag?'':' on')+'" data-tag="">الكل</button>'+
+    (tasks?'<button class="chip'+(kTag==='__task'?' on':'')+'" data-tag="__task">المهام ('+kNum(tasks)+')</button>':'')+
+    keys.map(t=>'<button class="chip'+(kTag===t?' on':'')+'" data-tag="'+esc(t)+'">#'+esc(t)+'</button>').join('');
+  host.querySelectorAll('.chip').forEach(b=>{b.onclick=()=>{const v=b.dataset.tag;kTag=(v===kTag)?'':v;renderEntries();};});
+}
+
+/* ================= مهمة عامة جوه كناشة ================= */
+const K_TASK_ADD='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4" stroke-dasharray="3 3"></rect><path d="M12 9v6M9 12h6"></path></svg>';
+const K_TASK_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"></rect><path d="M8 12.5l2.5 2.5L16 9.5"></path></svg>';
+const K_CHECK_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"></rect><path d="M8 12.5l2.5 2.5L16 9.5"></path></svg>';
+function kTaskToggle(id){
+  const e=S.entries.find(x=>x.id===id);if(!e)return;
+  e.task=e.task?null:{done:false,doneAt:0};saveNow();renderEntries();
+  toast(e.task?'اتحوّلت لمهمة':'شيلناها من المهام');
+}
+function kTaskDone(id){
+  const e=S.entries.find(x=>x.id===id);if(!e||!e.task)return;
+  e.task.done=!e.task.done;e.task.doneAt=e.task.done?Date.now():0;saveNow();renderEntries();
+}
+function kTaskTap(id){
+  const e=S.entries.find(x=>x.id===id);if(!e)return;
+  if(e.task)kTaskDone(id);else kTaskToggle(id);
+}
+
+/* ================= كارت مشاركة بتصميم كناشة ================= */
+function kLines(g,text,maxW){
+  const words=String(text||'').replace(/\s+/g,' ').trim().split(' ').filter(Boolean);
+  const lines=[];let line='';
+  for(const w of words){
+    const t=line?line+' '+w:w;
+    if(g.measureText(t).width>maxW&&line){lines.push(line);line=w;}else line=t;
+  }
+  if(line)lines.push(line);
+  return lines;
+}
+function kCardCanvas(en){
+  const W=1080,H=1350,pad=92,inner=W-pad*2;
+  const c=document.createElement('canvas');c.width=W;c.height=H;
+  const g=c.getContext('2d');
+  g.fillStyle='#F2EBDE';g.fillRect(0,0,W,H);
+  g.direction='rtl';g.textAlign='right';
+  /* العلامة */
+  g.fillStyle='#5A6A4E';g.font='700 42px Amiri, serif';
+  g.fillText('كناشة',W-pad,pad+34);
+  g.fillStyle='rgba(90,106,78,.5)';g.font='400 26px Amiri, serif';
+  g.fillText('خواطر',W-pad-124,pad+32);
+  /* العنوان */
+  let y=pad+136;
+  g.fillStyle='#2E2A24';g.font='700 62px Amiri, serif';
+  const title=(en.title&&en.title.trim())||titleOf(en)||'';
+  let tl=kLines(g,title,inner);
+  if(tl.length>2)tl=tl.slice(0,2);
+  tl.forEach((l,i)=>{g.fillText(l,W-pad,y+i*78);});
+  y+=tl.length*78;
+  /* التاريخ */
+  g.fillStyle='rgba(46,42,36,.5)';g.font='400 27px Amiri, serif';
+  g.fillText(fmtDate(en.created)+' · '+WDAYS[new Date(en.created).getDay()],W-pad,y+6);
+  const bodyTop=y+72;
+  /* النص */
+  let txt='';try{txt=(entryPlain(en)||entryText(en)||'');}catch(x){}
+  g.fillStyle='#3A352D';g.font='400 37px Amiri, serif';
+  const LH=62, bodyBottom=H-pad-110;
+  const maxLines=Math.max(1,Math.floor((bodyBottom-bodyTop)/LH));
+  let lines=[];
+  String(txt).split('\n').forEach((par,i)=>{
+    if(!par.trim()){lines.push('');return;}
+    lines=lines.concat(kLines(g,par.trim(),inner));
+  });
+  let cut=false;
+  if(lines.length>maxLines){lines=lines.slice(0,maxLines);cut=true;}
+  if(cut&&lines.length)lines[lines.length-1]=lines[lines.length-1].replace(/\s*$/,'')+' …';
+  const rows=Math.max(1,Math.floor((bodyBottom-bodyTop)/LH));
+  /* سطور الورق على امتداد منطقة النص */
+  g.strokeStyle='rgba(120,110,90,.16)';g.lineWidth=2;
+  for(let i=1;i<=rows;i++){const ly=bodyTop+i*LH;g.beginPath();g.moveTo(pad,ly);g.lineTo(W-pad,ly);g.stroke();}
+  g.strokeStyle='rgba(170,90,80,.20)';g.lineWidth=2;
+  g.beginPath();g.moveTo(W-pad+26,bodyTop);g.lineTo(W-pad+26,bodyBottom);g.stroke();
+  /* علامة خفيفة تملأ الفراغ لو الخاطرة قصيرة */
+  if(lines.length<=4){
+    g.fillStyle='rgba(90,106,78,.09)';g.font='700 130px Amiri, serif';
+    g.fillText('كناشة',W-pad,H-pad-118);
+  }
+  /* النص على السطور */
+  g.fillStyle='#3A352D';g.font='400 37px Amiri, serif';
+  lines.forEach((l,i)=>{if(l)g.fillText(l,W-pad,bodyTop+i*LH+LH-16);});
+  /* الفوتر */
+  g.strokeStyle='rgba(120,110,90,.32)';g.lineWidth=2;
+  g.beginPath();g.moveTo(pad,H-pad-56);g.lineTo(W-pad,H-pad-56);g.stroke();
+  g.fillStyle='rgba(90,106,78,.7)';g.font='400 25px Amiri, serif';
+  g.fillText('خاطرة من كناشة',W-pad,H-pad-14);
+  return c;
+}
+async function kShareCard(id){
+  const en=S.entries.find(x=>x.id===id);if(!en)return;
+  toast('بنجهّز الكارت…');
+  try{await document.fonts.ready;}catch(x){}
+  try{
+    const c=kCardCanvas(en);
+    const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+    if(!blob)throw new Error('no blob');
+    const name='konnasha-'+String(en.id).slice(-6)+'.png';
+    const file=new File([blob],name,{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file],title:'كارت كناشة'});return;}catch(x){if(x&&x.name==='AbortError')return;}
+    }
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),6000);
+    toast('الكارت اتنزّل');
+  }catch(e){toast('مش قادر أعمل الكارت');}
+}
+
+/* ================= خواطر الأسبوع ================= */
+function kWeekSheet(){
+  const now=Date.now(),from=now-7*864e5;
+  const list=S.entries.filter(e=>e.updated>=from).sort((a,b)=>b.updated-a.updated);
+  const rows=list.length?list.map(e=>{
+    const d=new Date(e.updated);
+    const when=fmtDate(e.updated)+' · '+WDAYS[d.getDay()];
+    return '<button class="set-row k-wk-row" data-id="'+esc(e.id)+'" type="button"><bdi class="sr-l">'+esc(titleOf(e))+'</bdi><span class="sr-r">'+esc(when)+'</span></button>';
+  }).join(''):'<div class="area-note">مفيش خواطر جديدة الأسبوع ده. أول ما تكتب، هتلاقيها هنا.</div>';
+  openSheet(sheetHead('خواطر الأسبوع','اللي كتبته أو عدّلته في آخر ٧ أيام.')+
+    '<div class="k-wk-count">'+kNum(list.length)+' خاطرة</div>'+rows+
+    '<div class="sheet-actions"><button class="btn ghost" id="kWkCopy" type="button">انسخ القايمة</button><button class="btn ghost" id="kWkBack" type="button">رجوع</button></div>',sh=>{
+    sh.querySelectorAll('.k-wk-row').forEach(r=>{r.onclick=()=>{closeSheet();kOpenNote(r.dataset.id);};});
+    $('#kWkBack',sh).onclick=closeSheet;
+    $('#kWkCopy',sh).onclick=()=>{copyText(list.map(e=>'• '+titleOf(e)).join('\n'));closeSheet();toast('اتنسخت');};
+  });
+}
+
+/* ================= رسم الزيادات على الكروت ================= */
+function kExtraPaint(){
+  document.querySelectorAll('.lib-card[data-id]').forEach(card=>{
+    const id=card.dataset.id,e=S.entries.find(x=>x.id===id);if(!e)return;
+    card.classList.toggle('k-done',!!(e.task&&e.task.done));
+    let tb=card.querySelector('.k-taskbox');
+    if(!tb){tb=el('button','k-taskbox','');tb.type='button';tb.addEventListener('click',ev=>{ev.stopPropagation();kTaskTap(id);});card.appendChild(tb);}
+    tb.innerHTML=e.task?K_CHECK_ICON:K_TASK_ADD;
+    tb.classList.toggle('on',!!e.task);tb.classList.toggle('done',!!(e.task&&e.task.done));
+    tb.title=e.task?(e.task.done?'خلّصتها':'شيل علامة الإنجاز'):'حوّلها لمهمة';
+    tb.setAttribute('aria-label',tb.title);
+    let cb=card.querySelector('.k-cardbtn');
+    if(!cb){cb=el('button','k-cardbtn','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M7 15l3-3 2 2 3-4 2 2"></path></svg>');
+      cb.type='button';cb.title='كارت مشاركة';cb.setAttribute('aria-label','كارت مشاركة');
+      cb.addEventListener('click',ev=>{ev.stopPropagation();kShareCard(id);});card.appendChild(cb);}
+  });
+}
+const _kfRender=renderEntries;
+renderEntries=function(){
+  const all=S.entries;
+  if(kTag==='__task')S.entries=all.filter(e=>e.task);
+  else if(kTag)S.entries=all.filter(e=>kTagsOf(e).indexOf(kTag)>=0);
+  try{_kfRender();}finally{S.entries=all;}
+  try{kExtraPaint();kTagBar();}catch(x){}
+};
+/* الإقلاع بيحصل جوه app.js قبل الملف ده، فبنلفّه ونعيد الرسم مرة */
+(function(){
+  const _b=kBoot;
+  kBoot=function(u){_b(u);try{kExtraPaint();kTagBar();}catch(x){}};
+  setTimeout(function(){try{renderEntries();}catch(x){}},700);
+  setTimeout(function(){try{renderEntries();}catch(x){}},1800);
+})();
+(function kFeaturesBoot(){
+  const tools=document.querySelector('.k-tools');
+  if(tools&&!document.getElementById('kWeekBtn')){
+    const b=el('button','chip','خواطر الأسبوع');b.id='kWeekBtn';b.type='button';
+    b.onclick=kWeekSheet;tools.appendChild(b);
+  }
+  try{kTagBar();}catch(x){}
+})();
 /* ============================================================
    زرار الرجوع: بيمشي على شاشات كناشة بالترتيب قبل ما يخرج من التطبيق.
    العقد مع غلاف الـ APK: window.RafiqBack.handle() بترجع true لو قفلت حاجة،
