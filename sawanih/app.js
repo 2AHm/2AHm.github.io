@@ -4475,6 +4475,91 @@ async function kInsertMediaTo(entryId,blob,kind,name){
 }
 function kInsertMedia(blob,kind,name){return kInsertMediaTo((ed&&ed.entry&&ed.entry.id)||'',blob,kind,name);}
 
+/* ---------- لوحة تشخيص الميديا (مؤقتة) ---------- */
+let kDiagEl=null,kDiagWatch=null,kDiagGot=false;
+function kFmtBytes(b){
+  b=Number(b)||0;
+  if(b<1024)return b+' بايت';
+  if(b<1048576)return Math.round(b/1024)+' ك.ب';
+  return (b/1048576).toFixed(1)+' م.ب';
+}
+function kBridgeInfoText(){
+  try{
+    const m=window.AndroidMedia,c=window.AndroidCamera;
+    if(m){
+      let v='';
+      try{
+        for(const f of ['bridgeInfo','getInfo','getVersion','version']){
+          if(typeof m[f]==='function'){const r=m[f]();if(r){v=typeof r==='string'?r:JSON.stringify(r);break;}}
+        }
+        if(!v)for(const pr of ['versionName','versionCode','version']){if(m[pr]!=null){v=String(m[pr]);break;}}
+      }catch(e){}
+      const fns=['takePhoto','takeVideo'].filter(f=>typeof m[f]==='function').join(',');
+      return 'chunked'+(v?' · '+v:'')+(fns?' · '+fns:' · مفيش دوال');
+    }
+    if(c&&(typeof c.takePhoto==='function'||typeof c.takeVideo==='function'))return 'old · AndroidCamera';
+    return 'none';
+  }catch(e){return 'none';}
+}
+function kBridgeLineIntoSheet(){
+  try{
+    const wrap=document.getElementById('sheetWrap');
+    if(!wrap)return;
+    const sheet=wrap.querySelector('.sheet')||wrap;
+    if(sheet.querySelector('.k-bridge-line'))return;
+    const d=document.createElement('div');
+    d.className='area-note k-settings-line k-bridge-line';
+    d.textContent='جسر الميديا: '+kBridgeInfoText();
+    sheet.appendChild(d);
+  }catch(e){}
+}
+function kDiagEnsure(){
+  if(kDiagEl&&document.body.contains(kDiagEl))return kDiagEl;
+  const d=el('div','k-mdiag');
+  d.id='kMediaDiag';d.dir='rtl';
+  d.innerHTML='<div class="kmd-h"><b>تشخيص الميديا</b><button type="button" id="kmdX" aria-label="إغلاق">×</button></div>'
+    +'<div class="kmd-b">'
+    +'<div class="kmd-l" data-k="bridge">bridge: —</div>'
+    +'<div class="kmd-l" data-k="kind">kind: —</div>'
+    +'<div class="kmd-l" data-k="rid">rid: —</div>'
+    +'<div class="kmd-l" data-k="chunks">chunks: —</div>'
+    +'<div class="kmd-l" data-k="meta">meta: —</div>'
+    +'<div class="kmd-l kmd-state" data-k="state">state: —</div>'
+    +'</div>';
+  document.body.appendChild(d);
+  d.querySelector('#kmdX').onclick=()=>{d.hidden=true;};
+  kDiagEl=d;
+  return d;
+}
+function kDiagSet(k,v){
+  const d=kDiagEnsure();
+  const row=d.querySelector('.kmd-l[data-k="'+k+'"]');
+  if(row)row.textContent=k+': '+v;
+  d.hidden=false;
+}
+function kDiagOpen(kind){
+  kDiagGot=false;
+  kDiagEnsure();
+  kDiagEl.hidden=false;
+  kDiagSet('bridge',kBridgeInfoText());
+  kDiagSet('kind',kind||'—');
+  kDiagSet('rid','—');
+  kDiagSet('chunks','0 · 0 ك.ب');
+  kDiagSet('meta','—');
+  kDiagSet('state','مستني أجزاء…');
+  kDiagArm();
+}
+function kDiagArm(){
+  try{if(kDiagWatch)clearTimeout(kDiagWatch);}catch(e){}
+  kDiagWatch=setTimeout(()=>{
+    if(!kDiagEl||kDiagEl.hidden)return;
+    if(kDiagGot)return;
+    let n=0,bytes=0;
+    try{kMediaRx.forEach(st=>{n+=st.count;bytes+=st.bytes;});}catch(e){}
+    if(!n)kDiagSet('state','مفيش أجزاء وصلت — الجسر مش بيبعت');
+  },3000);
+}
+
 /* ---------- استقبال الملف على أجزاء من التطبيق ---------- */
 const kMediaRx=new Map();
 let kMediaKind='photo',kMediaTarget='',kMediaProgEl=null;
@@ -4515,6 +4600,8 @@ window.KonnashaMediaChunk=function(rid,seq,b64,total){
     if(typeof total==='number'&&total>0)st.total=total;
     if(st.timer)clearTimeout(st.timer);
     st.timer=setTimeout(()=>{kMediaClear(rid);toast('انقطع النقل، جرّب تاني');},120000);
+    kDiagGot=true;
+    try{kDiagSet('chunks',st.count+' جزء · '+kFmtBytes(st.bytes));kDiagSet('state','بيوصل…');}catch(e){}
     const pct=st.total?Math.round(Math.min(1,st.bytes/st.total)*100):null;
     kMediaProgress('جاري تجهيز '+kMediaLabel(st.kind)+'… '+(pct!=null?pct+'٪':(st.bytes/1048576).toFixed(1)+' م.ب'),pct);
     return true;
@@ -4522,6 +4609,7 @@ window.KonnashaMediaChunk=function(rid,seq,b64,total){
 };
 window.KonnashaMediaDone=function(rid,metaJson){
   const st=kMediaRx.get(rid);
+  try{kDiagSet('meta',String(metaJson).slice(0,220));}catch(e){}
   let meta={};
   try{meta=typeof metaJson==='string'?JSON.parse(metaJson||'{}'):(metaJson||{});}catch(e){meta={};}
   if(!st){toast('وصل ملف من غير بداية، جرّب تاني');return false;}
@@ -4552,12 +4640,14 @@ window.KonnashaMediaDone=function(rid,metaJson){
   let blob;
   try{blob=kPartsToBlob(parts64,useMime);}
   catch(e){kMediaClear(rid);toast('مش قادر أجمّع الملف');return false;}
+  try{kDiagSet('state','تم — '+kFmtBytes(bytes));}catch(e){}
   const target=st.target;
   kMediaClear(rid);
   kInsertMediaTo(target,blob,kind,meta.name||'');
   return true;
 };
 window.KonnashaMediaError=function(rid,code,message){
+  try{kDiagSet('state','error '+(code||'')+' — '+(message||''));}catch(e){}
   try{kMediaClear(rid);}catch(e){}
   toast(message||('الكاميرا ما رجعتش ملف ('+(code||'خطأ')+')'));
   return true;
@@ -4580,6 +4670,7 @@ function kBridgeCapture(kind){
     }catch(e){toast('مش قادر أقرا اللي رجع من الكاميرا');}
   };
   try{
+    try{kDiagSet('rid',id);}catch(e){}
     const r=fn.call(api,id);
     if(typeof r==='string'&&r.indexOf('data:')===0){
       done=true;
@@ -4627,6 +4718,7 @@ function kCameraHelp(kind,why){
 function kCapture(kind){
   kMediaKind=kind==='video'?'video':'photo';
   kMediaTarget=(ed&&ed.entry&&ed.entry.id)||'';
+  try{kDiagOpen(kMediaKind);}catch(e){}
   const br=kBridgeInfo();
   if(br){
     if(br.modern){
@@ -4707,6 +4799,17 @@ setTimeout(kBrowserBanner,2500);
     ed.parentElement.appendChild(f);
   }
   kQuickAdd();
+  /* لوحة التشخيص: تعيد المحاولة لما المستخدم يرجع من الكاميرا */
+  try{
+    document.addEventListener('visibilitychange',()=>{
+      if(document.visibilityState==='visible'&&kDiagEl&&!kDiagEl.hidden&&!kDiagGot)kDiagArm();
+    });
+    document.addEventListener('click',e=>{
+      const t=e.target;
+      if(!t||!t.closest||!t.closest('[data-open-settings]'))return;
+      setTimeout(kBridgeLineIntoSheet,60);
+    },true);
+  }catch(e){}
   /* أمان وضع القراءة: ما يفضلش شغال والمحرر مقفول */
   kFocusExit(false);
   try{

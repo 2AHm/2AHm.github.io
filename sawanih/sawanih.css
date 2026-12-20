@@ -170,6 +170,17 @@ body.k-bb .k-browserbar{box-shadow:0 1px 6px rgba(0,0,0,.06)}
 /* أزرار الكاميرا */
 .k-cam{display:grid; place-items:center}
 #kNewTop{flex:none}
+/* لوحة تشخيص الميديا (مؤقتة) */
+.k-mdiag{position:fixed; left:8px; right:8px; bottom:calc(74px + env(safe-area-inset-bottom)); z-index:95;
+  background:#1f1b16; color:#f4ece0; border-radius:12px; padding:8px 10px; font-size:11.5px; line-height:1.55;
+  box-shadow:0 8px 24px rgba(0,0,0,.35); max-height:44vh; overflow:auto}
+.k-mdiag[hidden]{display:none}
+.kmd-h{display:flex; align-items:center; justify-content:space-between; margin-bottom:4px}
+.kmd-h b{font-size:12px}
+.kmd-h button{background:none; border:0; color:#f4ece0; font-size:19px; line-height:1; padding:0 6px}
+.kmd-l{unicode-bidi:plaintext; word-break:break-word; direction:ltr; text-align:left; font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.kmd-state{color:#ffd9a0; direction:rtl; text-align:right; font-family:inherit}
+.k-bridge-line{direction:rtl; text-align:right}
 /* شريط تقدم نقل الملف من التطبيق */
 .k-mediaprog{position:fixed; left:50%; transform:translateX(-50%); bottom:calc(84px + env(safe-area-inset-bottom)); z-index:85;
   display:flex; align-items:center; gap:10px; padding:9px 14px; border-radius:999px; background:var(--card); color:var(--ink);
