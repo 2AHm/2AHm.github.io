@@ -263,3 +263,14 @@ body.k-focus .k-pagechip{opacity:.75}
   background-position:0 0, 0 8px; background-attachment:scroll}
 .page.p-margin .entry-text{line-height:34px; padding-right:56px; background-image:none}
 .page.p-biggrid{background-image:linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(to left, var(--rule) 1px, transparent 1px); background-size:34px 34px; background-position:0 8px; background-attachment:scroll}
+
+/* ================= ضمان: السطور على طول الصفحة تحت أي بلوك ================= */
+/* أي بلوك جوه الورقة يبقى شفاف، والمسطرة مرسومة على الورقة نفسها */
+#pageWrap .eb-page,#pageWrap .eb-page.has-media,#pageWrap .eb-page.k-side,
+#pageWrap .eb-voice,#pageWrap .eb-ins,#pageWrap .eb-bar,#pageWrap .eb-text{
+  background-color:transparent !important; background-image:none !important; box-shadow:none !important}
+#pageWrap .eb-page,#pageWrap .eb-page.has-media,#pageWrap .eb-page.k-side{border-color:transparent !important}
+#pageWrap .eb-voice{border-color:var(--line)}
+/* المسطرة كطبقة خلفية مستقلة تحت المحتوى */
+#pageWrap.p-ruled,#pageWrap.p-notebook-modern,#pageWrap.p-notebook-old,#pageWrap.p-margin,#pageWrap.p-wide{position:relative}
+#pageWrap > .entry-text,#pageWrap > #edFlow{position:relative; z-index:2}
