@@ -5337,7 +5337,7 @@ setTimeout(kBrowserBanner,2500);
         if (!b) continue;
         if (b.t === 'text') V.runs; /* noop */
         if (b.t === 'text') { pushText(out, b.v); }
-        else if (b.t === 'page' && b.kind === 'photo') out.push({ t: 'img', key: b.key, w: b.w || 78, al: b.al || 'center', side: b.side || '', cap: b.cap || '' });
+        else if (b.t === 'page' && b.kind === 'photo') out.push({ t: 'img', key: b.key, w: b.w || 78, al: b.al || 'center', side: b.side || '', cap: b.cap || '', crop: b.crop || '' });
         else if (b.t === 'page' && b.kind === 'video') out.push({ t: 'vid', key: b.key, w: b.w || 78, al: b.al || 'center', dur: b.dur || 0, side: b.side || '', cap: b.cap || '' });
         else if (b.t === 'voice') out.push({ t: 'voice', dur: b.dur || 0 });
       }
@@ -5360,6 +5360,11 @@ setTimeout(kBrowserBanner,2500);
     function walk(n) {
       if (n.nodeType === 3) { str += n.nodeValue; return; }
       if (n.nodeType !== 1 || /^(SCRIPT|STYLE)$/.test(n.tagName)) return;
+      if (n.matches && n.matches('img.eb-inline[data-key]')) {
+        flush();
+        out.push({ t: 'img', key: n.getAttribute('data-key'), w: +(n.getAttribute('data-w')) || 45, al: 'center', crop: n.getAttribute('data-crop') || '', inline: true });
+        return;
+      }
       if (n.tagName === 'BR') { str += '\n'; return; }
       for (var i = 0; i < n.childNodes.length; i++) walk(n.childNodes[i]);
       if (/^(DIV|P|LI|H[1-6])$/.test(n.tagName)) str += '\n';
@@ -5376,7 +5381,7 @@ setTimeout(kBrowserBanner,2500);
   }
 
   /* تحميل الصور: JPEG بالبايتات الأصلية، غير كده raw RGB */
-  async function loadMedia(list) {
+  async function loadMedia(list, bg) {
     for (var i = 0; i < list.length; i++) {
       var it = list[i];
       if (!it || !it.key) continue;
@@ -5395,17 +5400,86 @@ setTimeout(kBrowserBanner,2500);
           continue;
         }
         var type = blob.type || '';
+        var crop = it.crop ? (typeof photoEditState === 'function' ? photoEditState(it.crop) : null) : null;
+        var edited = crop && (crop.r !== 0 || crop.a !== 'free' || crop.z !== 1 || crop.x !== 0.5 || crop.y !== 0.5);
+        if (edited) {
+          /* نفس القص واللف اللي في المحرر */
+          var im = await photoLoad(blob);
+          var cv2 = document.createElement('canvas');
+          photoDraw(cv2, im, crop, 1600);
+          paintBg(cv2, bg);
+          var d2 = cv2.getContext('2d').getImageData(0, 0, cv2.width, cv2.height).data;
+          var raw2 = new Uint8Array(cv2.width * cv2.height * 3);
+          for (var q = 0, q2 = 0; q < d2.length; q += 4) { raw2[q2++] = d2[q]; raw2[q2++] = d2[q + 1]; raw2[q2++] = d2[q + 2]; }
+          it.img = { w: cv2.width, h: cv2.height, raw: raw2 };
+          continue;
+        }
         if (/jpe?g/.test(type)) {
           var bytes = new Uint8Array(await blob.arrayBuffer());
           var info = V.jpegInfo(bytes);
-          if (info) it.img = { w: info.w, h: info.h, jpeg: bytes, gray: info.comps === 1 };
+          if (!info) { it.img = await shrinkToRaw(blob, bg); continue; }
+          if (bytes.length > 1400000 || Math.max(info.w, info.h) > 2400) {
+            var small = await shrinkToJpeg(blob, 1600, 0.82);
+            if (small) { var si2 = V.jpegInfo(small); if (si2) { it.img = { w: si2.w, h: si2.h, jpeg: small, gray: si2.comps === 1 }; continue; } }
+            it.img = await shrinkToRaw(blob, bg);
+            continue;
+          }
+          it.img = { w: info.w, h: info.h, jpeg: bytes, gray: info.comps === 1 };
         } else {
-          var r = await V.pngToRaw(blob);
-          it.img = { w: r.w, h: r.h, raw: r.rgb };
+          var r = await rawWithBg(blob, bg);
+          if (!r) { var rp = await V.pngToRaw(blob); if (rp) r = { w: rp.w, h: rp.h, raw: rp.rgb }; }
+          if (r) it.img = { w: r.w, h: r.h, raw: r.raw };
         }
       } catch (e) { }
     }
   }
+  function paintBg(cv, bg) {
+    var d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height);
+    var c = String(bg || '#FFFFFF').replace('#', '');
+    var br = parseInt(c.substr(0, 2), 16) || 255, bg2 = parseInt(c.substr(2, 2), 16) || 255, bb = parseInt(c.substr(4, 2), 16) || 255;
+    for (var i = 0; i < d.data.length; i += 4) {
+      var a = d.data[i + 3] / 255;
+      if (a >= 1) continue;
+      d.data[i] = Math.round(d.data[i] * a + br * (1 - a));
+      d.data[i + 1] = Math.round(d.data[i + 1] * a + bg2 * (1 - a));
+      d.data[i + 2] = Math.round(d.data[i + 2] * a + bb * (1 - a));
+      d.data[i + 3] = 255;
+    }
+    cv.getContext('2d').putImageData(d, 0, 0);
+  }
+  async function rawWithBg(blob, bg) {
+    try {
+      var im = await photoLoad(blob);
+      var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+      var sc = Math.min(1, 1600 / Math.max(w, h));
+      var cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(w * sc)); cv.height = Math.max(1, Math.round(h * sc));
+      var g = cv.getContext('2d');
+      g.fillStyle = String(bg || '#FFFFFF'); g.fillRect(0, 0, cv.width, cv.height);
+      g.drawImage(im, 0, 0, cv.width, cv.height);
+      return canvasRaw(cv);
+    } catch (e) { return null; }
+  }
+  function canvasRaw(cv) {
+    var d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+    var raw = new Uint8Array(cv.width * cv.height * 3);
+    for (var j = 0, k = 0; j < d.length; j += 4) { raw[k++] = d[j]; raw[k++] = d[j + 1]; raw[k++] = d[j + 2]; }
+    return { w: cv.width, h: cv.height, raw: raw };
+  }
+  async function shrinkToJpeg(blob, maxSide, q) {
+    try {
+      var im = await photoLoad(blob);
+      var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+      var sc = Math.min(1, maxSide / Math.max(w, h));
+      var cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(w * sc)); cv.height = Math.max(1, Math.round(h * sc));
+      cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+      var out = await new Promise(function (res) { cv.toBlob(res, 'image/jpeg', q); });
+      if (!out) return null;
+      return new Uint8Array(await out.arrayBuffer());
+    } catch (e) { return null; }
+  }
+  async function shrinkToRaw(blob, bg) { return rawWithBg(blob, bg); }
   function videoFrame(blob) {
     return new Promise(function (res) {
       var url = URL.createObjectURL(blob);
@@ -5596,7 +5670,7 @@ setTimeout(kBrowserBanner,2500);
     var ff = V.readFont(loaded.font);
     var shaper = V.makeShaper(loaded.HB, loaded.font, ff.upem);
     var list = items(en);
-    await loadMedia(list);
+    await loadMedia(list, lk.paper);
 
     var k = PW / lk.pw;
     var fsPt = lk.fs * k, lhPt = lk.lh * k;
