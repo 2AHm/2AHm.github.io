@@ -4339,6 +4339,7 @@ function kFocusExit(restore){
   document.body.classList.remove('k-focus');
   ['kExitRead','kExitReadB'].forEach(id=>{const b=document.getElementById(id);if(b)b.hidden=true;});
   kFocusListeners(false);
+  try{kSideApply();}catch(e){}
   if(restore){
     const pos=window.__kFocusPos||{win:0,flow:0,ed:0};
     try{window.scrollTo(0,pos.win);}catch(e){}
@@ -4358,6 +4359,7 @@ function kFocusToggle(){
   window.__kFocusPos=kFocusScroll();
   kFocusButtons();
   kFocusListeners(true);
+  try{kSideApply();}catch(e){}
 }
 function kQuickAdd(){
   const top=document.querySelector('#s-write .top');
@@ -4474,6 +4476,98 @@ async function kInsertMediaTo(entryId,blob,kind,name){
   }catch(e){toast('مش قادر أضيف الملف');return false;}
 }
 function kInsertMedia(blob,kind,name){return kInsertMediaTo((ed&&ed.entry&&ed.entry.id)||'',blob,kind,name);}
+
+/* ================= نص جانب الصورة (تنسيق المجلات) ================= */
+function kSideSheet(b){
+  if(!ed||!ed.entry||!b)return;
+  let side=b.side==='left'?'left':'right';
+  openSheet(sheetHead('نص جانب الصورة','اختار ناحية الصورة واكتب الكلام اللي جانبها. الكلام اللي بعد كده بيلتف حواليها ويكمّل تحتها.')
+    +'<div class="k-side-pick" role="group" aria-label="ناحية الصورة">'
+    +'<button class="chip" type="button" data-s="right">الصورة يمين</button>'
+    +'<button class="chip" type="button" data-s="left">الصورة شمال</button>'
+    +'</div>'
+    +'<label class="nf-label" for="kSideCap">النص الجانبي</label>'
+    +'<textarea class="sheet-ta" id="kSideCap" rows="4" dir="auto" placeholder="عنوان أو سطر جانب الصورة…"></textarea>'
+    +'<div class="sheet-actions"><button class="btn" id="kSideSave" type="button">احفظ</button>'
+    +'<button class="btn ghost" id="kSideOff" type="button">شيل النص الجانبي</button></div>'
+    +'<div class="sheet-actions"><button class="btn ghost" id="kSideBack" type="button">رجوع</button></div>',sh=>{
+      const ta=$('#kSideCap',sh);
+      ta.value=b.cap?String(b.cap).replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'').trim():'';
+      const paint=()=>{sh.querySelectorAll('.k-side-pick .chip').forEach(x=>x.classList.toggle('on',x.dataset.s===side));};
+      sh.querySelectorAll('.k-side-pick .chip').forEach(x=>{x.onclick=()=>{side=x.dataset.s;paint();};});
+      paint();
+      $('#kSideBack',sh).onclick=closeSheet;
+      $('#kSideOff',sh).onclick=()=>{
+        const oldSide=b.side,oldCap=b.cap;
+        delete b.side;delete b.cap;
+        if(!saveNow()){b.side=oldSide;b.cap=oldCap;toast('مش قادر أحفظ');return;}
+        closeSheet();renderFlow();toast('اتشال النص الجانبي');
+      };
+      $('#kSideSave',sh).onclick=()=>{
+        const oldSide=b.side,oldCap=b.cap;
+        b.side=side;
+        const txt=ta.value.trim();
+        if(txt)b.cap=txt;else delete b.cap;
+        if(ed&&ed.entry)ed.entry.updated=Date.now();
+        if(!saveNow()){b.side=oldSide;if(oldCap===undefined)delete b.cap;else b.cap=oldCap;toast('مش قادر أحفظ');return;}
+        closeSheet();renderFlow();toast('النص الجانبي اتحفظ');
+      };
+    });
+}
+function kSideApply(){
+  const host=document.querySelector('#edFlow');
+  if(!host||!ed||!ed.entry)return;
+  const bl=entryBlocks(ed.entry)||[];
+  const reading=document.body.classList.contains('k-focus');
+  let idx=1;
+  for(const node of [...host.children]){
+    const cls=node.classList;
+    if(!cls)continue;
+    if(cls.contains('eb-bar'))break;
+    /* عناصر مش كتل (زي زر الإضافة العايم) ما بتاخدش رقم كتلة */
+    if(cls.contains('eb-ins')||!(cls.contains('eb-page')||cls.contains('eb-text')||cls.contains('eb-voice')))continue;
+    const b=bl[idx];idx++;
+    if(!b||b.t!=='page'||b.kind!=='photo')continue;
+    const tools=node.querySelector('.eb-tools');
+    if(tools&&!tools.querySelector('.k-sidebtn')){
+      const btn=el('button','chip k-sidebtn',b.side?'نص جانبي ✓':'نص جانبي');
+      btn.type='button';
+      btn.addEventListener('click',ev=>{ev.stopPropagation();kSideSheet(b);});
+      tools.appendChild(btn);
+    }
+    if(!b.side)continue;
+    node.classList.add('k-side');
+    if(!node.__kTap){
+      node.__kTap=1;
+      node.addEventListener('click',ev=>{
+        if(ev.target&&ev.target.closest&&ev.target.closest('.k-sidecap'))return;
+        node.classList.toggle('k-tools-on');
+      });
+    }
+    node.dataset.side=b.side==='left'?'left':'right';
+    node.style.float=b.side==='left'?'left':'right';
+    const media=node.querySelector('canvas,video,img');
+    if(media){media.style.width='100%';media.style.marginLeft='0';media.style.marginRight='0';media.style.objectPosition='center';}
+    let cap=node.querySelector('.k-sidecap');
+    if(!cap){
+      cap=el('div','k-sidecap');
+      cap.dir='auto';cap.spellcheck=false;
+      cap.setAttribute('data-ph','نص جانب الصورة…');
+      cap.addEventListener('input',()=>{b.cap=cap.innerHTML;scheduleSave();});
+      cap.addEventListener('focus',()=>{if(!cap.__t){cap.__t=1;try{undoPush('نص جانبي');}catch(e){}}});
+      node.appendChild(cap);
+    }
+    if(reading)cap.contentEditable='false';
+    else{
+      cap.contentEditable='true';
+      if(cap.innerHTML!==String(b.cap||''))cap.innerHTML=b.cap||'';
+    }
+  }
+}
+try{
+  const _kFlowBase=renderFlow;
+  renderFlow=function(){_kFlowBase();try{kSideApply();}catch(e){}};
+}catch(e){}
 
 /* ---------- لوحة تشخيص الميديا (مؤقتة) ---------- */
 let kDiagEl=null,kDiagWatch=null,kDiagGot=false;
