@@ -4317,10 +4317,27 @@ function kEditorOpen(){
   const ed=document.querySelector('#editor');
   return !!(ed&&ed.classList.contains('on'));
 }
+function kFocusButtons(){
+  let top=document.getElementById('kExitRead');
+  if(!top){
+    top=el('button','k-exitread','✕ خروج من القراءة');
+    top.id='kExitRead';top.type='button';top.setAttribute('aria-label','خروج من وضع القراءة');
+    top.onclick=()=>kFocusExit(true);
+    document.body.appendChild(top);
+  }
+  let bot=document.getElementById('kExitReadB');
+  if(!bot){
+    bot=el('button','k-exitread k-exitread-b','✕ خروج');
+    bot.id='kExitReadB';bot.type='button';bot.setAttribute('aria-label','خروج من وضع القراءة');
+    bot.onclick=()=>kFocusExit(true);
+    document.body.appendChild(bot);
+  }
+  top.hidden=false;bot.hidden=false;
+}
 function kFocusExit(restore){
   if(!document.body.classList.contains('k-focus'))return;
   document.body.classList.remove('k-focus');
-  const btn=document.getElementById('kExitRead');if(btn)btn.hidden=true;
+  ['kExitRead','kExitReadB'].forEach(id=>{const b=document.getElementById(id);if(b)b.hidden=true;});
   kFocusListeners(false);
   if(restore){
     const pos=window.__kFocusPos||{win:0,flow:0,ed:0};
@@ -4339,14 +4356,7 @@ function kFocusToggle(){
   try{const a=document.activeElement;if(a&&a.blur)a.blur();}catch(e){}
   try{const sel=window.getSelection();if(sel&&sel.removeAllRanges)sel.removeAllRanges();}catch(e){}
   window.__kFocusPos=kFocusScroll();
-  let btn=document.getElementById('kExitRead');
-  if(!btn){
-    btn=el('button','k-exitread','✕ خروج من القراءة');
-    btn.id='kExitRead';btn.type='button';
-    btn.onclick=()=>kFocusExit(true);
-    document.body.appendChild(btn);
-  }
-  btn.hidden=false;
+  kFocusButtons();
   kFocusListeners(true);
 }
 function kQuickAdd(){
@@ -4456,7 +4466,7 @@ function kBridgeCapture(kind){
     }catch(e){toast('مش قادر أقرا اللي رجع من الكاميرا');}
   };
   try{
-    const r=fn(id);
+    const r=fn.call(api,id);
     if(typeof r==='string'&&r.indexOf('data:')===0){
       done=true;
       kInsertMedia(kB64ToBlob(r.replace(/^data:[^,]+,/,''),kind==='photo'?'image/jpeg':'video/mp4'),kind,'');
@@ -4464,8 +4474,15 @@ function kBridgeCapture(kind){
     return true;
   }catch(e){return false;}
 }
-function kCapture(kind){
-  if(kBridgeCapture(kind))return;
+/* الجسر الحديث (AndroidMedia + KonnashaMediaResult)، والقديم (AndroidCamera) كمان */
+function kBridgeInfo(){
+  const m=window.AndroidMedia;
+  if(m&&(typeof m.takePhoto==='function'||typeof m.takeVideo==='function'))return {api:m,modern:true};
+  const c=window.AndroidCamera;
+  if(c&&(typeof c.takePhoto==='function'||typeof c.takeVideo==='function'))return {api:c,modern:false};
+  return null;
+}
+function kPickFile(kind){
   const inp=document.createElement('input');
   inp.type='file';
   inp.accept=kind==='photo'?'image/*':'video/*';
@@ -4481,6 +4498,40 @@ function kCapture(kind){
     kInsertMedia(f,kind,f.name||'');
   });
   inp.click();
+}
+function kCameraHelp(kind,why){
+  const label=kind==='photo'?'صورة':'فيديو';
+  openSheet(sheetHead('الكاميرا جوه التطبيق','التصوير المباشر '+label+' شغال من تطبيق السوانح. لو فاتح نسخة المتصفح، الكاميرا مش هتفتح لوحدها.')
+    +'<p class="sh-sub">'+(why||'نزّل نسخة التطبيق الجديدة، أو اختار ملف من الاستوديو.')+'</p>'
+    +'<div class="sheet-actions"><a class="btn" id="kCamApk" href="https://2ahm.github.io/sawanih.apk" target="_blank" rel="noopener">نزّل التطبيق</a>'
+    +'<button class="btn ghost" type="button" id="kCamPick">اختار من الاستوديو</button></div>'
+    +'<div class="sheet-actions"><button class="btn ghost" type="button" id="kCamBack">رجوع</button></div>',sh=>{
+      $('#kCamPick',sh).onclick=()=>{closeSheet();setTimeout(()=>kPickFile(kind),120);};
+      $('#kCamBack',sh).onclick=closeSheet;
+    });
+}
+function kCapture(kind){
+  const br=kBridgeInfo();
+  if(br){
+    if(br.modern){
+      if(kBridgeCapture(kind))return;
+      kCameraHelp(kind,'الجسر موجود بس الكاميرا ما فتحتش. جرّب تاني، ولو ما فتحتش نزّل أحدث نسخة من التطبيق.');
+      return;
+    }
+    try{
+      const fn=kind==='photo'?br.api.takePhoto:br.api.takeVideo;
+      if(typeof fn!=='function'){kCameraHelp(kind);return;}
+      const r=fn.call(br.api);
+      if(typeof r==='string'&&r.indexOf('data:')===0){
+        kInsertMedia(kB64ToBlob(r.replace(/^data:[^,]+,/,''),kind==='photo'?'image/jpeg':'video/mp4'),kind,'');
+        return;
+      }
+      toast(kind==='photo'?'الكاميرا ما رجعتش صورة':'الكاميرا ما رجعتش فيديو');
+      return;
+    }catch(e){kCameraHelp(kind);return;}
+  }
+  /* مفيش جسر: منفتحش الاستوديو بصمت — نقول للمستخدم الأول */
+  kCameraHelp(kind);
 }
 (function kCaptureBoot(){
   const host=document.querySelector('#edInlineImg');
@@ -4550,7 +4601,30 @@ setTimeout(kBrowserBanner,2500);
       const t=e.target;
       if(t&&t.closest&&t.closest('.tab,.back,#edBack'))setTimeout(kFocusGuard,0);
     },true);
-    window.addEventListener('popstate',kFocusGuard);
+    /* زر الرجوع: يخرج من وضع القراءة الأول قبل ما يقفل المحرر */
+    window.addEventListener('popstate',function(e){
+      if(!document.body.classList.contains('k-focus'))return;
+      e.stopImmediatePropagation();
+      kFocusExit(true);
+      try{history.pushState({konnashaBack:1},'');}catch(x){}
+    },true);
+    /* غلاف الـAPK بينده RafiqBack.handle — نلفّه مهما كان ترتيب تحميل الملفات */
+    (function(){
+      function wrap(obj){
+        if(!obj||typeof obj.handle!=='function'||obj.__kfocusWrapped)return obj;
+        const h=obj.handle;
+        obj.handle=function(){
+          if(document.body.classList.contains('k-focus')){kFocusExit(true);return true;}
+          return h.apply(this,arguments);
+        };
+        obj.__kfocusWrapped=true;
+        return obj;
+      }
+      let cur=wrap(window.RafiqBack);
+      try{
+        Object.defineProperty(window,'RafiqBack',{configurable:true,get(){return cur;},set(v){cur=wrap(v);}});
+      }catch(e){}
+    })();
     setInterval(kFocusGuard,900);
   }catch(e){}
   /* مجلدات: منع الإنشاء المكرر بالدوسة العالقة أو إنتر متكرر */

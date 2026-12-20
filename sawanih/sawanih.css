@@ -138,13 +138,14 @@ body[data-kfs="l"] .ec-snip{font-size:14.5px}
 /* مقصور على المحرر نفسه: لو الكلاس فضل شغال بالغلط، الشاشة الرئيسية ما تتأثرش */
 body.k-focus #editor .ed-bar,body.k-focus #editor .ed-tools,body.k-focus #editor .ed-top,
 body.k-focus #editor .ed-titlebar,body.k-focus #editor .eb-ins,body.k-focus #editor .eb-bar{display:none !important}
-body.k-focus .editor{padding-top:14px; padding-bottom:70px}
+body.k-focus .editor{padding-top:62px; padding-bottom:calc(70px + env(safe-area-inset-bottom))}
 body.k-focus #editor,body.k-focus #edFlow,body.k-focus .eb-text,body.k-focus #edText{
   user-select:none !important; -webkit-user-select:none !important; -webkit-touch-callout:none !important}
 body.k-focus .eb-text,body.k-focus #edText{caret-color:transparent}
-.k-exitread{position:fixed; bottom:22px; left:50%; transform:translateX(-50%); z-index:80; display:flex; align-items:center; gap:6px;
-  padding:8px 14px; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--ink);
-  font:inherit; font-size:13px; box-shadow:0 4px 14px rgba(0,0,0,.14); cursor:pointer}
+.k-exitread{position:fixed; top:calc(10px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:80;
+  display:flex; align-items:center; gap:6px; padding:9px 16px; border-radius:999px; border:1px solid var(--line);
+  background:var(--card); color:var(--ink); font:inherit; font-size:13.5px; box-shadow:0 4px 14px rgba(0,0,0,.16); cursor:pointer}
+.k-exitread-b{top:auto; bottom:calc(22px + env(safe-area-inset-bottom)); padding:7px 13px; font-size:12.5px; opacity:.94}
 .k-exitread[hidden]{display:none}
 #kFocusBtn.on{background:var(--accent-soft); color:var(--accent-ink); border-color:var(--accent-ink)}
 /* ================= الخلفية: معاينة وسلايدر ================= */
