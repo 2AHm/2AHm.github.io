@@ -4309,34 +4309,54 @@ function kColorSheet(id){
 /* ---------- وضع القراءة بملء الشاشة ---------- */
 function kFocusScroll(){return {win:(window.scrollY||0),flow:(document.querySelector('#edFlow')?.scrollTop||0),ed:(document.querySelector('#editor')?.scrollTop||0)};}
 function kFocusPrevent(ev){try{ev.preventDefault();}catch(e){}}
-function kFocusToggle(){
-  const on=document.body.classList.toggle('k-focus');
-  let btn=document.getElementById('kExitRead');
-  if(on){
-    /* نلغي أي تحديد/فوكس قبل ما ندخل */
-    try{const a=document.activeElement;if(a&&a.blur)a.blur();}catch(e){}
-    try{const sel=window.getSelection();if(sel&&sel.removeAllRanges)sel.removeAllRanges();}catch(e){}
-    window.__kFocusPos=kFocusScroll();
-    if(!btn){
-      btn=el('button','k-exitread','✕ خروج من القراءة');
-      btn.id='kExitRead';btn.type='button';
-      btn.onclick=kFocusToggle;
-      document.body.appendChild(btn);
-    }
-    btn.hidden=false;
-    document.addEventListener('selectstart',kFocusPrevent,true);
-    document.addEventListener('contextmenu',kFocusPrevent,true);
-    document.addEventListener('dragstart',kFocusPrevent,true);
-  }else{
-    if(btn)btn.hidden=true;
-    document.removeEventListener('selectstart',kFocusPrevent,true);
-    document.removeEventListener('contextmenu',kFocusPrevent,true);
-    document.removeEventListener('dragstart',kFocusPrevent,true);
+function kFocusListeners(on){
+  const m=on?'addEventListener':'removeEventListener';
+  try{document[m]('selectstart',kFocusPrevent,true);document[m]('contextmenu',kFocusPrevent,true);document[m]('dragstart',kFocusPrevent,true);}catch(e){}
+}
+function kEditorOpen(){
+  const ed=document.querySelector('#editor');
+  return !!(ed&&ed.classList.contains('on'));
+}
+function kFocusExit(restore){
+  if(!document.body.classList.contains('k-focus'))return;
+  document.body.classList.remove('k-focus');
+  const btn=document.getElementById('kExitRead');if(btn)btn.hidden=true;
+  kFocusListeners(false);
+  if(restore){
     const pos=window.__kFocusPos||{win:0,flow:0,ed:0};
     try{window.scrollTo(0,pos.win);}catch(e){}
     try{const f=document.querySelector('#edFlow');if(f)f.scrollTop=pos.flow;}catch(e){}
     try{const d=document.querySelector('#editor');if(d)d.scrollTop=pos.ed;}catch(e){}
   }
+}
+/* أمان: وضع القراءة ما يفضلش شغال والمحرر مقفول (ده كان بيخفي الهيدر وزرار «خاطرة جديدة») */
+function kFocusGuard(){if(!kEditorOpen())kFocusExit(false);}
+function kFocusToggle(){
+  if(document.body.classList.contains('k-focus')){kFocusExit(true);return;}
+  if(!kEditorOpen())return;
+  document.body.classList.add('k-focus');
+  /* نلغي أي تحديد/فوكس قبل ما ندخل */
+  try{const a=document.activeElement;if(a&&a.blur)a.blur();}catch(e){}
+  try{const sel=window.getSelection();if(sel&&sel.removeAllRanges)sel.removeAllRanges();}catch(e){}
+  window.__kFocusPos=kFocusScroll();
+  let btn=document.getElementById('kExitRead');
+  if(!btn){
+    btn=el('button','k-exitread','✕ خروج من القراءة');
+    btn.id='kExitRead';btn.type='button';
+    btn.onclick=()=>kFocusExit(true);
+    document.body.appendChild(btn);
+  }
+  btn.hidden=false;
+  kFocusListeners(true);
+}
+function kQuickAdd(){
+  const top=document.querySelector('#s-write .top');
+  if(!top||document.getElementById('kNewTop'))return;
+  const b=el('button','icon-btn','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="21" height="21"><path d="M12 5v14M5 12h14"></path></svg>');
+  b.id='kNewTop';b.type='button';b.setAttribute('aria-label','خاطرة جديدة');b.title='خاطرة جديدة';
+  b.onclick=()=>{try{newEntry();}catch(e){}};
+  const gear=top.querySelector('[data-open-settings]');
+  if(gear&&gear.parentElement===top)top.insertBefore(b,gear);else top.appendChild(b);
 }
 /* ---------- رسم إضافي: لون، كلمات، أزرار ---------- */
 function kWordCount(e){
@@ -4519,6 +4539,44 @@ setTimeout(kBrowserBanner,2500);
     const f=el('button','chip','قراءة');f.id='kFocusBtn';f.type='button';f.onclick=kFocusToggle;
     ed.parentElement.appendChild(f);
   }
+  kQuickAdd();
+  /* أمان وضع القراءة: ما يفضلش شغال والمحرر مقفول */
+  kFocusExit(false);
+  try{
+    const edEl=document.querySelector('#editor');
+    if(edEl&&window.MutationObserver)new MutationObserver(()=>{kFocusGuard();kQuickAdd();}).observe(edEl,{attributes:true,attributeFilter:['class','style']});
+    document.addEventListener('click',e=>{
+      if(!document.body.classList.contains('k-focus'))return;
+      const t=e.target;
+      if(t&&t.closest&&t.closest('.tab,.back,#edBack'))setTimeout(kFocusGuard,0);
+    },true);
+    window.addEventListener('popstate',kFocusGuard);
+    setInterval(kFocusGuard,900);
+  }catch(e){}
+  /* مجلدات: منع الإنشاء المكرر بالدوسة العالقة أو إنتر متكرر */
+  try{
+    document.addEventListener('submit',e=>{
+      const f=e.target;
+      if(!f||f.id!=='nfForm')return;
+      const b=f.querySelector('button[type="submit"]');
+      if(!b)return;
+      if(b.dataset.kbusy==='1'){e.preventDefault();e.stopImmediatePropagation();return;}
+      b.dataset.kbusy='1';
+      setTimeout(()=>{try{delete b.dataset.kbusy;}catch(x){}},300);
+      f.addEventListener('input',()=>{try{delete b.dataset.kbusy;}catch(x){}},{once:true});
+    },true);
+    document.addEventListener('click',e=>{
+      const t=e.target;
+      if(!t||!t.closest||!t.closest('#nfNew'))return;
+      setTimeout(()=>{
+        const forms=document.querySelectorAll('#nfForm');
+        for(let i=0;i<forms.length-1;i++){
+          const sh=forms[i].closest('.sheet-wrap,.sheetwrap,.sheet,.k-sheet');
+          if(sh)sh.remove();else forms[i].remove();
+        }
+      },40);
+    },true);
+  }catch(e){}
 })();
 /* ============================================================
    زرار الرجوع: بيمشي على شاشات السوانح بالترتيب قبل ما يخرج من التطبيق.

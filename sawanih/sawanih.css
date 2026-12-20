@@ -135,8 +135,9 @@ body[data-kfs="l"] .ec-snip{font-size:14.5px}
 .k-color.on{box-shadow:0 0 0 2px var(--accent-ink)}
 .k-color[data-c=""]{background:var(--card) !important}
 /* ================= وضع القراءة ================= */
-body.k-focus .top,body.k-focus .tabs,body.k-focus .ed-bar,body.k-focus .ed-tools,body.k-focus #newEntry,
-body.k-focus .ed-top,body.k-focus .ed-titlebar{display:none !important}
+/* مقصور على المحرر نفسه: لو الكلاس فضل شغال بالغلط، الشاشة الرئيسية ما تتأثرش */
+body.k-focus #editor .ed-bar,body.k-focus #editor .ed-tools,body.k-focus #editor .ed-top,
+body.k-focus #editor .ed-titlebar,body.k-focus #editor .eb-ins,body.k-focus #editor .eb-bar{display:none !important}
 body.k-focus .editor{padding-top:14px; padding-bottom:70px}
 body.k-focus #editor,body.k-focus #edFlow,body.k-focus .eb-text,body.k-focus #edText{
   user-select:none !important; -webkit-user-select:none !important; -webkit-touch-callout:none !important}
@@ -167,4 +168,6 @@ body.k-bb .k-browserbar{box-shadow:0 1px 6px rgba(0,0,0,.06)}
 
 /* أزرار الكاميرا */
 .k-cam{display:grid; place-items:center}
+#kNewTop{flex:none}
+#kNewTop svg{stroke:var(--accent-ink)}
 .k-cam svg{width:18px; height:18px}
