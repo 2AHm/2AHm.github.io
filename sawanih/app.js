@@ -342,7 +342,7 @@ function openEditor(id) {
   $('#editor').classList.add('on');
   $('#editor').setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';
-  requestAnimationFrame(() => { sizeInk(true); loadInk(en.id); });
+  requestAnimationFrame(() => { flushInk(); clearInk(); sizeInk(true); loadInk(en.id); });
   if (!en.plain) setTimeout(() => txt.focus(), 260);
 }
 
@@ -5233,6 +5233,22 @@ setTimeout(kBrowserBanner,2500);
     this.ops.push(out);
   };
 
+  Page.prototype.path = function (pts, col, width) {
+    if (!pts || !pts.length) return;
+    var c = rgb(col), w = Math.max(0.4, width || 1);
+    var out = 'q\n' + c[0].toFixed(3) + ' ' + c[1].toFixed(3) + ' ' + c[2].toFixed(3) + ' RG\n' + w.toFixed(2) + ' w\n1 J\n1 j\n';
+    if (pts.length === 1) {
+      var r = w / 2;
+      out += c[0].toFixed(3) + ' ' + c[1].toFixed(3) + ' ' + c[2].toFixed(3) + ' rg\n' + pts[0][0].toFixed(2) + ' ' + (pts[0][1] - r).toFixed(2) + ' ' + r.toFixed(2) + ' 0 360 arc f\n';
+    } else {
+      out += pts[0][0].toFixed(2) + ' ' + pts[0][1].toFixed(2) + ' m\n';
+      for (var i = 1; i < pts.length; i++) out += pts[i][0].toFixed(2) + ' ' + pts[i][1].toFixed(2) + ' l\n';
+      out += 'S\n';
+    }
+    out += 'Q\n';
+    this.ops.push(out);
+  };
+
   function FontObj(pdf, fontFile) {
     this.pdf = pdf; this.file = fontFile;
     this.scale = 1000 / fontFile.upem;
@@ -5550,6 +5566,30 @@ setTimeout(kBrowserBanner,2500);
     return emitLine(page, box.x + box.w, top, size, text, shaper, ink, fo);
   }
 
+  /* ---- الرسم: خطوط vector، أو صورة لو الرسمة قديمة ---- */
+  function inkSource() {
+    try { if (typeof inkStrokes !== 'undefined' && inkStrokes && inkStrokes.length) return { strokes: inkStrokes }; } catch (e) {}
+    try {
+      if (typeof cv !== 'undefined' && cv && cv.width && typeof inkLegacy !== 'undefined' && inkLegacy) return { legacy: inkLegacy };
+      if (typeof cv !== 'undefined' && cv && cv.width && typeof inkLegacyImg !== 'undefined' && inkLegacyImg) return { legacy: cv.toDataURL('image/png') };
+    } catch (e) {}
+    return null;
+  }
+  async function legacyInkRaw(dataUrl, bg) {
+    var blob = await (await fetch(dataUrl)).blob();
+    var bmp = await createImageBitmap(blob);
+    var c = document.createElement('canvas');
+    c.width = bmp.width; c.height = bmp.height;
+    var x = c.getContext('2d');
+    x.fillStyle = bg || '#FDF7E9';
+    x.fillRect(0, 0, c.width, c.height);
+    x.drawImage(bmp, 0, 0);
+    var d = x.getImageData(0, 0, c.width, c.height).data;
+    var rgb = new Uint8Array(c.width * c.height * 3);
+    for (var i = 0, j = 0; i < d.length; i += 4) { rgb[j++] = d[i]; rgb[j++] = d[i + 1]; rgb[j++] = d[i + 2]; }
+    return { w: c.width, h: c.height, rgb: rgb };
+  }
+
   async function build(en) {
     var lk = look();
     if (!lk) return null;
@@ -5579,12 +5619,16 @@ setTimeout(kBrowserBanner,2500);
       y = snap(TOP); floatBox = null; drew = 0;
     }
     function finishPage() {
-      page.ops.push('q\n' + c3('#000000') + ' rg\n');
-      emitLine(page, PW / 2 + 30, PH - 40, fsPt * 0.5, 'السوانح', shaper, '#8A8078', fo);
-      emitLine(page, ML + 6, PH - 40, fsPt * 0.5, String(pages.length + 1).replace(/[0-9]/g, function (d) { return '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.charAt(+d); }), shaper, '#8A8078', fo);
-      page.ops.push('Q\n');
+      page.__no = pages.length + 1;
       pages.push(page);
       page = null;
+    }
+    function drawFooters() {
+      for (var fi = 0; fi < pages.length; fi++) {
+        var fp = pages[fi];
+        emitLine(fp, PW / 2 + 30, PH - 40, fsPt * 0.5, 'السوانح', shaper, '#8A8078', fo);
+        emitLine(fp, ML + 6, PH - 40, fsPt * 0.5, String(fp.__no || (fi + 1)).replace(/[0-9]/g, function (d) { return '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.charAt(+d); }), shaper, '#8A8078', fo);
+      }
     }
     function room() { return BOT - y; }
     function fresh(h) { if (y + h > BOT) { finishPage(); begin(); } }
@@ -5707,6 +5751,41 @@ setTimeout(kBrowserBanner,2500);
 
     if (!pages.length) finishPage();
     else if (page && drew > 0) finishPage();
+
+    /* ---- طبقة الرسم فوق الورق والنص، بنفس موضعها في الورقة ---- */
+    var ink = inkSource();
+    if (ink && ink.strokes && pages.length) {
+      var bandH = PH;
+      for (var si = 0; si < ink.strokes.length; si++) {
+        var st = ink.strokes[si];
+        if (!st || !st.pts || !st.pts.length) continue;
+        var col = st.color || '#3B3833', wpt = Math.max(0.4, (st.w || 3) * k);
+        var seg = [], segPage = -1;
+        var flushSeg = function (pg, pts) {
+          if (pg < 0 || pg >= pages.length || !pts.length) return;
+          pages[pg].ops.push('q\n0 0 ' + PW.toFixed(2) + ' ' + PH.toFixed(2) + ' re W n\n');
+          pages[pg].path(pts, col, wpt);
+          pages[pg].ops.push('Q\n');
+        };
+        for (var pi = 0; pi < st.pts.length; pi++) {
+          var px = st.pts[pi].x * k, pys = st.pts[pi].y * k;
+          var pg = Math.floor(pys / bandH);
+          if (pg !== segPage) { if (seg.length) flushSeg(segPage, seg); seg = []; segPage = pg; }
+          seg.push([px, PH - (pys - pg * bandH)]);
+        }
+        if (seg.length) flushSeg(segPage, seg);
+      }
+    } else if (ink && ink.legacy && pages.length) {
+      try {
+        var raw = await legacyInkRaw(ink.legacy, lk.paper);
+        images.push({ name: 'Ink0', img: { w: raw.w, h: raw.h, raw: raw.rgb } });
+        var ih = (inkH || 0) * k;
+        var p0 = pages[0];
+        p0.ops.push('q\n0 0 ' + PW.toFixed(2) + ' ' + PH.toFixed(2) + ' re W n\n' + PW.toFixed(2) + ' 0 0 ' + ih.toFixed(2) + ' 0 ' + (PH - ih).toFixed(2) + ' cm\n/Ink0 Do\nQ\n');
+      } catch (e) { }
+    }
+
+    drawFooters();
 
     fo.finalize();
     var res = [];
@@ -5837,4 +5916,234 @@ setTimeout(kBrowserBanner,2500);
   sync();
 })();
 
+
+/* ===== الرسم ملك الخاطرة + ممحاة على مستوى الخط + تراجع/إعادة ===== */
+var inkOwner = null, inkStrokes = [], inkUndo = [], inkRedo = [], inkLegacy = '', inkLegacyImg = null, inkCur = null;
+function inkMargin(w) { return w * 0.5 + 8; }
+function syncInkUI() {
+  var u = $('#inkUndo'), r = $('#inkRedo');
+  if (u) u.disabled = !inkUndo.length;
+  if (r) r.disabled = !inkRedo.length;
+}
+function clearInk() {
+  inkStrokes = []; inkUndo = []; inkRedo = []; inkCur = null;
+  inkLegacy = ''; inkLegacyImg = null; inkData = '';
+  if (!cv || !ctx) return;
+  try { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.restore(); } catch (e) {}
+  syncInkUI();
+}
+function inkBB(s) {
+  var x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+  for (var i = 0; i < s.pts.length; i++) {
+    var p = s.pts[i];
+    if (p.x < x1) x1 = p.x; if (p.x > x2) x2 = p.x;
+    if (p.y < y1) y1 = p.y; if (p.y > y2) y2 = p.y;
+  }
+  s.bb = { x: x1, y: y1, x2: x2, y2: y2 };
+  return s;
+}
+function drawStroke(s) {
+  if (!ctx || !s || !s.pts || !s.pts.length) return;
+  var p = s.pts;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.strokeStyle = s.color || '#3B3833';
+  ctx.fillStyle = s.color || '#3B3833';
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.lineWidth = s.w || 3;
+  if (p.length === 1) { ctx.beginPath(); ctx.arc(p[0].x, p[0].y, (s.w || 3) / 2, 0, Math.PI * 2); ctx.fill(); return; }
+  ctx.beginPath();
+  ctx.moveTo(p[0].x, p[0].y);
+  for (var i = 1; i < p.length; i++) {
+    var a = p[i - 1], b = p[i];
+    ctx.quadraticCurveTo(a.x, a.y, (a.x + b.x) / 2, (a.y + b.y) / 2);
+    ctx.lineTo(b.x, b.y);
+  }
+  ctx.stroke();
+}
+function renderInk() {
+  if (!ctx) return;
+  try { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.restore(); } catch (e) {}
+  /* الرسم القديم (raster) دايمًا الطبقة الأولى تحت الخطوط الجديدة */
+  if (inkLegacyImg) { try { ctx.drawImage(inkLegacyImg, 0, 0, inkW, inkH); } catch (e) {} }
+  for (var i = 0; i < inkStrokes.length; i++) drawStroke(inkStrokes[i]);
+}
+function segDist(p, a, b) {
+  var dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy;
+  var t = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0;
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+function hitStroke(p) {
+  var best = -1, bd = 1e9;
+  for (var i = 0; i < inkStrokes.length; i++) {
+    var s = inkStrokes[i], r = inkMargin(s.w || 3), bb = s.bb || inkBB(s);
+    if (p.x < bb.x - r || p.x > bb.x2 + r || p.y < bb.y - r || p.y > bb.y2 + r) continue;
+    var d = 1e9;
+    if (s.pts.length === 1) d = Math.hypot(p.x - s.pts[0].x, p.y - s.pts[0].y);
+    for (var j = 1; j < s.pts.length; j++) { var dd = segDist(p, s.pts[j - 1], s.pts[j]); if (dd < d) d = dd; }
+    if (d <= r && d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+function inkPush(op) {
+  inkUndo.push(op);
+  if (inkUndo.length > 80) inkUndo.shift();
+  inkRedo.length = 0;
+  syncInkUI();
+}
+function inkUndoStep() {
+  var op = inkUndo.pop();
+  if (!op) { toast('مفيش حاجة أرجّعها'); return; }
+  if (op.t === 'add') { var k = inkStrokes.indexOf(op.s); if (k >= 0) inkStrokes.splice(k, 1); }
+  else if (op.t === 'del') { inkStrokes.splice(Math.min(op.i, inkStrokes.length), 0, op.s); }
+  else if (op.t === 'clear') { inkStrokes = op.all.slice(); }
+  inkRedo.push(op);
+  renderInk(); scheduleInk(); syncInkUI();
+}
+function inkRedoStep() {
+  var op = inkRedo.pop();
+  if (!op) { toast('مفيش حاجة أقدّمها'); return; }
+  if (op.t === 'add') { inkStrokes.splice(Math.min(op.i, inkStrokes.length), 0, op.s); }
+  else if (op.t === 'del') { var k = inkStrokes.indexOf(op.s); if (k >= 0) inkStrokes.splice(k, 1); }
+  else if (op.t === 'clear') { inkStrokes = []; }
+  inkUndo.push(op);
+  renderInk(); scheduleInk(); syncInkUI();
+}
+function scheduleInk() {
+  clearTimeout(inkT);
+  var owner = inkOwner;
+  inkT = setTimeout(function () { inkT = null; saveInk(owner); }, 400);
+}
+function saveInk(id) {
+  var eid = id || inkOwner || (ed.entry && ed.entry.id);
+  if (!eid) return;
+  /* حماية: لو فيه رسم قديم ومش محمّل على الكانفس، ممنوع الحفظ */
+  if (inkLegacy && !inkLegacyImg) return;
+  var has = inkStrokes.length > 0 || !!inkLegacy;
+  if (ed.entry && ed.entry.id === eid) {
+    if (ed.entry.hasInk !== has) { ed.entry.hasInk = has; save(); }
+  }
+  /* مفتاح ink:<id> للرسم القديم بس — مش بنكتب فوقه ولا بنمسحه */
+  if (inkStrokes.length) putBlob('inkv:' + eid, JSON.stringify(inkStrokes)).catch(function () {});
+  else if (!inkLegacy) delBlob('inkv:' + eid).catch(function () {});
+}
+function flushInk() {
+  if (inkT) { clearTimeout(inkT); inkT = null; }
+  if (inkOwner) saveInk(inkOwner);
+}
+function loadInk(id) {
+  inkOwner = id; inkStrokes = []; inkUndo = []; inkRedo = []; inkCur = null; inkLegacy = ''; inkLegacyImg = null;
+  syncInkUI();
+  getBlob('inkv:' + id).then(function (v) {
+    if (!ed.entry || ed.entry.id !== id) return;
+    if (typeof v === 'string' && v.length > 4) { try { var a = JSON.parse(v); if (Array.isArray(a)) inkStrokes = a; } catch (e) { inkStrokes = []; } }
+    for (var i = 0; i < inkStrokes.length; i++) inkBB(inkStrokes[i]);
+    return getBlob('ink:' + id);
+  }).then(function (data) {
+    if (!ed.entry || ed.entry.id !== id) return;
+    if (data && typeof data === 'string' && data.length > 3200) {
+      inkLegacy = data;
+      var im = new Image();
+      im.onload = function () { if (!ed.entry || ed.entry.id !== id) return; inkLegacyImg = im; renderInk(); };
+      im.src = data;
+      return;
+    }
+    renderInk();
+  });
+}
+function initInk() {
+  cv = $('#ink');
+  if (!cv) return;
+  ctx = cv.getContext('2d');
+  cv.addEventListener('pointerdown', onDown);
+  cv.addEventListener('pointermove', onMove);
+  cv.addEventListener('pointerup', onUp);
+  cv.addEventListener('pointercancel', onUp);
+  cv.addEventListener('pointerleave', onUp);
+  if (window.ResizeObserver) new ResizeObserver(function () { if ($('#editor').classList.contains('on')) sizeInk(false); }).observe($('#pageWrap'));
+  var pb = $('#penBar');
+  if (pb && !$('#inkUndo')) {
+    var sep = document.createElement('span'); sep.className = 'tb-sep'; pb.appendChild(sep);
+    var ub = document.createElement('button');
+    ub.className = 'wd ink-act'; ub.id = 'inkUndo'; ub.type = 'button'; ub.title = 'تراجع'; ub.setAttribute('aria-label', 'تراجع');
+    ub.textContent = '↶';
+    var rb = document.createElement('button');
+    rb.className = 'wd ink-act'; rb.id = 'inkRedo'; rb.type = 'button'; rb.title = 'إعادة'; rb.setAttribute('aria-label', 'إعادة');
+    rb.textContent = '↷';
+    pb.appendChild(ub); pb.appendChild(rb);
+    ub.addEventListener('click', inkUndoStep);
+    rb.addEventListener('click', inkRedoStep);
+  }
+  syncInkUI();
+}
+function sizeInk(force) {
+  if (!cv) return;
+  var page = $('#pageWrap');
+  var w = Math.round(page.clientWidth);
+  var h = Math.round(page.scrollHeight || page.clientHeight);
+  if (!force && w === inkW && h === inkH) return;
+  inkW = w; inkH = h;
+  inkDpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(w * inkDpr);
+  cv.height = Math.round(h * inkDpr);
+  cv.style.width = w + 'px';
+  cv.style.height = h + 'px';
+  ctx.setTransform(inkDpr, 0, 0, inkDpr, 0, 0);
+  renderInk();
+}
+function onDown(e) {
+  if (!pen.on) return;
+  e.preventDefault();
+  inkOwner = (ed.entry && ed.entry.id) || inkOwner;
+  var p = pos(e);
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  if (pen.erase) {
+    drawing = true; lastP = p;
+    var i = hitStroke(p);
+    if (i >= 0) { inkPush({ t: 'del', i: i, s: inkStrokes[i] }); inkStrokes.splice(i, 1); renderInk(); scheduleInk(); }
+    return;
+  }
+  var s = inkBB({ pts: [p], color: pen.color, w: pen.w });
+  inkStrokes.push(s);
+  inkCur = s;
+  drawing = true; lastP = p;
+  drawStroke(s);
+}
+function onMove(e) {
+  if (!drawing || !pen.on) return;
+  e.preventDefault();
+  var p = pos(e);
+  if (pen.erase) {
+    var i = hitStroke(p);
+    if (i >= 0) { inkPush({ t: 'del', i: i, s: inkStrokes[i] }); inkStrokes.splice(i, 1); renderInk(); scheduleInk(); }
+    lastP = p;
+    return;
+  }
+  var s = inkStrokes[inkStrokes.length - 1];
+  if (!s) return;
+  var a = lastP || p;
+  s.pts.push(p); inkBB(s);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.strokeStyle = s.color; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = s.w;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.quadraticCurveTo(a.x, a.y, (a.x + p.x) / 2, (a.y + p.y) / 2);
+  ctx.lineTo(p.x, p.y);
+  ctx.stroke();
+  lastP = p;
+}
+function onUp(e) {
+  if (!drawing) return;
+  drawing = false; lastP = null;
+  if (ctx) ctx.globalCompositeOperation = 'source-over';
+  if (inkCur) { inkPush({ t: 'add', s: inkCur, i: Math.max(0, inkStrokes.indexOf(inkCur)) }); inkCur = null; }
+  scheduleInk();
+}
+function syncPenUI() {
+  var b = $('#penBar'); if (b) b.classList.toggle('on', pen.on);
+  var pbtn = $('#penBtn'); if (pbtn) pbtn.classList.toggle('on', pen.on);
+  var ebtn = $('#eraserBtn'); if (ebtn) ebtn.classList.toggle('on', pen.erase);
+  var pw = $('#pageWrap'); if (pw) pw.classList.toggle('drawing', pen.on);
+  var t = $('#edText');
+  if (t) { t.contentEditable = pen.on ? 'false' : 'true'; if (pen.on) t.blur(); }
+}
 })();

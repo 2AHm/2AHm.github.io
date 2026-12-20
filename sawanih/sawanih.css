@@ -274,3 +274,6 @@ body.k-focus .k-pagechip{opacity:.75}
 /* المسطرة كطبقة خلفية مستقلة تحت المحتوى */
 #pageWrap.p-ruled,#pageWrap.p-notebook-modern,#pageWrap.p-notebook-old,#pageWrap.p-margin,#pageWrap.p-wide{position:relative}
 #pageWrap > .entry-text,#pageWrap > #edFlow{position:relative; z-index:2}
+
+.pen-bar .ink-act{font-size:15px;line-height:1;min-width:26px;padding:0 2px}
+.pen-bar .ink-act:disabled{opacity:.28}
