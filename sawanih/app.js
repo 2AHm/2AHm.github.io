@@ -3428,6 +3428,60 @@ function kSettings(){
     const trashRow=$('#kTrashRow',sh);if(trashRow)trashRow.onclick=()=>{try{kTrashSheet();}catch(e){}};
   });
 }
+
+/* ================= تشخيص الإشعارات ================= */
+function kNotifState(){
+  const api=window.AndroidReminder||{};
+  if(typeof api.notifPermissionState==='function'){try{const v=api.notifPermissionState();if(v!==null&&typeof v!=='undefined')return v;}catch(e){}}
+  if('Notification' in window)return Notification.permission;
+  return 'unknown';
+}
+function kNotifLabel(v){
+  const s=String(v);
+  if(v===true||s==='granted'||s==='allowed'||s==='1'||s==='true')return 'مسموح';
+  if(v===false||s==='denied'||s==='blocked'||s==='0'||s==='false')return 'مرفوض';
+  if(s==='default'||s==='notDetermined'||s==='prompt'||s==='unknown')return 'لسه ما اتسألش';
+  return 'مش معروف';
+}
+function kNotifDiagHTML(){
+  const api=window.AndroidReminder||{};
+  const st=kNotifState(), lab=kNotifLabel(st), denied=kNotifLabel(st)==='مرفوض';
+  const canOpen=typeof api.openNotificationSettings==='function';
+  return '<div class="k-diag"><div class="nf-label">تشخيص الإشعارات</div>'
+    +'<p class="area-note">حالة الإذن: <b id="kNotifState">'+lab+'</b></p>'
+    +'<div class="sheet-actions">'
+    +'<button class="btn" id="kNotifTest" type="button">جرّب إشعار دلوقتي</button>'
+    +((denied&&canOpen)?'<button class="btn ghost" id="kNotifOpen" type="button">افتح إعدادات الإشعارات</button>':'')
+    +'</div><p class="area-note" id="kNotifOut" role="status"></p></div>';
+}
+function kNotifDiagBind(sh){
+  const btn=$('#kNotifTest',sh), out=$('#kNotifOut',sh), openBtn=$('#kNotifOpen',sh);
+  if(openBtn)openBtn.onclick=()=>{try{window.AndroidReminder.openNotificationSettings();}catch(e){}};
+  if(!btn)return;
+  btn.onclick=async()=>{
+    const api=window.AndroidReminder||{};
+    btn.disabled=true;out.textContent='بنجرّب…';
+    try{
+      if(typeof api.testNotification==='function'){
+        let ok=false;
+        try{ok=api.testNotification()===true;}catch(e){ok=false;}
+        out.textContent=ok?'نجح — المفروض وصلك إشعار دلوقتي.':'فشل — التطبيق رد إن الإشعار ما اتبعتش.';
+        const st=$('#kNotifState',sh);if(st)st.textContent=kNotifLabel(kNotifState());
+        return;
+      }
+      if(!('Notification' in window)){out.textContent='المتصفح ده مش بيدعم الإشعارات.';return;}
+      const perm=Notification.permission==='default'?await Notification.requestPermission():Notification.permission;
+      const st=$('#kNotifState',sh);if(st)st.textContent=kNotifLabel(perm);
+      if(perm!=='granted'){out.textContent='الإذن مرفوض — فعّله من إعدادات المتصفح.';return;}
+      let sent=false;
+      try{const r=await kReg();await r.showNotification('السوانح',{body:'ده إشعار تجريبي — لو وصلك، التذكيرات هتشتغل.',tag:'sawanih-test',icon:'./icon-192.png'});sent=true;}catch(e){sent=false;}
+      if(!sent){try{new Notification('السوانح',{body:'ده إشعار تجريبي.'});sent=true;}catch(e){sent=false;}}
+      out.textContent=sent?'نجح — لو الإشعار مش ظاهر، بص في شريط الإشعارات أو إعدادات الجهاز.':'فشل — المتصفح رفض يبعت الإشعار.';
+    }catch(e){out.textContent='فشل — حصل خطأ.';}
+    finally{btn.disabled=false;}
+  };
+}
+
 function kPermHelp(){
   openSheet(sheetHead('تفعيل الإشعارات','مرة واحدة من إعدادات المتصفح، وبعدها كل التذكيرات تشتغل.')+
     '<p class="area-note">في كروم: دوس على أيقونة القفل (أو «ضبط») جنب عنوان الموقع ← «الإشعارات» ← «اسمح». أو من إعدادات كروم: إعدادات المواقع ← الإشعارات ← اسمح للموقع.</p>'+
@@ -3489,8 +3543,9 @@ function kPinMenu(){
 }
 function kPinWhen(e){
   const webOnly=!kNativeOn();
-  openSheet(sheetHead('ثبّت الخاطرة',titleOf(e))+'<label class="nf-label" for="kAt">تظهر إمتى؟ (سيبها فاضية لو دلوقتي)</label><input class="sheet-ta k-find" type="datetime-local" id="kAt"><label class="nf-label" for="kDur">تفضل قد إيه؟</label><select class="sel" id="kDur"><option value="0">لحد ما أشيلها</option><option value="1">ساعة</option><option value="3">٣ ساعات</option></select><p class="area-note">'+(webOnly?'في المتصفح الإشعار بيطلع والتطبيق مفتوح (أو في الخلفية شوية). التطبيق (APK) هو اللي يضمن التذكير والتطبيق مقفول.':'التذكير بيتجدول في التطبيق نفسه، وبيوصل حتى لو التطبيق مقفول أو الجهاز اتعمّل له إعادة تشغيل.')+' نص الخاطرة ممكن يظهر على شاشة القفل حسب إعدادات جهازك.</p><p class="area-note" id="kPinError" role="status"></p><div class="sheet-actions"><button class="btn" id="kPinSave">ثبّت</button><button class="btn ghost" id="kPinBack">رجوع</button></div>',sh=>{
+  openSheet(sheetHead('ثبّت الخاطرة',titleOf(e))+'<label class="nf-label" for="kAt">تظهر إمتى؟ (سيبها فاضية لو دلوقتي)</label><input class="sheet-ta k-find" type="datetime-local" id="kAt"><label class="nf-label" for="kDur">تفضل قد إيه؟</label><select class="sel" id="kDur"><option value="0">لحد ما أشيلها</option><option value="1">ساعة</option><option value="3">٣ ساعات</option></select><p class="area-note">'+(webOnly?'في المتصفح الإشعار بيطلع والتطبيق مفتوح (أو في الخلفية شوية). التطبيق (APK) هو اللي يضمن التذكير والتطبيق مقفول.':'التذكير بيتجدول في التطبيق نفسه، وبيوصل حتى لو التطبيق مقفول أو الجهاز اتعمّل له إعادة تشغيل.')+' نص الخاطرة ممكن يظهر على شاشة القفل حسب إعدادات جهازك.</p>'+kNotifDiagHTML()+'<p class="area-note" id="kPinError" role="status"></p><div class="sheet-actions"><button class="btn" id="kPinSave">ثبّت</button><button class="btn ghost" id="kPinBack">رجوع</button></div>',sh=>{
     $('#kPinBack',sh).onclick=closeSheet;
+    kNotifDiagBind(sh);
     $('#kPinSave',sh).onclick=async()=>{
       const b=$('#kPinSave',sh), err=$('#kPinError',sh);b.disabled=true;
       try{
@@ -3606,6 +3661,7 @@ function kRemSheet(){
           +' ودوسة على الإشعار بتفتح خاطرة جديدة.';
       };
       paint();
+      if(!sh.querySelector('.k-diag')){const d=el('div','k-diag');d.innerHTML=kNotifDiagHTML();sh.querySelector('.sheet-actions')?.before(d);kNotifDiagBind(sh);}
       $('#kRemOn',sh).onclick=()=>{r.on=!r.on;paint();};
       $('#kRemBack',sh).onclick=kSettings;
       sh.querySelectorAll('#kRemDays .chip').forEach(c=>{c.onclick=()=>{const i=Number(c.dataset.d);const at=r.days.indexOf(i);if(at>=0)r.days.splice(at,1);else r.days.push(i);r.days.sort((a,b)=>a-b);c.classList.toggle('on',r.days.indexOf(i)>=0);};});
