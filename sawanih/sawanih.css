@@ -156,3 +156,7 @@ body.k-bb .k-browserbar{box-shadow:0 1px 6px rgba(0,0,0,.06)}
 /* مخرجات تشخيص الإشعارات */
 .k-diag-out{white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:12.5px; line-height:1.7;
   background:var(--accent-soft); color:var(--ink); border-radius:10px; padding:10px 12px; margin:8px 0; direction:rtl}
+
+/* أزرار الكاميرا */
+.k-cam{display:grid; place-items:center}
+.k-cam svg{width:18px; height:18px}

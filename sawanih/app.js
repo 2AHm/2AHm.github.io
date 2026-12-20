@@ -4366,6 +4366,92 @@ renderEntries=function(){
   try{kRichPaint();}catch(x){return;}
 };
 
+
+/* ================= تصوير مباشر: صورة وفيديو ================= */
+function kB64ToBlob(b64,mime){
+  const bin=atob(b64),n=bin.length,u=new Uint8Array(n);
+  for(let i=0;i<n;i++)u[i]=bin.charCodeAt(i);
+  return new Blob([u],{type:mime||'image/jpeg'});
+}
+async function kInsertMedia(blob,kind,name){
+  try{
+    if(!blob||!blob.size){toast('الملف فاضي');return;}
+    if(!ed||!ed.entry){toast('افتح خاطرة الأول');return;}
+    const key='emedia:'+uid();
+    await putBlob(key,blob);
+    const list=entryBlocks(ed.entry);
+    if(!list){toast('مش قادر أضيف للخاطرة دي');return;}
+    try{undoPush(kind==='photo'?'إضافة صورة':'إضافة فيديو');}catch(e){}
+    const blk=kind==='photo'
+      ? {t:'page',key,kind:'photo',name:name||'',mime:blob.type||'image/jpeg',size:blob.size}
+      : {t:'page',key,kind:'video',name:name||'',mime:blob.type||'video/mp4',size:blob.size,w:78,al:'center'};
+    list.push(blk,{t:'text',v:''});
+    ed.entry.updated=Date.now();
+    saveNow();renderFlow();
+    toast(kind==='photo'?'الصورة اتضافت':'الفيديو اتضاف');
+  }catch(e){toast('مش قادر أضيف الملف');}
+}
+function kBridgeCapture(kind){
+  const api=window.AndroidMedia;
+  if(!api)return false;
+  const fn=kind==='photo'?api.takePhoto:api.takeVideo;
+  if(typeof fn!=='function')return false;
+  const id='media-'+Date.now().toString(36)+'-'+Math.floor(Math.random()*1e6).toString(36);
+  let done=false;
+  window.KonnashaMediaResult=function(rid,payload){
+    if(rid!==id||done)return;done=true;
+    try{
+      let o=payload;
+      if(typeof o==='string'){try{o=JSON.parse(o);}catch(e){o={data:payload};}}
+      if(!o||!o.data){toast('مفيش ملف رجع من الكاميرا');return;}
+      const mime=o.mimeType||(kind==='photo'?'image/jpeg':'video/mp4');
+      kInsertMedia(kB64ToBlob(String(o.data).replace(/^data:[^,]+,/,''),mime),kind,o.name||'');
+    }catch(e){toast('مش قادر أقرا اللي رجع من الكاميرا');}
+  };
+  try{
+    const r=fn(id);
+    if(typeof r==='string'&&r.indexOf('data:')===0){
+      done=true;
+      kInsertMedia(kB64ToBlob(r.replace(/^data:[^,]+,/,''),kind==='photo'?'image/jpeg':'video/mp4'),kind,'');
+    }
+    return true;
+  }catch(e){return false;}
+}
+function kCapture(kind){
+  if(kBridgeCapture(kind))return;
+  const inp=document.createElement('input');
+  inp.type='file';
+  inp.accept=kind==='photo'?'image/*':'video/*';
+  inp.setAttribute('capture','environment');
+  inp.style.display='none';
+  document.body.appendChild(inp);
+  inp.addEventListener('change',function(){
+    const f=inp.files&&inp.files[0];
+    inp.remove();
+    if(!f)return;
+    const want=kind==='photo'?/^image\//:/^video\//;
+    if(!want.test(f.type||'')){toast(kind==='photo'?'ده مش ملف صورة':'ده مش ملف فيديو');return;}
+    kInsertMedia(f,kind,f.name||'');
+  });
+  inp.click();
+}
+(function kCaptureBoot(){
+  const host=document.querySelector('#edInlineImg');
+  if(!host||!host.parentElement||document.getElementById('kCamPhoto'))return;
+  const mk=(id,label,kind,svg)=>{
+    const b=el('button','tb k-cam',svg);
+    b.id=id;b.type='button';b.title=label;b.setAttribute('aria-label',label);
+    b.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();kCapture(kind);});
+    return b;
+  };
+  const camSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"></path><circle cx="12" cy="13" r="3.2"></circle></svg>';
+  const vidSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="12" height="10" rx="2"></rect><path d="M15 10.5l6-3v9l-6-3z"></path></svg>';
+  const a=mk('kCamPhoto','صوّر صورة',"photo",camSvg);
+  const b=mk('kCamVideo','صوّر فيديو','video',vidSvg);
+  host.parentElement.insertBefore(b,host.nextSibling);
+  host.parentElement.insertBefore(a,host.nextSibling);
+})();
+
 /* ================= تنبيه: نسخة المتصفح مش التطبيق ================= */
 function kBrowserBanner(){
   try{

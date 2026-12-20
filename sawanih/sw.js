@@ -1,4 +1,4 @@
-const CACHE='sawanih-shell-ebabc0c26d6a';
+const CACHE='sawanih-shell-722e6bc0cf26';
 const ASSETS=["./", "./app.js", "./app.webmanifest", "./fonts/f01.ttf", "./fonts/f02.woff2", "./fonts/f03.woff2", "./fonts/f04.woff2", "./fonts/f05.woff2", "./fonts/f06.woff2", "./fonts/f07.woff2", "./fonts/f08.woff2", "./fonts/f09.woff2", "./fonts/f10.woff2", "./fonts/f11.woff2", "./fonts/f12.woff2", "./fonts/f13.woff2", "./fonts/f14.woff2", "./fonts/f15.woff2", "./fonts/f16.woff2", "./fonts/f17.woff2", "./fonts/f18.woff2", "./fonts/f19.woff2", "./fonts/f20.woff2", "./fonts/f21.woff2", "./fonts/f22.ttf", "./icon-192.png", "./icon-512.png", "./index.html", "./sawanih.css"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith('konnasha-shell-')||k.startsWith('sawanih-shell-'))&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
