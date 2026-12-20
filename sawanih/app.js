@@ -4430,24 +4430,138 @@ function kB64ToBlob(b64,mime){
   for(let i=0;i<n;i++)u[i]=bin.charCodeAt(i);
   return new Blob([u],{type:mime||'image/jpeg'});
 }
-async function kInsertMedia(blob,kind,name){
+function kPartsToBlob(parts,mime){
+  const type=mime||'application/octet-stream';
+  /* كل جزء ممكن ييجي مقصوص في نص الكوانتم، فبنكمّل الباقي مع اللي بعده */
   try{
-    if(!blob||!blob.size){toast('الملف فاضي');return;}
-    if(!ed||!ed.entry){toast('افتح خاطرة الأول');return;}
+    const bufs=[];let carry='';
+    for(const part of parts){
+      let str=carry+String(part||'');
+      const rem=str.length%4;
+      if(rem){carry=str.slice(str.length-rem);str=str.slice(0,str.length-rem);}else carry='';
+      if(!str)continue;
+      const bin=atob(str),n=bin.length,u=new Uint8Array(n);
+      for(let i=0;i<n;i++)u[i]=bin.charCodeAt(i);
+      bufs.push(u);
+    }
+    if(carry){const bin=atob(carry),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);bufs.push(u);}
+    return new Blob(bufs,{type});
+  }catch(e){
+    /* احتياط: نجمع الكل ونفك مرة واحدة */
+    return kB64ToBlob(parts.join(''),type);
+  }
+}
+async function kInsertMediaTo(entryId,blob,kind,name){
+  try{
+    if(!blob||!blob.size){toast('الملف فاضي');return false;}
+    const entry=(entryId&&S.entries.find(x=>x.id===entryId))||(ed&&ed.entry);
+    if(!entry){toast('افتح خاطرة الأول');return false;}
     const key='emedia:'+uid();
     await putBlob(key,blob);
-    const list=entryBlocks(ed.entry);
-    if(!list){toast('مش قادر أضيف للخاطرة دي');return;}
+    const list=entryBlocks(entry);
+    if(!list){toast('مش قادر أضيف للخاطرة دي');return false;}
     try{undoPush(kind==='photo'?'إضافة صورة':'إضافة فيديو');}catch(e){}
     const blk=kind==='photo'
       ? {t:'page',key,kind:'photo',name:name||'',mime:blob.type||'image/jpeg',size:blob.size}
       : {t:'page',key,kind:'video',name:name||'',mime:blob.type||'video/mp4',size:blob.size,w:78,al:'center'};
     list.push(blk,{t:'text',v:''});
-    ed.entry.updated=Date.now();
-    saveNow();renderFlow();
+    entry.updated=Date.now();
+    saveNow();
+    if(ed&&ed.entry&&ed.entry.id===entry.id){renderFlow();}
+    else{try{renderEntries();}catch(e){}}
     toast(kind==='photo'?'الصورة اتضافت':'الفيديو اتضاف');
-  }catch(e){toast('مش قادر أضيف الملف');}
+    return true;
+  }catch(e){toast('مش قادر أضيف الملف');return false;}
 }
+function kInsertMedia(blob,kind,name){return kInsertMediaTo((ed&&ed.entry&&ed.entry.id)||'',blob,kind,name);}
+
+/* ---------- استقبال الملف على أجزاء من التطبيق ---------- */
+const kMediaRx=new Map();
+let kMediaKind='photo',kMediaTarget='',kMediaProgEl=null;
+function kMediaProgress(text,pct){
+  try{
+    if(!kMediaProgEl){
+      kMediaProgEl=el('div','k-mediaprog','<span class="k-mp-t"></span><i class="k-mp-bar"><b></b></i>');
+      kMediaProgEl.id='kMediaProg';
+      document.body.appendChild(kMediaProgEl);
+    }
+    kMediaProgEl.querySelector('.k-mp-t').textContent=text;
+    const bar=kMediaProgEl.querySelector('.k-mp-bar b');
+    if(pct==null)bar.style.width='35%';else bar.style.width=Math.max(0,Math.min(100,pct))+'%';
+    kMediaProgEl.hidden=false;
+  }catch(e){}
+}
+function kMediaProgressHide(){try{if(kMediaProgEl)kMediaProgEl.hidden=true;}catch(e){}}
+function kMediaClear(rid){
+  const st=kMediaRx.get(rid);
+  if(!st)return;
+  if(st.timer)clearTimeout(st.timer);
+  kMediaRx.delete(rid);
+  if(!kMediaRx.size)kMediaProgressHide();
+}
+function kMediaClearAll(){[...kMediaRx.keys()].forEach(kMediaClear);kMediaProgressHide();}
+function kMediaLabel(kind){return kind==='video'?'الفيديو':'الصورة';}
+window.KonnashaMediaChunk=function(rid,seq,b64,total){
+  try{
+    if(!rid)return false;
+    let st=kMediaRx.get(rid);
+    if(!st){st={kind:kMediaKind,chunks:Object.create(null),count:0,bytes:0,total:0,target:kMediaTarget,timer:null};kMediaRx.set(rid,st);}
+    const n=Number(seq);
+    if(Number.isFinite(n)&&!st.chunks[n]){
+      st.chunks[n]=String(b64||'');
+      st.count++;
+      st.bytes+=Math.floor(st.chunks[n].length*3/4);
+    }
+    if(typeof total==='number'&&total>0)st.total=total;
+    if(st.timer)clearTimeout(st.timer);
+    st.timer=setTimeout(()=>{kMediaClear(rid);toast('انقطع النقل، جرّب تاني');},120000);
+    const pct=st.total?Math.round(Math.min(1,st.bytes/st.total)*100):null;
+    kMediaProgress('جاري تجهيز '+kMediaLabel(st.kind)+'… '+(pct!=null?pct+'٪':(st.bytes/1048576).toFixed(1)+' م.ب'),pct);
+    return true;
+  }catch(e){return false;}
+};
+window.KonnashaMediaDone=function(rid,metaJson){
+  const st=kMediaRx.get(rid);
+  let meta={};
+  try{meta=typeof metaJson==='string'?JSON.parse(metaJson||'{}'):(metaJson||{});}catch(e){meta={};}
+  if(!st){toast('وصل ملف من غير بداية، جرّب تاني');return false;}
+  const mime=meta.mimeType||'';
+  const metaKind=typeof meta.kind==='string'?meta.kind.toLowerCase():'';
+  let kind=st.kind==='video'?'video':'photo';
+  if(/^video\//i.test(mime)||metaKind==='video')kind='video';
+  else if(/^image\//i.test(mime)||metaKind==='photo')kind='photo';
+  const order=Object.keys(st.chunks).map(Number).sort((a,b)=>a-b);
+  const expect=Number(meta.size)||0;
+  /* عدد الأجزاء: التطبيق بيبعته باسم chunks، وبعض النسخ parts */
+  const parts=Number(meta.chunks!=null?meta.chunks:meta.parts)||0;
+  if(parts&&order.length!==parts){
+    kMediaClear(rid);
+    toast('الملف ناقص ('+order.length+' من '+parts+' جزء)، جرّب تاني');
+    return false;
+  }
+  const parts64=order.map(k=>st.chunks[k]);
+  const bytes=Math.floor(parts64.reduce((a,c)=>a+c.length,0)*3/4);
+  if(expect&&bytes<expect*0.99){
+    kMediaClear(rid);
+    toast('الملف ناقص ('+Math.round(bytes/1024)+' من '+Math.round(expect/1024)+' ك.ب)، جرّب تاني');
+    return false;
+  }
+  kMediaProgress('جاري حفظ '+kMediaLabel(kind)+'… ١٠٠٪',100);
+  /* لو الصيغة غامضة، نستخدم صيغة النوع نفسه عشان المتصفح يشغّله */
+  const useMime=/^(image|video)\//i.test(mime)?mime:(kind==='video'?'video/mp4':'image/jpeg');
+  let blob;
+  try{blob=kPartsToBlob(parts64,useMime);}
+  catch(e){kMediaClear(rid);toast('مش قادر أجمّع الملف');return false;}
+  const target=st.target;
+  kMediaClear(rid);
+  kInsertMediaTo(target,blob,kind,meta.name||'');
+  return true;
+};
+window.KonnashaMediaError=function(rid,code,message){
+  try{kMediaClear(rid);}catch(e){}
+  toast(message||('الكاميرا ما رجعتش ملف ('+(code||'خطأ')+')'));
+  return true;
+};
 function kBridgeCapture(kind){
   const api=window.AndroidMedia;
   if(!api)return false;
@@ -4511,6 +4625,8 @@ function kCameraHelp(kind,why){
     });
 }
 function kCapture(kind){
+  kMediaKind=kind==='video'?'video':'photo';
+  kMediaTarget=(ed&&ed.entry&&ed.entry.id)||'';
   const br=kBridgeInfo();
   if(br){
     if(br.modern){
@@ -4595,7 +4711,7 @@ setTimeout(kBrowserBanner,2500);
   kFocusExit(false);
   try{
     const edEl=document.querySelector('#editor');
-    if(edEl&&window.MutationObserver)new MutationObserver(()=>{kFocusGuard();kQuickAdd();}).observe(edEl,{attributes:true,attributeFilter:['class','style']});
+    if(edEl&&window.MutationObserver)new MutationObserver(()=>{kFocusGuard();kQuickAdd();if(!kEditorOpen())kMediaClearAll();}).observe(edEl,{attributes:true,attributeFilter:['class','style']});
     document.addEventListener('click',e=>{
       if(!document.body.classList.contains('k-focus'))return;
       const t=e.target;

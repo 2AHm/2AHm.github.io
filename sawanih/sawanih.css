@@ -170,5 +170,12 @@ body.k-bb .k-browserbar{box-shadow:0 1px 6px rgba(0,0,0,.06)}
 /* أزرار الكاميرا */
 .k-cam{display:grid; place-items:center}
 #kNewTop{flex:none}
+/* شريط تقدم نقل الملف من التطبيق */
+.k-mediaprog{position:fixed; left:50%; transform:translateX(-50%); bottom:calc(84px + env(safe-area-inset-bottom)); z-index:85;
+  display:flex; align-items:center; gap:10px; padding:9px 14px; border-radius:999px; background:var(--card); color:var(--ink);
+  border:1px solid var(--line); box-shadow:0 4px 14px rgba(0,0,0,.16); font-size:12.5px; max-width:88vw}
+.k-mediaprog[hidden]{display:none}
+.k-mp-bar{display:block; width:74px; height:5px; border-radius:99px; background:var(--accent-soft); overflow:hidden; flex:none}
+.k-mp-bar b{display:block; height:100%; width:0; background:var(--accent-ink); transition:width .18s ease}
 #kNewTop svg{stroke:var(--accent-ink)}
 .k-cam svg{width:18px; height:18px}
