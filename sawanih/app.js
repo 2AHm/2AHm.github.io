@@ -3447,16 +3447,79 @@ function kNotifDiagHTML(){
   const api=window.AndroidReminder||{};
   const st=kNotifState(), lab=kNotifLabel(st), denied=kNotifLabel(st)==='مرفوض';
   const canOpen=typeof api.openNotificationSettings==='function';
+  const hasPend=typeof api.pendingReminders==='function';
+  const hasLast=typeof api.lastSetResult==='function';
   return '<div class="k-diag"><div class="nf-label">تشخيص الإشعارات</div>'
     +'<p class="area-note">حالة الإذن: <b id="kNotifState">'+lab+'</b></p>'
     +'<div class="sheet-actions">'
     +'<button class="btn" id="kNotifTest" type="button">جرّب إشعار دلوقتي</button>'
     +((denied&&canOpen)?'<button class="btn ghost" id="kNotifOpen" type="button">افتح إعدادات الإشعارات</button>':'')
-    +'</div><p class="area-note" id="kNotifOut" role="status"></p></div>';
+    +'</div>'
+    +((hasPend||hasLast)
+        ?'<div class="sheet-actions">'
+          +(hasPend?'<button class="btn ghost" id="kNotifPend" type="button">حالة التذكيرات</button>':'')
+          +(hasLast?'<button class="btn ghost" id="kNotifLast" type="button">آخر محاولة جدولة</button>':'')
+         +'</div>'
+        :'<p class="area-note">التشخيص ده محتاج نسخة التطبيق الجديدة.</p>')
+    +'<pre class="k-diag-out" id="kDiagText" hidden></pre>'
+    +'<div class="sheet-actions" id="kDiagCopyRow" hidden><button class="btn ghost" id="kNotifCopy" type="button">انسخ التفاصيل</button></div>'
+    +'<p class="area-note" id="kNotifOut" role="status"></p></div>';
+}
+function kDiagAt(ms){
+  try{const d=new Date(Number(ms));if(isNaN(d.getTime()))return String(ms);
+    return d.toLocaleString('ar-EG',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+  }catch(e){return String(ms);}
+}
+function kDiagShow(sh,text){
+  const pre=$('#kDiagText',sh), row=$('#kDiagCopyRow',sh);
+  if(pre){pre.hidden=false;pre.textContent=text;}
+  if(row)row.hidden=false;
+  sh.__diagText=text;
 }
 function kNotifDiagBind(sh){
   const btn=$('#kNotifTest',sh), out=$('#kNotifOut',sh), openBtn=$('#kNotifOpen',sh);
   if(openBtn)openBtn.onclick=()=>{try{window.AndroidReminder.openNotificationSettings();}catch(e){}};
+  const pend=$('#kNotifPend',sh), last=$('#kNotifLast',sh), copy=$('#kNotifCopy',sh);
+  if(pend)pend.onclick=()=>{
+    const api=window.AndroidReminder||{};
+    try{
+      const raw=api.pendingReminders();
+      let arr=[];try{arr=JSON.parse(raw||'[]');}catch(e){arr=[];}
+      if(!Array.isArray(arr))arr=[];
+      let t='التذكيرات المجدولة في النظام: '+kNum(arr.length)+'\n';
+      arr.slice(0,3).forEach((r,i)=>{
+        const when=kDiagAt(r&&r.triggerAt);
+        const exact=(r&&r.canExact)?'دقيق':'مش دقيق (النظام مش سامح)';
+        t+=(i+1)+') '+(r&&r.title?r.title+' — ':'')+when+' — '+exact+'\n';
+      });
+      if(!arr.length)t+='مفيش أي تذكير مجدول حاليًا.\n';
+      kDiagShow(sh,t.trim());
+    }catch(e){kDiagShow(sh,'مقدرتش أقرا التذكيرات المجدولة.');}
+  };
+  if(last)last.onclick=()=>{
+    const api=window.AndroidReminder||{};
+    try{
+      const raw=api.lastSetResult();
+      let o=null;try{o=JSON.parse(raw||'{}');}catch(e){o=null;}
+      const L=o&&o.last;
+      if(!L){kDiagShow(sh,'مفيش محاولة جدولة متسجلة.');return;}
+      let t='آخر محاولة جدولة: '+(L.ok?'نجحت':'فشلت')+'\n';
+      t+='الوقت: '+kDiagAt(L.at)+'\n';
+      if(L.api)t+='الطريقة: '+L.api+'\n';
+      t+='دقيق: '+(L.exact?'نعم':'لا')+'\n';
+      if(L.t)t+='العنوان: '+L.t+'\n';
+      if(L.error)t+='الخطأ: '+L.error+'\n';
+      if(Array.isArray(o.attempts)&&o.attempts.length)t+='عدد المحاولات: '+kNum(o.attempts.length)+'\n';
+      kDiagShow(sh,t.trim());
+    }catch(e){kDiagShow(sh,'مقدرتش أقرا آخر محاولة.');}
+  };
+  if(copy)copy.onclick=async()=>{
+    const txt=sh.__diagText||'';
+    let ok=false;
+    try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(txt);ok=true;}}catch(e){}
+    if(!ok){try{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();ok=true;}catch(e){ok=false;}}
+    if(out)out.textContent=ok?'اتنسخت — تقدر تبعتھا زي ما هي.':'مقدرتش أنسخ.';
+  };
   if(!btn)return;
   btn.onclick=async()=>{
     const api=window.AndroidReminder||{};
@@ -3481,7 +3544,6 @@ function kNotifDiagBind(sh){
     finally{btn.disabled=false;}
   };
 }
-
 function kPermHelp(){
   openSheet(sheetHead('تفعيل الإشعارات','مرة واحدة من إعدادات المتصفح، وبعدها كل التذكيرات تشتغل.')+
     '<p class="area-note">في كروم: دوس على أيقونة القفل (أو «ضبط») جنب عنوان الموقع ← «الإشعارات» ← «اسمح». أو من إعدادات كروم: إعدادات المواقع ← الإشعارات ← اسمح للموقع.</p>'+
@@ -4303,6 +4365,32 @@ renderEntries=function(){
   }
   try{kRichPaint();}catch(x){return;}
 };
+
+/* ================= تنبيه: نسخة المتصفح مش التطبيق ================= */
+function kBrowserBanner(){
+  try{
+    const mm=window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches;
+    const standalone=!!mm||navigator.standalone===true;
+    if(!standalone)return;
+    if(window.AndroidReminder)return;
+    if(document.getElementById('kBrowserBar'))return;
+    try{if(sessionStorage.getItem('sawanih.browserbar')==='1')return;}catch(e){}
+    const bar=el('div','k-browserbar');
+    bar.id='kBrowserBar';
+    bar.innerHTML='<span>انت فاتح نسخة المتصفح — نزّل نسخة التطبيق عشان التذكير يشتغل والتطبيق مقفول.</span>'
+      +'<a href="https://2ahm.github.io/sawanih.apk">نزّل التطبيق</a>'
+      +'<button type="button" aria-label="إغلاق">×</button>';
+    bar.querySelector('button').onclick=()=>{try{sessionStorage.setItem('sawanih.browserbar','1');}catch(e){}bar.remove();document.body.classList.remove('k-bb');};
+    const host=document.querySelector('.app')||document.body;
+    const top=host.querySelector('.screen.on .top')||host.querySelector('.screen.on')||host.firstElementChild;
+    if(top&&top.parentElement)top.parentElement.insertBefore(bar,top);
+    else host.prepend(bar);
+    document.body.classList.add('k-bb');
+  }catch(e){}
+}
+setTimeout(kBrowserBanner,700);
+setTimeout(kBrowserBanner,2500);
+
 (function kThemeBoot(){
   kSetDefaults();kApplyView();
   const st=document.createElement('style');
