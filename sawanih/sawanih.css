@@ -135,8 +135,16 @@ body[data-kfs="l"] .ec-snip{font-size:14.5px}
 .k-color.on{box-shadow:0 0 0 2px var(--accent-ink)}
 .k-color[data-c=""]{background:var(--card) !important}
 /* ================= وضع القراءة ================= */
-body.k-focus .top,body.k-focus .tabs,body.k-focus .ed-bar,body.k-focus .ed-tools,body.k-focus #newEntry{display:none !important}
-body.k-focus .editor{padding-top:8px}
+body.k-focus .top,body.k-focus .tabs,body.k-focus .ed-bar,body.k-focus .ed-tools,body.k-focus #newEntry,
+body.k-focus .ed-top,body.k-focus .ed-titlebar{display:none !important}
+body.k-focus .editor{padding-top:14px; padding-bottom:70px}
+body.k-focus #editor,body.k-focus #edFlow,body.k-focus .eb-text,body.k-focus #edText{
+  user-select:none !important; -webkit-user-select:none !important; -webkit-touch-callout:none !important}
+body.k-focus .eb-text,body.k-focus #edText{caret-color:transparent}
+.k-exitread{position:fixed; bottom:22px; left:50%; transform:translateX(-50%); z-index:80; display:flex; align-items:center; gap:6px;
+  padding:8px 14px; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--ink);
+  font:inherit; font-size:13px; box-shadow:0 4px 14px rgba(0,0,0,.14); cursor:pointer}
+.k-exitread[hidden]{display:none}
 #kFocusBtn.on{background:var(--accent-soft); color:var(--accent-ink); border-color:var(--accent-ink)}
 /* ================= الخلفية: معاينة وسلايدر ================= */
 .k-bgprev{margin:6px 0 10px; border-radius:12px; overflow:hidden; border:1px solid var(--line)}

@@ -4307,9 +4307,36 @@ function kColorSheet(id){
   });
 }
 /* ---------- وضع القراءة بملء الشاشة ---------- */
+function kFocusScroll(){return {win:(window.scrollY||0),flow:(document.querySelector('#edFlow')?.scrollTop||0),ed:(document.querySelector('#editor')?.scrollTop||0)};}
+function kFocusPrevent(ev){try{ev.preventDefault();}catch(e){}}
 function kFocusToggle(){
   const on=document.body.classList.toggle('k-focus');
-  const b=$('#kFocusBtn');if(b)b.classList.toggle('on',on);
+  let btn=document.getElementById('kExitRead');
+  if(on){
+    /* نلغي أي تحديد/فوكس قبل ما ندخل */
+    try{const a=document.activeElement;if(a&&a.blur)a.blur();}catch(e){}
+    try{const sel=window.getSelection();if(sel&&sel.removeAllRanges)sel.removeAllRanges();}catch(e){}
+    window.__kFocusPos=kFocusScroll();
+    if(!btn){
+      btn=el('button','k-exitread','✕ خروج من القراءة');
+      btn.id='kExitRead';btn.type='button';
+      btn.onclick=kFocusToggle;
+      document.body.appendChild(btn);
+    }
+    btn.hidden=false;
+    document.addEventListener('selectstart',kFocusPrevent,true);
+    document.addEventListener('contextmenu',kFocusPrevent,true);
+    document.addEventListener('dragstart',kFocusPrevent,true);
+  }else{
+    if(btn)btn.hidden=true;
+    document.removeEventListener('selectstart',kFocusPrevent,true);
+    document.removeEventListener('contextmenu',kFocusPrevent,true);
+    document.removeEventListener('dragstart',kFocusPrevent,true);
+    const pos=window.__kFocusPos||{win:0,flow:0,ed:0};
+    try{window.scrollTo(0,pos.win);}catch(e){}
+    try{const f=document.querySelector('#edFlow');if(f)f.scrollTop=pos.flow;}catch(e){}
+    try{const d=document.querySelector('#editor');if(d)d.scrollTop=pos.ed;}catch(e){}
+  }
 }
 /* ---------- رسم إضافي: لون، كلمات، أزرار ---------- */
 function kWordCount(e){
