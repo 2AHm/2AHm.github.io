@@ -4569,90 +4569,139 @@ try{
   renderFlow=function(){_kFlowBase();try{kSideApply();}catch(e){}};
 }catch(e){}
 
-/* ---------- لوحة تشخيص الميديا (مؤقتة) ---------- */
-let kDiagEl=null,kDiagWatch=null,kDiagGot=false;
-function kFmtBytes(b){
-  b=Number(b)||0;
-  if(b<1024)return b+' بايت';
-  if(b<1048576)return Math.round(b/1024)+' ك.ب';
-  return (b/1048576).toFixed(1)+' م.ب';
+/* ================= شكل الخاطرة: ورق، لون، حبر، خط، صفحات ================= */
+const K_PAPERS=[
+  {id:'',     name:'افتراضي',     paper:'',        rule:'',        rule2:''},
+  {id:'ivory',name:'عاجي',        paper:'#FFFCF4', rule:'#E6D9C3', rule2:'#E8C7AF'},
+  {id:'cream',name:'كريمي',       paper:'#FBF2DF', rule:'#E7D3B4', rule2:'#DDBE97'},
+  {id:'sand', name:'رملي',        paper:'#F7EEDD', rule:'#E6D2B2', rule2:'#D9BC95'},
+  {id:'rose', name:'ورقي وردي',   paper:'#F3E6E0', rule:'#E4CEC5', rule2:'#D8B7AB'},
+  {id:'blue', name:'أزرق ورقي',   paper:'#E9EEF0', rule:'#D3DEE2', rule2:'#BCCBD1'},
+  {id:'sage', name:'أخضر مريمي',  paper:'#EDF0E3', rule:'#DAE1CB', rule2:'#C3CFB0'},
+  {id:'stone',name:'رمادي حجري',  paper:'#ECE8DF', rule:'#DAD3C6', rule2:'#C6BCAB'}
+];
+const K_INKS=[
+  {id:'',     name:'افتراضي',    c:''},
+  {id:'ink',  name:'حبر أسود',   c:'#3B3833'},
+  {id:'sepia',name:'بني داكن',   c:'#5A4433'},
+  {id:'blue', name:'أزرق حبر',   c:'#2F4358'},
+  {id:'olive',name:'أخضر زيتوني',c:'#3D5240'},
+  {id:'wine', name:'عنابي',      c:'#6B3A3A'},
+  {id:'gray', name:'رمادي',      c:'#57534B'}
+];
+const K_STYLES=[
+  {id:'ruled',          name:'مسطّر'},
+  {id:'wide',           name:'واسع'},
+  {id:'margin',         name:'هوامش'},
+  {id:'scientific',     name:'مربعات'},
+  {id:'biggrid',        name:'كبيرة'},
+  {id:'dotted',         name:'منقّط'},
+  {id:'plain',          name:'سادة'},
+  {id:'literary',       name:'أدبي'},
+  {id:'artist',         name:'فنان'},
+  {id:'custom',         name:'خلفيتي'}
+];
+function kLookOf(en){return {
+  page:en.page||S.settings.pageStyle||'notebook-old',
+  paper:en.paper||'', ink:en.ink||'', font:en.font||S.settings.entryFont, fs:en.fs||16, mode:en.mode||'endless'};}
+function kPagesHeight(){
+  const sc=document.querySelector('.ed-scroll');
+  const h=sc?Math.max(320,Math.round(sc.clientHeight-24)):560;
+  return h;
 }
-function kBridgeInfoText(){
-  try{
-    const m=window.AndroidMedia,c=window.AndroidCamera;
-    if(m){
-      let v='';
-      try{
-        for(const f of ['bridgeInfo','getInfo','getVersion','version']){
-          if(typeof m[f]==='function'){const r=m[f]();if(r){v=typeof r==='string'?r:JSON.stringify(r);break;}}
-        }
-        if(!v)for(const pr of ['versionName','versionCode','version']){if(m[pr]!=null){v=String(m[pr]);break;}}
-      }catch(e){}
-      const fns=['takePhoto','takeVideo'].filter(f=>typeof m[f]==='function').join(',');
-      return 'chunked'+(v?' · '+v:'')+(fns?' · '+fns:' · مفيش دوال');
+function kPagesUpdate(){
+  const en=ed&&ed.entry; if(!en)return;
+  const pg=document.querySelector('#pageWrap'); if(!pg)return;
+  const pages=en.mode==='pages';
+  pg.classList.toggle('k-pages',pages);
+  pg.style.setProperty('--k-pageh',kPagesHeight()+'px');
+  const chip=document.getElementById('kPageChip');
+  if(chip){
+    if(!pages){chip.hidden=true;}
+    else{
+      const sc=document.querySelector('.ed-scroll');
+      const ph=kPagesHeight();
+      const total=Math.max(1,Math.ceil((pg.scrollHeight||pg.offsetHeight)/ph));
+      const cur=Math.min(total,Math.max(1,Math.floor(((sc?sc.scrollTop:0)+ph*0.5)/ph)+1));
+      chip.hidden=false;
+      chip.textContent=ar(cur)+' / '+ar(total);
+      /* تفضل ظاهرة فوق وأنت بتنزل في الصفحات */
+      chip.style.top=((sc?sc.scrollTop:0)+8)+'px';
     }
-    if(c&&(typeof c.takePhoto==='function'||typeof c.takeVideo==='function'))return 'old · AndroidCamera';
-    return 'none';
-  }catch(e){return 'none';}
+  }
 }
-function kBridgeLineIntoSheet(){
-  try{
-    const wrap=document.getElementById('sheetWrap');
-    if(!wrap)return;
-    const sheet=wrap.querySelector('.sheet')||wrap;
-    if(sheet.querySelector('.k-bridge-line'))return;
-    const d=document.createElement('div');
-    d.className='area-note k-settings-line k-bridge-line';
-    d.textContent='جسر الميديا: '+kBridgeInfoText();
-    sheet.appendChild(d);
-  }catch(e){}
+function kLookApply(){
+  const en=ed&&ed.entry; if(!en)return;
+  const pg=document.querySelector('#pageWrap'); if(!pg)return;
+  const look=kLookOf(en);
+  const paper=K_PAPERS.find(p=>p.id===look.paper);
+  if(paper&&paper.paper){
+    pg.style.setProperty('--paper',paper.paper);
+    pg.style.setProperty('--rule',paper.rule);
+    pg.style.setProperty('--rule2',paper.rule2);
+  }else{
+    pg.style.removeProperty('--paper');pg.style.removeProperty('--rule');pg.style.removeProperty('--rule2');
+  }
+  const ink=K_INKS.find(i=>i.id===look.ink);
+  if(ink&&ink.c)pg.style.setProperty('--ink',ink.c);else pg.style.removeProperty('--ink');
+  if(document.getElementById('kPageChip')===null){
+    const c=el('div','k-pagechip','');
+    c.id='kPageChip';c.hidden=true;
+    pg.appendChild(c);
+  }
+  kPagesUpdate();
 }
-function kDiagEnsure(){
-  if(kDiagEl&&document.body.contains(kDiagEl))return kDiagEl;
-  const d=el('div','k-mdiag');
-  d.id='kMediaDiag';d.dir='rtl';
-  d.innerHTML='<div class="kmd-h"><b>تشخيص الميديا</b><button type="button" id="kmdX" aria-label="إغلاق">×</button></div>'
-    +'<div class="kmd-b">'
-    +'<div class="kmd-l" data-k="bridge">bridge: —</div>'
-    +'<div class="kmd-l" data-k="kind">kind: —</div>'
-    +'<div class="kmd-l" data-k="rid">rid: —</div>'
-    +'<div class="kmd-l" data-k="chunks">chunks: —</div>'
-    +'<div class="kmd-l" data-k="meta">meta: —</div>'
-    +'<div class="kmd-l kmd-state" data-k="state">state: —</div>'
-    +'</div>';
-  document.body.appendChild(d);
-  d.querySelector('#kmdX').onclick=()=>{d.hidden=true;};
-  kDiagEl=d;
-  return d;
+function kPagesGo(dir){
+  const sc=document.querySelector('.ed-scroll'); if(!sc)return;
+  const ph=kPagesHeight();
+  sc.scrollTo({top:Math.round((sc.scrollTop+ph*dir)/ph)*ph,behavior:'smooth'});
 }
-function kDiagSet(k,v){
-  const d=kDiagEnsure();
-  const row=d.querySelector('.kmd-l[data-k="'+k+'"]');
-  if(row)row.textContent=k+': '+v;
-  d.hidden=false;
+function kLookSheet(){
+  const en=ed&&ed.entry;
+  if(!en){toast('افتح خاطرة الأول');return;}
+  const look=kLookOf(en);
+  const styleBtns=K_STYLES.map(x=>'<button class="kpv-b'+(x.id===look.page?' on':'')+'" type="button" data-style="'+x.id+'"><span class="kpv kpv-'+x.id+'"></span><span class="nm">'+x.name+'</span></button>').join('');
+  const paperBtns=K_PAPERS.map(x=>'<button class="ksw'+(x.id===look.paper?' on':'')+'" type="button" data-paper="'+x.id+'" aria-label="'+x.name+'" title="'+x.name+'" style="background:'+(x.paper||'var(--card)')+(x.id?'':';color:var(--ink3)')+'">'+(x.id?'':'—')+'</button>').join('');
+  const inkBtns=K_INKS.map(x=>'<button class="ksw'+(x.id===look.ink?' on':'')+'" type="button" data-ink="'+x.id+'" aria-label="'+x.name+'" title="'+x.name+'" style="background:'+(x.c||'var(--card)')+';color:'+(x.c?'#FFFCF4':'var(--ink3)')+'">'+(x.c?'ا':'—')+'</button>').join('');
+  const fontBtns=Object.keys(FONTS).map(k=>'<button class="kf'+(k===look.font?' on':'')+'" type="button" data-font="'+k+'" style="font-family:'+FONTS[k].css+'">'+FONTS[k].name+'</button>').join('');
+  openSheet(sheetHead('شكل الخاطرة','بيتحفظ مع الخاطرة دي لوحدها — والخواطر القديمة زي ما هي.')
+    +'<div class="kseg" role="group" aria-label="نوع الصفحة"><button type="button" data-mode="pages" class="'+(look.mode==='pages'?'on':'')+'">صفحات</button><button type="button" data-mode="endless" class="'+(look.mode!=='pages'?'on':'')+'">ما لا نهاية</button></div>'
+    +'<p class="klbl"><span>الورق</span><span id="kLookPageName"></span></p>'
+    +'<div class="kgrid">'+styleBtns+'</div>'
+    +'<p class="klbl"><span>لون الورقة</span></p><div class="krow">'+paperBtns+'</div>'
+    +'<p class="klbl"><span>لون الحبر</span></p><div class="krow">'+inkBtns+'</div>'
+    +'<p class="klbl"><span>الخط والحجم</span><span id="kLookFs">'+ar(look.fs)+'</span></p>'
+    +'<div class="kfonts">'+fontBtns+'</div>'
+    +'<input class="krange" id="kLookFsRange" type="range" min="14" max="26" step="1" value="'+look.fs+'" aria-label="حجم الخط">'
+    +'<div class="sheet-actions"><button class="btn" id="kLookDone" type="button">تم</button></div>',sh=>{
+      const done=()=>{try{saveNow();}catch(e){}kLookApply();};
+      const mark=(sel,attr,val)=>sh.querySelectorAll(sel).forEach(b=>b.classList.toggle('on',b.dataset[attr]===val));
+      sh.querySelectorAll('.kseg button').forEach(b=>{b.onclick=()=>{en.mode=b.dataset.mode;mark('.kseg button','mode',en.mode);done();};});
+      sh.querySelectorAll('[data-style]').forEach(b=>{b.onclick=()=>{applyPage(b.dataset.style);en.page=b.dataset.style;mark('[data-style]','style',b.dataset.style);
+        const nm=sh.querySelector('#kLookPageName');if(nm)nm.textContent=(K_STYLES.find(x=>x.id===b.dataset.style)||{}).name||'';done();};});
+      sh.querySelectorAll('[data-paper]').forEach(b=>{b.onclick=()=>{en.paper=b.dataset.paper;mark('[data-paper]','paper',en.paper);done();};});
+      sh.querySelectorAll('[data-ink]').forEach(b=>{b.onclick=()=>{en.ink=b.dataset.ink;mark('[data-ink]','ink',en.ink);done();};});
+      sh.querySelectorAll('[data-font]').forEach(b=>{b.onclick=()=>{en.font=b.dataset.font;mark('[data-font]','font',en.font);
+        const sel=document.querySelector('#edFont');if(sel){sel.value=en.font;}try{applyEntryFont();}catch(e){}done();};});
+      const rg=sh.querySelector('#kLookFsRange');
+      if(rg)rg.oninput=()=>{en.fs=+rg.value;const l=sh.querySelector('#kLookFs');if(l)l.textContent=ar(en.fs);try{applyEntryFs();}catch(e){}done();};
+      sh.querySelector('#kLookDone').onclick=()=>{closeSheet();kLookApply();toast('شكل الخاطرة اتحفظ');};
+      const nm=sh.querySelector('#kLookPageName');
+      if(nm)nm.textContent=(K_STYLES.find(x=>x.id===look.page)||{}).name||'';
+    });
 }
-function kDiagOpen(kind){
-  kDiagGot=false;
-  kDiagEnsure();
-  kDiagEl.hidden=false;
-  kDiagSet('bridge',kBridgeInfoText());
-  kDiagSet('kind',kind||'—');
-  kDiagSet('rid','—');
-  kDiagSet('chunks','0 · 0 ك.ب');
-  kDiagSet('meta','—');
-  kDiagSet('state','مستني أجزاء…');
-  kDiagArm();
+function kLookChip(){
+  const host=document.querySelector('#kFocusBtn')&&document.querySelector('#kFocusBtn').parentElement;
+  if(!host||document.getElementById('kLookBtn'))return;
+  const b=el('button','chip','الشكل');
+  b.id='kLookBtn';b.type='button';
+  b.onclick=()=>{try{kLookSheet();}catch(e){toast('مش قادر أفتح الشكل')}};
+  host.appendChild(b);
 }
-function kDiagArm(){
-  try{if(kDiagWatch)clearTimeout(kDiagWatch);}catch(e){}
-  kDiagWatch=setTimeout(()=>{
-    if(!kDiagEl||kDiagEl.hidden)return;
-    if(kDiagGot)return;
-    let n=0,bytes=0;
-    try{kMediaRx.forEach(st=>{n+=st.count;bytes+=st.bytes;});}catch(e){}
-    if(!n)kDiagSet('state','مفيش أجزاء وصلت — الجسر مش بيبعت');
-  },3000);
-}
+try{
+  const _kApplyPage=applyPage;
+  applyPage=function(id){_kApplyPage(id);try{kLookApply();}catch(e){}};
+}catch(e){}
 
 /* ---------- استقبال الملف على أجزاء من التطبيق ---------- */
 const kMediaRx=new Map();
@@ -4694,8 +4743,6 @@ window.KonnashaMediaChunk=function(rid,seq,b64,total){
     if(typeof total==='number'&&total>0)st.total=total;
     if(st.timer)clearTimeout(st.timer);
     st.timer=setTimeout(()=>{kMediaClear(rid);toast('انقطع النقل، جرّب تاني');},120000);
-    kDiagGot=true;
-    try{kDiagSet('chunks',st.count+' جزء · '+kFmtBytes(st.bytes));kDiagSet('state','بيوصل…');}catch(e){}
     const pct=st.total?Math.round(Math.min(1,st.bytes/st.total)*100):null;
     kMediaProgress('جاري تجهيز '+kMediaLabel(st.kind)+'… '+(pct!=null?pct+'٪':(st.bytes/1048576).toFixed(1)+' م.ب'),pct);
     return true;
@@ -4703,7 +4750,6 @@ window.KonnashaMediaChunk=function(rid,seq,b64,total){
 };
 window.KonnashaMediaDone=function(rid,metaJson){
   const st=kMediaRx.get(rid);
-  try{kDiagSet('meta',String(metaJson).slice(0,220));}catch(e){}
   let meta={};
   try{meta=typeof metaJson==='string'?JSON.parse(metaJson||'{}'):(metaJson||{});}catch(e){meta={};}
   if(!st){toast('وصل ملف من غير بداية، جرّب تاني');return false;}
@@ -4734,14 +4780,12 @@ window.KonnashaMediaDone=function(rid,metaJson){
   let blob;
   try{blob=kPartsToBlob(parts64,useMime);}
   catch(e){kMediaClear(rid);toast('مش قادر أجمّع الملف');return false;}
-  try{kDiagSet('state','تم — '+kFmtBytes(bytes));}catch(e){}
   const target=st.target;
   kMediaClear(rid);
   kInsertMediaTo(target,blob,kind,meta.name||'');
   return true;
 };
 window.KonnashaMediaError=function(rid,code,message){
-  try{kDiagSet('state','error '+(code||'')+' — '+(message||''));}catch(e){}
   try{kMediaClear(rid);}catch(e){}
   toast(message||('الكاميرا ما رجعتش ملف ('+(code||'خطأ')+')'));
   return true;
@@ -4764,7 +4808,6 @@ function kBridgeCapture(kind){
     }catch(e){toast('مش قادر أقرا اللي رجع من الكاميرا');}
   };
   try{
-    try{kDiagSet('rid',id);}catch(e){}
     const r=fn.call(api,id);
     if(typeof r==='string'&&r.indexOf('data:')===0){
       done=true;
@@ -4812,7 +4855,6 @@ function kCameraHelp(kind,why){
 function kCapture(kind){
   kMediaKind=kind==='video'?'video':'photo';
   kMediaTarget=(ed&&ed.entry&&ed.entry.id)||'';
-  try{kDiagOpen(kMediaKind);}catch(e){}
   const br=kBridgeInfo();
   if(br){
     if(br.modern){
@@ -4893,16 +4935,11 @@ setTimeout(kBrowserBanner,2500);
     ed.parentElement.appendChild(f);
   }
   kQuickAdd();
-  /* لوحة التشخيص: تعيد المحاولة لما المستخدم يرجع من الكاميرا */
+  kLookChip();
   try{
-    document.addEventListener('visibilitychange',()=>{
-      if(document.visibilityState==='visible'&&kDiagEl&&!kDiagEl.hidden&&!kDiagGot)kDiagArm();
-    });
-    document.addEventListener('click',e=>{
-      const t=e.target;
-      if(!t||!t.closest||!t.closest('[data-open-settings]'))return;
-      setTimeout(kBridgeLineIntoSheet,60);
-    },true);
+    const sc=document.querySelector('.ed-scroll');
+    if(sc)sc.addEventListener('scroll',()=>{if(document.body.classList.contains('k-pages')||(document.querySelector('#pageWrap')&&document.querySelector('#pageWrap').classList.contains('k-pages')))kPagesUpdate();},{passive:true});
+    window.addEventListener('resize',()=>{try{kPagesUpdate();}catch(e){}});
   }catch(e){}
   /* أمان وضع القراءة: ما يفضلش شغال والمحرر مقفول */
   kFocusExit(false);
