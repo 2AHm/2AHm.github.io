@@ -4,7 +4,7 @@
 /* ================= أدوات صغيرة ================= */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
-const APP_VER = '2.19';  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
+const APP_VER = '2.20';  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = n => String(n).replace(/[0-9]/g, d => AR[+d]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -80,17 +80,37 @@ function saveFlush() {
 }
 function save() { return saveNow(); }
 
-var undoStack = [];
+var undoStack = [], redoStack = [];
 function undoPush(label) {
   try { undoStack.push({ label: label || '', snap: JSON.stringify(S) }); } catch (e) {}
   if (undoStack.length > 12) undoStack.shift();
+  redoStack.length = 0;
+  try { kUndoPaint(); } catch (e) {}
+}
+function redoNow() {
+  var u = redoStack.pop();
+  if (!u) { toast('مفيش حاجة أقدّمها'); return; }
+  try { undoStack.push({ label: u.label, snap: JSON.stringify(S) }); } catch (e) {}
+  var id = ed.id;
+  S = JSON.parse(u.snap); saveNow(); closeSheet(); renderEntries();
+  if (id && S.entries.some(function (x) { return x.id === id; })) openEditor(id);
+  else if (ed.entry) { ed.entry = null; closeEditor(); }
+  noteSaved('قدّمت ' + (u.label || 'اللي بعده'));
+  try { kUndoPaint(); } catch (e) {}
+}
+function kUndoPaint() {
+  var a = document.getElementById('edUndo'), b = document.getElementById('edRedo');
+  if (a) { a.classList.toggle('off', !undoStack.length); a.setAttribute('aria-disabled', String(!undoStack.length)); }
+  if (b) { b.classList.toggle('off', !redoStack.length); b.setAttribute('aria-disabled', String(!redoStack.length)); }
 }
 function undoNow(){
   const u=undoStack.pop();if(!u){toast('مفيش حاجة أرجّعها');return;}
+  try{redoStack.push({label:u.label,snap:JSON.stringify(S)});if(redoStack.length>12)redoStack.shift();}catch(e){}
   const id=ed.id;S=JSON.parse(u.snap);saveNow();closeSheet();renderEntries();
   if(id&&S.entries.some(x=>x.id===id)) openEditor(id);
   else if(ed.entry){ed.entry=null;closeEditor();}
   noteSaved('رجعت '+(u.label||'اللي قبله'));
+  try{kUndoPaint();}catch(e){}
 }
 /* --- تأكيد هادي إنه اتحفظ --- */
 var noteT = null;
@@ -964,6 +984,7 @@ document.addEventListener('click', (e) => {
 function hydrateInline(root) {
   if (!root || !root.querySelectorAll) return;
   root.querySelectorAll('img.eb-inline[data-key]').forEach(function (im) {
+    try { if (window.__kmfInlineWrap) window.__kmfInlineWrap(im, root); } catch (e) {}
     if (im.__photoReady) return;
     im.__photoReady = true;
     im.removeAttribute('data-src');
@@ -6651,7 +6672,8 @@ closeEditor = function () {
   function paint(fr, media, m) {
     if (!media) return;
     media.style.transform = 'translate(' + (m.tx * 100).toFixed(3) + '%,' + (m.ty * 100).toFixed(3) + '%) scale(' + m.s.toFixed(3) + ')';
-    fr.classList.toggle('kmf-zoomed', m.s > 1.01);
+    var z = m.s > 1.01;
+    if (fr.__z !== z) { fr.__z = z; fr.classList.toggle('kmf-zoomed', z); }
   }
   function align(fr, b) {
     fr.style.marginLeft = b.al === 'left' ? '0' : 'auto';
@@ -6722,7 +6744,7 @@ closeEditor = function () {
 
   /* ---------- الإيماءات ---------- */
   function bind(fr, media, b, card, isVid) {
-    var m = mf(b), pts = new Map(), mode = '', st = null;
+    var m = mf(b), pts = new Map(), mode = '', st = null, endAt = 0, drag = null;
     var lastTap = 0, tapT = 0, moved = 0, raf = 0, vx = 0, vy = 0, lastMove = 0, saveT = 0, hid = 0;
 
     function rect() { return fr.getBoundingClientRect(); }
@@ -6748,7 +6770,9 @@ closeEditor = function () {
     }
     function later() {
       clearTimeout(saveT);
-      saveT = setTimeout(function () { try { save(); } catch (e) {} }, 240);
+      saveT = setTimeout(function () {
+        try { if (b && b.__persist) b.__persist(); else save(); } catch (e) {}
+      }, 320);
     }
     function stopFly() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
 
@@ -6782,14 +6806,22 @@ closeEditor = function () {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       stopFly();
       try { fr.setPointerCapture(e.pointerId); } catch (er) {}
-      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      /* لو الإصبع الأساسي بدأ من جديد، ننضّف أي إصبع قديم عالق (لمسة اتلغت بره العنصر) */
+      /* إصبعين مسجّلين قبل ما نضيف الجديد = بقايا إيماءة قديمة، نبدأ نضيف */
+      if (pts.size >= 2) pts.clear();
+      if (e.isPrimary || !pts.size) pts.clear();
+      var nowT = Date.now();
+      pts.forEach(function (v, k) { if (nowT - (v.t || 0) > 200) pts.delete(k); });
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY, t: nowT });
       hideTools();
       var a = arr(), r = rect();
       if (a.length === 1) {
         mode = 'pan'; moved = 0; tapT = Date.now(); lastMove = tapT; vx = vy = 0;
+        drag = [e.pointerId, e.clientX, e.clientY];
         st = { x: e.clientX, y: e.clientY, tx: m.tx, ty: m.ty, W: Math.max(1, r.width), H: Math.max(1, r.height) };
       } else if (a.length === 2) {
         mode = 'pinch';
+        drag = null;
         var mp = mid(a);
         st = {
           d0: dist(a), s0: m.s, W: Math.max(1, r.width), H: Math.max(1, r.height),
@@ -6802,7 +6834,11 @@ closeEditor = function () {
     }, { passive: false });
 
     fr.addEventListener('pointermove', function (e) {
-      if (!pts.has(e.pointerId)) return;
+      if (!pts.has(e.pointerId)) {
+        /* لو الحركة وصلت من غير down (حصل في WebView)، نكمّل بالسحب الحالي */
+        if (drag && drag[0] === e.pointerId) pts.set(e.pointerId, { x: drag[1], y: drag[2] });
+        else return;
+      }
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       var a = arr();
       if (mode === 'pan' && a.length === 1) {
@@ -6826,8 +6862,9 @@ closeEditor = function () {
     }, { passive: false });
 
     function end(e) {
-      if (!pts.has(e.pointerId)) return;
+      if (!pts.has(e.pointerId)) { if (e.isPrimary) pts.clear(); return; }
       pts.delete(e.pointerId);
+      if (e.isPrimary) pts.clear();
       try { fr.releasePointerCapture(e.pointerId); } catch (er) {}
       var a = arr();
       if (a.length === 1) {
@@ -6850,10 +6887,18 @@ closeEditor = function () {
         }
       }
       mode = '';
+      if (!pts.size) endAt = Date.now();
+      /* نحفظ فورًا بعد ما الإصبع يترفع، عشان الزووم/الموضع ما يضيعوش */
+      try { if (b && b.__persist) b.__persist(); } catch (er) {}
       rest();
     }
     fr.addEventListener('pointerup', end);
     fr.addEventListener('pointercancel', end);
+    /* جوّه contenteditable المتصفح بيحاول يبدأ تحديد نص/سكرول ويلغي المؤشر،
+       فبنمسك لمس الإطار نفسه ونمنع الافتراضي */
+    fr.addEventListener('touchmove', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
+    window.addEventListener('pointerup', function (e) { if (pts.has(e.pointerId)) end(e); });
+    window.addEventListener('pointercancel', function (e) { if (pts.has(e.pointerId)) end(e); });
 
     /* مقابض الزوايا: تحجيم الصورة نفسها */
     ['nw', 'ne', 'sw', 'se'].forEach(function (c) {
@@ -7073,6 +7118,52 @@ closeEditor = function () {
   }
 
   /* ---------- التركيب على رسم الكتل ---------- */
+  window.__kmfBind = bind;
+  window.__kmfMf = mf;
+  window.__kmfPaint = paint;
+
+  /* صورة جوّه الكلام: نفس الإيماءات (زووم/سحب/مقابض) لكن في إطار داخل السطر */
+  window.__kmfInlineWrap = function (im, host) {
+    if (!im || im.__wrapped) return;
+    im.__wrapped = true;
+    var parent = im.parentNode;
+    if (!parent) return;
+    var fr = (parent.classList && parent.classList.contains('kif')) ? parent : null;
+    if (!fr) {
+      fr = el('span', 'kif');
+      fr.setAttribute('contenteditable', 'false');
+      try { parent.insertBefore(fr, im); } catch (e) { return; }
+      fr.appendChild(im);
+    }
+    im.classList.add('kif-img');
+    im.setAttribute('draggable', 'false');
+    var w = +(fr.getAttribute('data-w') || im.getAttribute('data-w') || 45) || 45;
+    var st0 = { asp: 4 / 3, s: 1, tx: 0, ty: 0 };
+    try { var raw = fr.getAttribute('data-mf'); if (raw) st0 = JSON.parse(raw); } catch (e) {}
+    var pseudo = {
+      w: w, mf: st0,
+      __persist: function () {
+        fr.setAttribute('data-w', String(Math.round(pseudo.w)));
+        fr.setAttribute('data-mf', JSON.stringify(pseudo.mf));
+        im.setAttribute('data-w', String(Math.round(pseudo.w)));
+        try { if (host && host.dispatchEvent) host.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+        try { flushSave(); } catch (e) {}
+      }
+    };
+    fr.style.width = Math.round(w) + '%';
+    fr.style.aspectRatio = String(st0.asp);
+    if (im.complete && im.naturalWidth) {
+      st0.asp = im.naturalWidth / im.naturalHeight;
+      fr.style.aspectRatio = String(st0.asp);
+    } else {
+      im.addEventListener('load', function () {
+        if (im.naturalWidth) { st0.asp = im.naturalWidth / im.naturalHeight; fr.style.aspectRatio = String(st0.asp); }
+      });
+    }
+    paint(fr, im, mf(pseudo));
+    bind(fr, im, pseudo, null, false);
+  };
+
   var _bn = blockNode;
   blockNode = function (b, idx) {
     try {
@@ -7109,11 +7200,25 @@ closeEditor = function () {
    - مفيش صورة؟ الكارت نص بس زي ما كان.
    ============================================================ */
 (function () {
+  function inlinePhotos(en) {
+    var out = [];
+    try {
+      var html = String(en.html || '');
+      (entryBlocks(en) || []).forEach(function (b) { if (b && b.t === 'text' && b.v) html += b.v; });
+      if (!html) return out;
+      var d = document.createElement('template');
+      d.innerHTML = html;
+      Array.prototype.forEach.call(d.content.querySelectorAll('img.eb-inline[data-key]'), function (im) {
+        out.push({ key: im.getAttribute('data-key'), kind: 'photo', mime: 'image/png', w: 100, al: 'center', crop: im.getAttribute('data-crop'), __inline: true });
+      });
+    } catch (e) {}
+    return out;
+  }
   function mediaBlocks(en) {
     try {
       return (entryBlocks(en) || []).filter(function (b) {
         return b && b.t === 'page' && (b.kind === 'photo' || b.kind === 'video');
-      });
+      }).concat(inlinePhotos(en));
     } catch (e) { return []; }
   }
   function coverOf(en) {
@@ -7483,4 +7588,92 @@ closeEditor = function () {
       });
   };
 })();
+
+/* ============================================================
+   تحكم مباشر في الصورة اللي جوّه الكلام + تراجع/تقدّم ظاهرين
+   ============================================================ */
+(function () {
+  var bar = null, cur = null, hideT = 0;
+  function closeBar() {
+    if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+    bar = null; cur = null;
+    clearTimeout(hideT);
+  }
+  function openBar(im) {
+    closeBar();
+    cur = im;
+    var fr = im.closest('.kif');
+    var host = im.closest('.eb-text, #edText');
+    if (!fr || !host) return;
+    bar = el('div', 'kif-bar');
+    bar.setAttribute('contenteditable', 'false');
+    function chip(label, fn, on) {
+      var b = el('button', 'kif-chip' + (on ? ' on' : ''), label);
+      b.type = 'button';
+      b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); fn(); });
+      bar.appendChild(b);
+      return b;
+    }
+    function setW(v) {
+      fr.setAttribute('data-w', String(v));
+      fr.style.width = v + '%';
+      im.setAttribute('data-w', String(v));
+      host.dispatchEvent(new Event('input', { bubbles: true }));
+      try { flushSave(); } catch (e) {}
+      Array.prototype.forEach.call(bar.querySelectorAll('.kif-chip[data-w]'), function (b) {
+        b.classList.toggle('on', +b.getAttribute('data-w') === v);
+      });
+    }
+    var cw = +(fr.getAttribute('data-w') || 45);
+    [[25, 'صغيرة'], [45, 'وسط'], [70, 'كبيرة'], [100, 'عريضة']].forEach(function (p) {
+      var b = chip(p[1], function () { setW(p[0]); }, Math.abs(cw - p[0]) < 1);
+      b.setAttribute('data-w', String(p[0]));
+    });
+    chip('تعديل', function () { var t = im; closeBar(); try { inlineImgSheet(t); } catch (e) {} });
+    chip('حذف', function () {
+      var t = im;
+      closeBar();
+      try { undoPush('حذف صورة'); } catch (e) {}
+      var f = t.closest('.kif');
+      if (f && f.parentNode) f.parentNode.removeChild(f); else t.remove();
+      host.dispatchEvent(new Event('input', { bubbles: true }));
+      try { flushSave(); } catch (e) {}
+    });
+    document.body.appendChild(bar);
+    var r = fr.getBoundingClientRect();
+    var top = window.scrollY + r.bottom + 8;
+    var left = Math.min(Math.max(8, window.scrollX + r.left), window.scrollX + window.innerWidth - 250);
+    bar.style.top = Math.round(top) + 'px';
+    bar.style.left = Math.round(left) + 'px';
+    clearTimeout(hideT);
+    hideT = setTimeout(closeBar, 6000);
+  }
+  document.addEventListener('click', function (e) {
+    var im = e.target && e.target.closest ? e.target.closest('.kif img.eb-inline, .kif') : null;
+    if (im && im.tagName !== 'IMG') im = im.querySelector('img.eb-inline') || im;
+    if (im && document.getElementById('editor').classList.contains('on')) {
+      e.preventDefault(); e.stopPropagation();
+      openBar(im);
+      return;
+    }
+    if (bar && !(e.target.closest && e.target.closest('.kif-bar'))) closeBar();
+  }, true);
+  window.addEventListener('scroll', function () { if (bar) closeBar(); }, { passive: true });
+
+  /* تراجع / تقدّم في شريط المحرر */
+  function wireUndo() {
+    var u = document.getElementById('edUndo'), r = document.getElementById('edRedo');
+    if (!u || !r || u.__w) return;
+    u.__w = 1;
+    u.addEventListener('click', function (e) { e.preventDefault(); try { undoNow(); } catch (x) {} });
+    r.addEventListener('click', function (e) { e.preventDefault(); try { redoNow(); } catch (x) {} });
+    try { kUndoPaint(); } catch (e) {}
+  }
+  wireUndo();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireUndo);
+  window.addEventListener('load', wireUndo);
+  var _rf = renderFlow;
+  renderFlow = function () { var o = _rf.apply(this, arguments); try { kUndoPaint(); } catch (e) {} return o; };
+})();
+
 })();
