@@ -3452,7 +3452,7 @@ function kSettings(){
     if(kv.header)$('#kExportPlain',sh).onclick=()=>confirmSheet('تنزّل نسخة من غير تشفير؟','الملف هيبقى فيه النص والصور والصوت والرسم من غير رمز، والفيديوهات مش هتنزل فيه. خليه في مكان آمن.','نزّل نسخة من غير تشفير',()=>kExport(true));
     $('#kvSettings',sh).onclick=kvSettings;
     const rb=$('#kReminder',sh);if(rb)rb.onclick=kRemSheet;
-    $('#kAbout',sh).onclick=()=>openSheet(sheetHead('حول السوانح','دفتر للخواطر')+'<section class="about-block"><h3>تطوير</h3><div>العبد الفقير إلى الله أحمد حشمت<br>غفر الله له ولوالديه وهداهم وغفر لهم ورحمهم</div></section><button class="chip" id="kAboutBack" type="button">رجوع</button>',a=>{$('#kAboutBack',a).onclick=kSettings;});
+    $('#kAbout',sh).onclick=()=>openSheet(sheetHead('حول السوانح','دفتر للخواطر')+'<section class="about-block"><div>اعداد وتطوير العبد الفقير إلى الله<br>غفر الله له ولوالديه ورحمهم ..</div></section><button class="chip" id="kAboutBack" type="button">رجوع</button>',a=>{$('#kAboutBack',a).onclick=kSettings;});
     try{kThemeGrid($('#kThemes',sh));}catch(e){}
     const bgRow=$('#kBgRow',sh);if(bgRow)bgRow.onclick=()=>{try{kBgSheet();}catch(e){}};
     const listRow=$('#kListRow',sh);if(listRow)listRow.onclick=()=>{try{kListSheet();}catch(e){}};
