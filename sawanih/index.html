@@ -1982,6 +1982,55 @@ body.warm-read .crd-here-t{color:#B8A78F}
 .tf-acts{display:flex; gap:8px; justify-content:center; margin:16px 0 4px; flex-wrap:wrap}
 .tf-acts .t-quiet{min-height:44px}
 .tf-done{display:block; width:100%; margin-top:6px; min-height:44px}
+
+/* ===== ترتيب العناصر + تنضيف الشاشة الرئيسية ===== */
+.k-top-actions{display:flex;align-items:center;gap:8px}
+.k-sortrow{display:flex;justify-content:flex-start;margin:16px 0 6px}
+.k-sortbtn{display:inline-flex;align-items:center;gap:7px;background:none;border:0;padding:7px 2px;
+  font-family:inherit;font-size:13px;color:var(--ink2);letter-spacing:.01em}
+.k-sortbtn svg{color:var(--ink3);flex:none}
+.k-sortbtn:active{opacity:.6}
+.k-sort-opt .k-sort-check{color:var(--accent-ink);font-size:15px;font-weight:700;min-width:16px;justify-content:flex-end}
+.k-sort-opt[aria-pressed="true"] .sr-l{font-weight:600;color:var(--ink)}
+.k-more{position:absolute;inset-inline-start:10px;top:9px;width:30px;height:30px;border-radius:9px;border:0;
+  background:transparent;display:grid;place-items:center;color:var(--ink3);z-index:3}
+.k-more svg{width:17px;height:17px}
+.k-more:active{background:var(--accent-soft)}
+/* كارت أنضف: مساحة أريح وأدوات أقل */
+#s-write .entries{gap:12px;margin-top:8px}
+.lib-card{padding:15px 16px 14px;margin-bottom:12px;border-radius:14px}
+.ec-card{padding-left:16px;padding-bottom:15px}
+.ec-card .lib-t{font-size:18px;line-height:1.65;margin-top:2px}
+.ec-card .ec-snip{margin-top:6px;font-size:12.5px;line-height:1.8;color:var(--ink2)}
+.lib-num{color:var(--ink2);font-size:12px}
+.lib-meta span{color:var(--ink3)}
+.nf-grid{gap:12px;margin:16px 0 22px}
+.nf-card{padding:16px 14px 14px;border-radius:14px}
+.nf-name{font-size:14.5px}
+.nf-count{color:var(--ink2)}
+/* تباين أوضح للنص الثانوي في السمات الفاتحة */
+html[data-theme="day"]{--ink3:#6A5B47}
+html[data-theme="cream"]{--ink3:#635A50}
+html[data-theme="sand"]{--ink3:#63563F}
+html[data-theme="sage"]{--ink3:#57604B}
+html[data-theme="dawn"]{--ink3:#6B564E}
+html[data-theme="olive"]{--ink3:#5A5840}
+html[data-theme="lilac"]{--ink3:#5B5169}
+
+/* أدوات الخاطرة بقت في قائمة «⋯» — الكارت نفسه بيتنفس */
+.lib-card .k-taskbox,.lib-card .k-bell,.lib-card .k-cardbtn{display:none!important}
+.lib-card .k-more{opacity:.75}
+.lib-card .k-more:active{opacity:1}
+
+/* تنضيف أخير: مسافات الشيت والكارت */
+.k-sort-grp{margin:16px 0 2px}
+.k-sortrow{margin:12px 0 2px}
+.ec-card .lib-num{padding-left:40px}
+.lib-card .k-more{left:10px;right:auto;inset-inline-start:auto;top:8px}
+.lib-card .k-more svg{width:18px;height:18px}
+
+.lib-card .k-more{border:0!important;background:transparent!important;box-shadow:none!important;color:var(--ink3)}
+.lib-card .k-more:active{background:var(--accent-soft)!important;color:var(--accent-ink)}
 </style>
 
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1990,7 +2039,129 @@ body.warm-read .crd-here-t{color:#B8A78F}
 
 
 
-<link rel="manifest" href="app.webmanifest"><link rel="icon" href="icon-192.png" type="image/png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="sawanih.css"></head>
+<link rel="manifest" href="app.webmanifest"><link rel="icon" href="icon-192.png" type="image/png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="sawanih.css"><style id="kmf-css">
+/* ===== تحكم يدوي في الصورة والفيديو جوه الخاطرة ===== */
+.eb-page.kmf-card{overflow:hidden}
+.kmf{position:relative; display:block; overflow:hidden; border-radius:12px; background:rgba(0,0,0,.04);
+  touch-action:none; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent}
+.kmf-media{position:absolute; inset:0; width:100%; height:100%; max-width:none; max-height:none; display:block;
+  object-fit:cover; transform-origin:50% 50%; will-change:transform; border-radius:0; margin:0;
+  -webkit-user-drag:none; user-select:none; pointer-events:none}
+.kmf-zoomed{box-shadow:inset 0 0 0 1px var(--line)}
+.kmf-h{position:absolute; width:16px; height:16px; border-radius:50%; background:rgba(255,255,255,.92);
+  box-shadow:0 1px 4px rgba(0,0,0,.35); border:1px solid rgba(0,0,0,.14); opacity:0;
+  transition:opacity .16s var(--ease); z-index:4; pointer-events:none}
+.kmf-on .kmf-h{opacity:1; pointer-events:auto}
+.kmf-nw{top:6px; inset-inline-start:6px; cursor:nwse-resize}
+.kmf-ne{top:6px; inset-inline-end:6px; cursor:nesw-resize}
+.kmf-sw{bottom:6px; inset-inline-start:6px; cursor:nesw-resize}
+.kmf-se{bottom:6px; inset-inline-end:6px; cursor:nwse-resize}
+.eb-page.kmf-card .eb-tools{position:absolute; inset-inline:0; bottom:0; display:flex; flex-wrap:wrap; gap:8px;
+  justify-content:center; padding:12px 10px 10px; opacity:0; pointer-events:none; transform:translateY(4px);
+  transition:opacity .18s var(--ease), transform .18s var(--ease);
+  background:linear-gradient(to top, var(--paper), transparent); z-index:3}
+.eb-page.kmf-card.kmf-on .eb-tools{opacity:1; transform:none; pointer-events:auto}
+.eb-page.kmf-card .eb-sz{background:rgba(246,239,228,.92); border:1px solid var(--line); border-radius:12px; padding:4px 9px; color:var(--ink2)}
+.eb-page.kmf-card .eb-sz.on{color:var(--ink); border-color:var(--accent-ink)}
+.kmf-play{position:absolute; inset-inline-start:8px; bottom:8px; width:34px; height:34px; border-radius:50%;
+  border:0; display:grid; place-items:center; background:rgba(24,17,11,.55); color:#fff; z-index:4;
+  padding:0; cursor:pointer}
+.kmf-play svg{width:18px; height:18px; display:block}
+.kmf-play.on{background:rgba(24,17,11,.34)}
+.kmf-fs{position:fixed; inset:0; z-index:150; background:rgba(18,13,8,.94); display:flex; align-items:center;
+  justify-content:center; opacity:0; transition:opacity .2s var(--ease)}
+.kmf-fs.on{opacity:1}
+.kmf-fs-stage{display:flex; align-items:center; justify-content:center; width:100%; height:100%;
+  transform:scale(.94); transition:transform .22s var(--ease); padding:calc(14px + env(safe-area-inset-top)) 10px}
+.kmf-fs.on .kmf-fs-stage{transform:none}
+.kmf-fs-frame{box-shadow:0 20px 60px -20px rgba(0,0,0,.7); background:#000; border-radius:10px}
+.kmf-fsx{position:absolute; top:calc(8px + env(safe-area-inset-top)); inset-inline-end:10px; width:38px; height:38px;
+  border-radius:50%; border:0; background:rgba(255,255,255,.16); color:#fff; font-size:22px; line-height:1; z-index:6}
+body.kmf-fsopen{overflow:hidden}
+</style><style id="kcover-css">
+/* ===== غلاف الخاطرة في الكارت ===== */
+.ec-card{padding:13px 14px 11px}
+.ec-card.has-cover{padding-top:0}
+.ec-card .ec-snip{-webkit-line-clamp:3}
+.ec-cover{position:relative; margin:0 -14px 11px; border-radius:12px 12px 0 0; overflow:hidden;
+  background:rgba(58,46,36,.06); aspect-ratio:16/9}
+.ec-cover canvas,.ec-cover img{display:block; width:100%; height:100%; object-fit:cover}
+.ec-cover.no-frame{background:linear-gradient(135deg, rgba(58,46,36,.10), rgba(58,46,36,.04))}
+.ec-vbadge{position:absolute; inset-inline-end:8px; bottom:8px; width:30px; height:30px; border-radius:50%;
+  background:rgba(22,16,10,.55); color:#fff; display:grid; place-items:center; z-index:2}
+.ec-vbadge svg{width:16px; height:16px; display:block}
+.ec-coverpick{display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin:8px 0 6px}
+.ec-cp{position:relative; padding:0; border:1px solid var(--line); border-radius:10px; overflow:hidden;
+  aspect-ratio:1/1; background:rgba(58,46,36,.06); font-family:inherit; cursor:pointer}
+.ec-cp canvas{display:block; width:100%; height:100%; object-fit:cover}
+.ec-cp.on{border-color:var(--accent-ink); box-shadow:0 0 0 1px var(--accent-ink)}
+.ec-cp-v{position:absolute; inset-inline-end:5px; top:5px; width:20px; height:20px; border-radius:50%;
+  background:var(--paper); color:var(--ink); display:grid; place-items:center; font-size:12px; z-index:3;
+  box-shadow:0 1px 4px rgba(0,0,0,.18)}
+</style><style id="kfolder-css">
+/* ===== غلاف المجلد + خيارات المجلد ===== */
+.nf-cover{position:relative; display:block; width:100%; aspect-ratio:16/9; border-radius:9px; overflow:hidden;
+  background:rgba(58,46,36,.06); margin:0 0 9px}
+.nf-cover canvas{display:block; width:100%; height:100%; object-fit:cover}
+.nf-cover.no-frame{background:linear-gradient(135deg, rgba(58,46,36,.10), rgba(58,46,36,.04))}
+.nf-more{position:absolute; top:6px; left:6px; width:26px; height:26px; border-radius:8px; display:grid;
+  place-items:center; color:var(--ink3); background:rgba(246,239,228,.82); box-shadow:0 1px 4px rgba(0,0,0,.10);
+  z-index:3; cursor:pointer}
+.nf-more svg{width:15px; height:15px}
+.nf-more:active{background:var(--accent-soft); color:var(--accent-ink)}
+.nf-card.has-cover .nf-icon{display:none}
+.k-fc-sub{display:block; font-style:normal; font-size:11.5px; color:var(--ink3); margin-top:3px}
+/* ⋯ فوق الغلاف في كارت الخاطرة: يفضل باين */
+.lib-card.ec-card.has-cover .k-more{background:rgba(246,239,228,.86)!important; color:var(--ink2);
+  box-shadow:0 1px 4px rgba(0,0,0,.14)!important}
+</style><style id="cap-css">
+/* ===== عنوان تحت الصورة + تحكم أنعم في المعاينة ===== */
+.pe-capw{display:block;margin:12px 0 2px}
+.pe-capw span{display:block;font-size:12px;color:var(--ink2);margin-bottom:6px}
+.pe-capw input{width:100%;box-sizing:border-box;font-family:inherit;font-size:14px;color:var(--ink);
+  background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.pe-preview canvas{cursor:grab}
+.kmf-cap{position:absolute;inset-inline:0;bottom:0;padding:18px 12px 9px;font-size:12.5px;line-height:1.6;
+  color:#fff;text-align:center;background:linear-gradient(to top, rgba(18,13,8,.58), rgba(18,13,8,0));
+  z-index:2;cursor:pointer;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.eb-page.kmf-card .eb-tools{top:0;bottom:auto;padding:8px 10px 16px;
+  background:linear-gradient(to bottom, var(--paper), transparent)}
+.ec-cap{position:absolute;inset-inline:0;bottom:0;padding:16px 12px 8px;font-size:12px;line-height:1.55;
+  color:#fff;text-align:center;background:linear-gradient(to top, rgba(18,13,8,.58), rgba(18,13,8,0));z-index:2}
+</style><style id="nudge-css">
+.kmf-nudge{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:6;
+  background:rgba(22,16,10,.72);color:#fff;font-size:12px;line-height:1.4;padding:7px 13px;border-radius:999px;
+  pointer-events:none;white-space:nowrap;box-shadow:0 4px 14px -6px rgba(0,0,0,.5)}
+</style><style id="gestfix-css">
+.kmf-cap{pointer-events:none}
+.eb-page.kmf-card .eb-tools{pointer-events:none}
+.eb-page.kmf-card .eb-tools > *{pointer-events:auto}
+</style><style id="toolsrow-css">
+/* أدوات الصورة: تحت الصورة في سطرها، مش فوقها — عشان الإيماءات ما تتصادمش معاها */
+.eb-page.kmf-card .eb-tools{position:static;inset:auto;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;
+  align-items:center;padding:9px 2px 2px;background:none;opacity:1;transform:none;pointer-events:auto;z-index:1}
+.eb-page.kmf-card .eb-tools > *{pointer-events:auto}
+.eb-page.kmf-card .kmf-cap + .eb-tools{padding-top:9px}
+</style><style id="shapes-css">
+/* أشكال المجلد الجديدة + خلفية المجلد + شيت الشكل واللون */
+.nf-card.has-bg{background:var(--folder-bg)}
+.nf-card[data-shape="ring"]{border-radius:10px;border-inline-start:4px dotted var(--folder-tab)}
+.nf-card[data-shape="ring"] .nf-tab{display:none}
+.nf-card[data-shape="line"]{border-radius:10px;border-bottom:4px solid var(--folder-tab)}
+.nf-card[data-shape="line"] .nf-tab{display:none}
+.nf-card[data-shape="round"]{border-radius:22px}
+.nf-card[data-shape="round"] .nf-tab{display:none}
+.nf-prev-wrap{margin:6px 0 12px}
+.nf-shapes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 4px}
+.nf-shape{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 6px;border:1px solid var(--line);
+  border-radius:11px;background:var(--paper);color:var(--ink2);font-family:inherit;font-size:11.5px;cursor:pointer}
+.nf-shape svg{width:20px;height:20px;stroke:currentColor;fill:none}
+.nf-shape.on{border-color:var(--accent-ink);color:var(--ink);box-shadow:0 0 0 1px var(--accent-ink)}
+.nf-swatches{display:flex;flex-wrap:wrap;gap:9px;margin:6px 0 4px}
+.nf-swatch{border:0;background:none;padding:0;cursor:pointer;font-family:inherit}
+.nf-swatch-bg::before{box-shadow:inset 0 0 0 1px var(--line)}
+.nf-swatches-bg{margin-top:8px}
+</style></head>
 <body><div id="kIntro" role="dialog" aria-modal="true" aria-label="مقدمة السوانح">
   <div class="ki-content">
     <img src="icon-192.png" alt="السوانح" width="88" height="88">
@@ -2008,15 +2179,19 @@ body.warm-read .crd-here-t{color:#B8A78F}
         <div class="k-brand"><img src="icon-192.png" alt=""><b>السوانح</b></div><h1 class="screen-title" dir="auto" id="writeTitle">خواطري</h1><div class="k-date" id="kDate"></div>
         <div class="screen-sub" id="writeSub">ورقة تبدأ من سطر واحد</div>
       </div>
+      <div class="k-top-actions">
+      <button class="icon-btn" id="kSearch" type="button" aria-label="بحث في الخواطر"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg></button>
       <button class="icon-btn" data-open-settings aria-label="الإعدادات">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="21" height="21">
           <circle cx="12" cy="12" r="3.2"></circle>
           <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path>
         </svg>
       </button>
+      <button class="icon-btn" id="kMoreBtn" type="button" aria-label="المزيد"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"></circle><circle cx="12" cy="12" r="1.7"></circle><circle cx="19" cy="12" r="1.7"></circle></svg></button>
+      </div>
     </header>
 
-    <div class="k-tools"><button class="chip" id="kSearch">بحث في الخواطر</button></div>
+    <div class="k-tools" hidden></div>
     <div class="nf-nav">
       <button class="chip" type="button" id="nfBack" hidden>‹ كل المجلدات</button>
       <button class="chip" type="button" id="nfOptions" hidden>إعدادات المجلد</button>
@@ -2029,6 +2204,12 @@ body.warm-read .crd-here-t{color:#B8A78F}
       <span>خاطرة جديدة</span>
     </button>
 
+    <div class="k-sortrow">
+      <button class="k-sortbtn" id="kSortBtn" type="button" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><path d="M4 7h11M4 12h8M4 17h5"></path><path d="M17.5 10.5l2.5 3 2.5-3"></path></svg>
+        <span id="kSortLbl">آخر تعديل</span>
+      </button>
+    </div>
     <div class="entries" id="entriesList"></div>
   </section>
 

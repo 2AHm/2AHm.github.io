@@ -4,7 +4,7 @@
 /* ================= أدوات صغيرة ================= */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
-const APP_VER = '2.18';  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
+const APP_VER = '2.19';  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = n => String(n).replace(/[0-9]/g, d => AR[+d]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -157,15 +157,29 @@ function snippetOf(entry) {
   const p = entry.plain || plainOf(entry.html);
   if (!p) return '';
   const lines = p.split('\n').map(x => x.trim()).filter(Boolean);
-  const rest = lines.slice(1).join(' ');
-  return rest.length > 110 ? rest.slice(0, 110).trim() + '…' : rest;
+  let rest = lines.slice(1).join(' ');
+  if (!rest) {
+    /* خاطرة سطر واحد: نكمّل من بعد العنوان بدل ما الكارت يفضل فاضي */
+    const t = String(titleOf(entry) || '').replace(/…$/, '').trim();
+    const first = lines[0] || '';
+    if (first.length > t.length + 4) rest = first.slice(t.length).trim();
+  }
+  rest = rest.replace(/\s+/g, ' ').trim();
+  return rest.length > 190 ? rest.slice(0, 190).trim() + '…' : rest;
 }
 
 function renderEntries() {
   const list = $('#entriesList');
   list.innerHTML = '';
-  /* المثبّتة الأول (السوانح بتستخدم e.pin، والسوانح مش بيعمل pin فمفيش تغيير عنده) */
-  const entries = renderNoteFolders(S.entries.slice().sort((a, b) => ((b.pin?1:0)-(a.pin?1:0)) || (b.updated - a.updated)));
+  /* المثبّتة الأول */
+  const _ns = (typeof kSetDefaults==='function' ? kSetDefaults().noteSort : 'modified') || 'modified';
+  const entries = renderNoteFolders(S.entries.slice().sort((a, b) => {
+    const p = (b.pin?1:0)-(a.pin?1:0);
+    if (p) return p;
+    if (_ns === 'title') return String(titleOf(a)).localeCompare(String(titleOf(b)), 'ar');
+    if (_ns === 'created') return (b.created||0)-(a.created||0);
+    return (b.updated||0)-(a.updated||0);
+  }));
   if (!entries.length) {
     const e = el('div', 'empty', writeFolderId
       ? '<span class="em-title">المجلد لسه فاضي</span>اكتب خاطرة هنا أو انقل واحدة من مكان تاني.'
@@ -187,18 +201,6 @@ function renderEntries() {
       '<div class="lib-t" dir="auto">' + esc(titleOf(en)) + '</div>' +
       (snippetOf(en) ? '<div class="ec-snip" dir="auto">' + esc(snippetOf(en)) + '</div>' : '') +
       (meta.length ? '<div class="lib-meta">' + meta.map(m => '<span>' + esc(m) + '</span>').join('<i></i>') + '</div>' : '');
-    const share = el('button', 'ec-share', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg>');
-    share.setAttribute('aria-label', 'مشاركة');
-    share.addEventListener('click', ev => { ev.stopPropagation(); shareSheet(en.id); });
-    card.appendChild(share);
-    const ren = el('button', 'ec-ren', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg>');
-    ren.setAttribute('aria-label', 'تغيير العنوان');
-    ren.addEventListener('click', ev => { ev.stopPropagation(); renameEntry(en.id); });
-    card.appendChild(ren);
-    const move = el('button', 'ec-move', NOTE_FOLDER_ICON);
-    move.type = 'button'; move.setAttribute('aria-label', 'انقل الخاطرة'); move.title = 'انقل الخاطرة';
-    move.onclick = ev => { ev.stopPropagation(); moveNoteSheet(en); };
-    card.appendChild(move);
     card.addEventListener('click', () => openEditor(en.id));
     card.addEventListener('keydown', ev => { if (ev.target === card && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); openEditor(en.id); } });
     list.appendChild(card);
@@ -1597,9 +1599,11 @@ function pdfNoteItems(en) {
         pdfAddTextItems(out, b.v);
       } else if (b.t === 'page' && b.kind === 'photo') {
         out.push({ t: 'img', key: b.key, w: b.w || 78, al: b.al || 'center', crop: b.crop });
+        if (b.cap) out.push(String(b.cap));
       } else if (b.t === 'page' && b.kind === 'video') {
         /* الـPDF مابيشيلش فيديو: بنطلع لقطة من أول المقطع ونكتب مدّته */
         out.push({ t: 'vid', key: b.key, w: b.w || 78, al: b.al || 'center', dur: b.dur || 0 });
+        if (b.cap) out.push(String(b.cap));
       } else if (b.t === 'voice') {
         out.push('تسجيل صوتي' + (b.dur ? ' · ' + pdfDurLabel(b.dur) : ''));
       }
@@ -2600,20 +2604,22 @@ function photoLoad(blob) {
     im.src = url;
   });
 }
-function photoEditSheet(key, edit, w, al, apply, inline) {
+function photoEditSheet(key, edit, w, al, apply, inline, cap) {
   let s = photoEditState(edit), im, frame, drag;
   const original = photoEditState();
   openSheet('<h2>تعديل الصورة</h2><div class="sh-sub">قصّ أو لفّ الصورة. الأصل محفوظ وتقدر ترجّعه.</div>' +
     '<div class="pe-preview"><canvas id="peCanvas" aria-label="معاينة القص" tabindex="0"></canvas><span id="peStatus" role="status">بنفتح الصورة…</span></div>' +
     '<div class="pe-hint">اسحب المعاينة عشان تحرّك الصورة جوّه الإطار.</div>' +
     '<div class="range-row pe-row" id="peRatios" aria-label="شكل الإطار"></div>' +
+    (inline ? '' : '<label class="pe-capw" for="peCap"><span>عنوان تحت الصورة (اختياري)</span><input id="peCap" type="text" dir="auto" maxlength="120" autocomplete="off" placeholder="مثال: البندول البسيط"></label>') +
     '<label class="pe-zoom" for="peZoom">تقريب <input id="peZoom" type="range" min="100" max="400" step="1" dir="ltr"><output id="pePct"></output></label>' +
     '<div class="range-row pe-row"><button class="chip" type="button" id="peRotate">لفّ ٩٠°</button><button class="chip" type="button" id="peReset">رجّع الأصل</button></div>' +
     '<div class="nt-any"><div class="nt-any-h">الحجم في الخاطرة</div><div class="range-row pe-row" id="peSize"></div>' +
     (inline ? '' : '<div class="nt-any-h">مكان الصورة</div><div class="range-row pe-row" id="peAlign"></div>') + '</div>' +
     '<div class="sheet-actions"><button class="btn" type="button" id="peApply" disabled>احفظ التعديل</button><button class="btn ghost" type="button" id="peCancel">إلغاء</button>' +
     (inline ? '<button class="btn ghost" type="button" id="peDelete">حذف الصورة</button>' : '') + '</div>', sh => {
-    const cv = $('#peCanvas', sh), status = $('#peStatus', sh), zoom = $('#peZoom', sh), ok = $('#peApply', sh);
+    const cv = $('#peCanvas', sh), status = $('#peStatus', sh), zoom = $('#peZoom', sh), ok = $('#peApply', sh), capIn = $('#peCap', sh);
+    if (capIn) capIn.value = cap || '';
     function chips(host, pairs, value, change, paint) {
       if (!host) return;
       pairs.forEach(([v, label]) => {
@@ -2628,6 +2634,7 @@ function photoEditSheet(key, edit, w, al, apply, inline) {
       zoom.value = Math.round(s.z * 100);
       $('#pePct', sh).textContent = ar(zoom.value) + '٪';
       paintRatios();
+      try { hint(); } catch (e) {}
     }
     const paintRatios = chips($('#peRatios', sh), [['free','الأصلي'],['square','مربّع'],['wide','عرضي'],['tall','طولي']], () => s.a, v => { s.a = v; }, paint);
     chips($('#peSize', sh), [[inline ? 30 : 55,'صغيرة'],[inline ? 55 : 78,'وسط'],[100,'كبيرة']], () => w, v => { w = v; });
@@ -2637,24 +2644,82 @@ function photoEditSheet(key, edit, w, al, apply, inline) {
     $('#peReset', sh).onclick = () => { s = { ...original }; paint(); };
     $('#peCancel', sh).onclick = closeSheet;
     if (inline) $('#peDelete', sh).onclick = inline;
-    ok.onclick = () => { if (apply(s, w, al)) { closeSheet(); noteSaved('تعديل الصورة اتحفظ'); } };
-    function pan(dx, dy) {
+    ok.onclick = () => { if (apply(s, w, al, capIn ? capIn.value.trim() : undefined)) { closeSheet(); noteSaved('تعديل الصورة اتحفظ'); } };
+    const ptrs = new Map();
+    let base = null;
+    function hint() {
+      const h = $('.pe-hint', sh);
+      if (!h || !frame) return;
+      const room = (frame.cw < frame.w - 1) || (frame.ch < frame.h - 1);
+      const txt = room
+        ? 'اسحب الصورة عشان تحرّكها جوه الإطار، وبإصبعين تكبّر وتصغّر.'
+        : 'الصورة مالية الإطار — كبّرها بإصبعين (أو اختار شكل تاني) وبعد كده اسحب.';
+      if (h.textContent !== txt) h.textContent = txt;
+    }
+    function moveBy(dx, dy) {
       if (!frame) return;
       s.x = Math.max(frame.cw / 2, Math.min(frame.w - frame.cw / 2, frame.x + frame.cw / 2 - dx * frame.cw)) / frame.w;
       s.y = Math.max(frame.ch / 2, Math.min(frame.h - frame.ch / 2, frame.y + frame.ch / 2 - dy * frame.ch)) / frame.h;
       paint();
     }
-    cv.onpointerdown = e => { if (!frame || drag) return; drag = [e.pointerId, e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); };
-    cv.onpointermove = e => {
-      if (!drag || drag[0] !== e.pointerId) return;
+    function zoomAt(mx, my, nz) {
+      if (!frame || !im) return;
       const rect = cv.getBoundingClientRect();
-      pan((e.clientX - drag[1]) / rect.width, (e.clientY - drag[2]) / rect.height);
-      drag = [e.pointerId, e.clientX, e.clientY];
-    };
-    cv.onlostpointercapture = () => { drag = null; };
+      const rx = Math.max(0, Math.min(1, (mx - rect.left) / Math.max(1, rect.width)));
+      const ry = Math.max(0, Math.min(1, (my - rect.top) / Math.max(1, rect.height)));
+      const imgX = frame.x + rx * frame.cw, imgY = frame.y + ry * frame.ch;
+      const z = Math.max(1, Math.min(4, nz));
+      const f2 = photoFrame(im, { ...s, z });
+      s.z = z;
+      s.x = Math.max(0, Math.min(1, (imgX - rx * f2.cw + f2.cw / 2) / f2.w));
+      s.y = Math.max(0, Math.min(1, (imgY - ry * f2.ch + f2.ch / 2) / f2.h));
+      paint();
+    }
+    function midPt() {
+      const a = [...ptrs.values()];
+      let x = 0, y = 0;
+      a.forEach(p => { x += p.x; y += p.y; });
+      return { x: x / Math.max(1, a.length), y: y / Math.max(1, a.length) };
+    }
+    function spread() {
+      const a = [...ptrs.values()];
+      return a.length < 2 ? 1 : (Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1);
+    }
+    cv.addEventListener('pointerdown', e => {
+      if (!frame) return;
+      try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (e.cancelable) e.preventDefault();
+      if (ptrs.size >= 2) { drag = null; base = { z: s.z, d: spread(), mid: midPt() }; }
+      else { base = null; drag = [e.pointerId, e.clientX, e.clientY]; }
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!ptrs.has(e.pointerId)) return;
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (e.cancelable) e.preventDefault();
+      const rect = cv.getBoundingClientRect();
+      if (ptrs.size >= 2 && base) {
+        const m = midPt();
+        zoomAt(m.x, m.y, base.z * (spread() / base.d));
+        const dx = (m.x - base.mid.x) / Math.max(1, rect.width), dy = (m.y - base.mid.y) / Math.max(1, rect.height);
+        if (dx || dy) { moveBy(dx, dy); base.mid = m; }
+      } else if (drag && drag[0] === e.pointerId) {
+        moveBy((e.clientX - drag[1]) / Math.max(1, rect.width), (e.clientY - drag[2]) / Math.max(1, rect.height));
+        drag = [e.pointerId, e.clientX, e.clientY];
+      }
+    });
+    function endPtr(e) {
+      if (!ptrs.has(e.pointerId)) return;
+      ptrs.delete(e.pointerId);
+      if (drag && drag[0] === e.pointerId) drag = null;
+      if (ptrs.size === 1) { const id = [...ptrs.keys()][0], p = ptrs.get(id); drag = [id, p.x, p.y]; base = null; }
+      if (!ptrs.size) base = null;
+    }
+    cv.addEventListener('pointerup', endPtr);
+    cv.addEventListener('pointercancel', endPtr);
     cv.onkeydown = e => {
       const d = { ArrowLeft:[-.05,0], ArrowRight:[.05,0], ArrowUp:[0,-.05], ArrowDown:[0,.05] }[e.key];
-      if (d) { e.preventDefault(); pan(...d); }
+      if (d) { e.preventDefault(); moveBy(...d); }
     };
     paint();
     getBlob(key).then(b => { if (!b) throw new Error('missing'); return photoLoad(b); }).then(i => {
@@ -2665,14 +2730,16 @@ function photoEditSheet(key, edit, w, al, apply, inline) {
 }
 function photoBlockSheet(b) {
   const en = ed.entry;
-  photoEditSheet(b.key, b.crop, b.w || 78, b.al || 'center', (crop, w, al) => {
+  photoEditSheet(b.key, b.crop, b.w || 78, b.al || 'center', (crop, w, al, cap) => {
     if (ed.entry !== en || !entryBlocks(en).includes(b)) return false;
     flushSave();
-    const old = { crop: b.crop, w: b.w, al: b.al, updated: en.updated };
-    Object.assign(b, { crop, w, al }); en.updated = Date.now();
+    const old = { crop: b.crop, w: b.w, al: b.al, cap: b.cap, updated: en.updated };
+    Object.assign(b, { crop, w, al });
+    if (cap !== undefined) { if (cap) b.cap = cap; else delete b.cap; }
+    en.updated = Date.now();
     if (!saveNow()) { en.updated = old.updated; delete old.updated; Object.assign(b, old); return false; }
     renderFlow(); return true;
-  });
+  }, false, b.cap || '');
 }
 /* مجلدات الخواطر: المكان بيتحفظ مع كل خاطرة، من غير نقل نصها أو ملفاتها. */
 let writeFolderId = '';
@@ -2690,15 +2757,24 @@ const NF_COLOR_NAMES = ['زيتوني','أزرق هادي','بني','رملي','
 const NF_STYLES = [
   ['tab','مجلد',NOTE_FOLDER_ICON],
   ['book','دفتر','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18m3-12h5m-5 4h5"/></svg>'],
-  ['stack','ورق','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h8l4 4v11H7zM15 3v5h4M4 7v14h12M10 12h6m-6 3h6"/></svg>']
+  ['stack','ورق','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h8l4 4v11H7zM15 3v5h4M4 7v14h12M10 12h6m-6 3h6"/></svg>'],
+  ['ring','حلقة','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="13" height="18" rx="2"/><path d="M3.4 7.5h2.2M3.4 12h2.2M3.4 16.5h2.2"/></svg>'],
+  ['line','شريط','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 17.2h16"/></svg>'],
+  ['round','دائري','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="7.5"/><path d="M8 12h8"/></svg>']
 ];
+/* ألوان خلفية المجلد: بتمتزج مع ورقة الثيم عشان تفضل هادية في الليل والنهار */
+const NF_BGS = [['#C9B79A','رملي'],['#A8B79A','زيتوني'],['#A9B6C4','أزرق'],['#C4A9B6','وردي'],['#B7AEC4','موف'],['#C9A98F','طيني']];
 function nfLook(f, i) {
   return {color: Number.isInteger(f.color) && f.color >= 0 && f.color < COLORS.length ? f.color : Math.max(0,i) % COLORS.length,
     shape: NF_STYLES.some(x => x[0] === f.shape) ? f.shape : 'tab'};
 }
-function nfCardPaint(card, name, count, look) {
+function nfCardPaint(card, name, count, look, f) {
   card.dataset.shape = look.shape;
   card.style.setProperty('--folder-tab', COLORS[look.color]);
+  const bg = f && Number.isInteger(f.bg) && NF_BGS[f.bg] ? NF_BGS[f.bg] : null;
+  card.classList.toggle('has-bg', !!bg);
+  if (bg) card.style.setProperty('--folder-bg', 'color-mix(in srgb, var(--card) 80%, ' + bg[0] + ')');
+  else card.style.removeProperty('--folder-bg');
   const style = NF_STYLES.find(x => x[0] === look.shape);
   card.replaceChildren(el('span','nf-tab'), el('span','nf-icon',style[2]));
   const label = el('bdi','nf-name'); label.textContent = name;
@@ -2788,7 +2864,14 @@ function moveNoteSheet(en) {
     });
 }
 function renderNoteFolders(all) {
-  const folders = noteFolders(), active = folders.find(f => f.id === writeFolderId), folderMap = new Map(folders.map(f => [f.id,0]));
+  const srt = kSetDefaults();
+  const lastIn = (fid) => S.entries.reduce((m,e) => (e.folderId===fid ? Math.max(m, e.updated||0) : m), 0);
+  const folders = noteFolders().slice().sort((a,b) => {
+    if(srt.folderSort==='modified') return lastIn(b.id)-lastIn(a.id);
+    return String(a.name).localeCompare(String(b.name),'ar');
+  });
+  const active = folders.find(f => f.id === writeFolderId), folderMap = new Map(folders.map(f => [f.id,0]));
+  window.__kFolderForm = noteFolderForm;
   all.forEach(e => { if (folderMap.has(e.folderId)) folderMap.set(e.folderId, folderMap.get(e.folderId) + 1); });
   if (!active) writeFolderId = '';
   $('#writeTitle').textContent = active ? active.name : 'خواطري';
@@ -2801,7 +2884,8 @@ function renderNoteFolders(all) {
   const grid = $('#nfGrid'); grid.hidden = !!active || !folders.length; grid.replaceChildren();
   if (!active) folders.forEach((f,i) => {
     const card = el('button', 'nf-card'); card.type = 'button'; card.dataset.folder = f.id;
-    nfCardPaint(card, f.name, folderMap.get(f.id), nfLook(f, i));
+    nfCardPaint(card, f.name, folderMap.get(f.id), nfLook(f, i), f);
+    if (window.kFolderDecorate) { try { window.kFolderDecorate(card, f); } catch (e) {} }
     card.onclick = () => switchNoteFolder(f.id); grid.append(card);
   });
   return all.filter(e => active ? e.folderId === active.id : !folderMap.has(e.folderId));
@@ -3780,14 +3864,7 @@ function kPinsPaint(){
     const id=card.dataset.id, e=S.entries.find(x=>x.id===id);if(!e)return;
     card.classList.toggle('k-pinned',!!e.pin);
     let b=card.querySelector('.ec-pin');
-    if(!b){
-      b=el('button','ec-pin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z"></path><path d="M12 15v5"></path></svg>');
-      b.type='button';b.setAttribute('aria-label','تثبيت الخاطرة');
-      b.addEventListener('click',ev=>{ev.stopPropagation();kPinToggle(id);});
-      card.appendChild(b);
-    }
-    b.classList.toggle('on',!!e.pin);
-    b.title=e.pin?'فك التثبيت':'ثبّت في الأعلى';
+    if(b)b.remove();
     let badge=card.querySelector('.k-pinbadge');
     if(e.pin&&!badge){badge=el('span','k-pinbadge','مثبّتة');card.insertBefore(badge,card.firstChild);}
     if(!e.pin&&badge)badge.remove();
@@ -3825,7 +3902,23 @@ function kBoot(unlocked){
   document.addEventListener('click',e=>{const img=e.target.closest?.('img.eb-inline');if(img&&ed.entry){e.preventDefault();inlineImgSheet(img);}});
   $('#edFsDown').onclick=()=>bumpEntryFs(-1);$('#edFsUp').onclick=()=>bumpEntryFs(1);$('#edInlineImg').onclick=insertInlineImage;
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#sheetWrap').classList.contains('on'))closeSheet();else if(ed.entry)closeEditor();}});
-  if(navigator.serviceWorker){navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(()=>kTick()).catch(()=>{});navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.type==='konnasha-open')kOpenNote(d.id);else if(d.type==='konnasha-new'){try{closeSheet();newEntry();}catch(x){}}});}
+  if(navigator.serviceWorker){(function(){
+    var had=!!navigator.serviceWorker.controller,reloading=false;
+    navigator.serviceWorker.addEventListener('controllerchange',function(){
+      if(!had||reloading)return;reloading=true;
+      try{sessionStorage.setItem('sawanih-updated','1');}catch(e){}
+      setTimeout(function(){try{location.replace(location.pathname+'?r='+Date.now());}catch(e){location.reload();}},350);
+    });
+    navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(function(reg){
+      var last=0;function chk(f){var n=Date.now();if(!f&&n-last<20000)return;last=n;try{reg.update();}catch(e){}}
+      chk(true);
+      document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')chk(false);});
+      window.addEventListener('focus',function(){chk(false);});
+      window.addEventListener('pageshow',function(){chk(false);});
+      return kTick();
+    }).catch(function(){});
+    try{if(sessionStorage.getItem('sawanih-updated')){sessionStorage.removeItem('sawanih-updated');setTimeout(function(){try{toast('تم التحديث');}catch(e){}},1500);}}catch(e){}
+  })();navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.type==='konnasha-open')kOpenNote(d.id);else if(d.type==='konnasha-new'){try{closeSheet();newEntry();}catch(x){}}});}
   document.addEventListener('visibilitychange',()=>{if(document.hidden){flushSave();saveNow();}else{kDateLine();kRemTick();kPinsPaint();kTick().catch(()=>{});}});
   setInterval(()=>{kDateLine();kRemTick();kTick().catch(()=>{});},12000);
   window.addEventListener('beforeunload',flushSave);
@@ -4184,6 +4277,8 @@ function kSetDefaults(){
   const s=S.settings;
   if(!s.bg||typeof s.bg!=='object')s.bg={dim:74,blur:6,on:false};
   if(typeof s.sort!=='string')s.sort='new';
+  if(typeof s.noteSort!=='string')s.noteSort=(s.sort==='az'?'title':(s.sort==='old'?'created':'modified'));
+  if(typeof s.folderSort!=='string')s.folderSort='name';
   if(typeof s.view!=='string')s.view='list';
   if(typeof s.fs!=='string')s.fs='m';
   if(typeof s.words!=='boolean')s.words=true;
@@ -4264,11 +4359,12 @@ function kListSheet(){
   const chip=(id,val,label)=>'<button type="button" class="chip'+(s[id]===val?' on':'')+'" data-k="'+id+'" data-v="'+val+'">'+label+'</button>';
   openSheet(sheetHead('شكل القايمة','خيارات بسيطة، وكلها بتتحفظ على جهازك.')+
    '<div class="nf-label">العرض</div><div class="wk-kinds" id="kViewRow">'+chip('view','list','قايمة')+chip('view','grid','شبكة')+'</div>'+
-   '<div class="nf-label">الترتيب</div><div class="wk-kinds" id="kSortRow">'+chip('sort','new','الأحدث')+chip('sort','old','الأقدم')+chip('sort','az','أبجدي')+'</div>'+
+   '<div class="nf-label">الترتيب</div><button class="set-row" id="kSortRow" type="button"><span class="sr-l">ترتيب الخواطر والمجلدات</span><span class="sr-r">افتح</span></button>'+
    '<div class="nf-label">حجم الخط</div><div class="wk-kinds" id="kFsRow">'+chip('fs','s','صغير')+chip('fs','m','عادي')+chip('fs','l','كبير')+'</div>'+
    '<div class="nf-label">عدّاد الكلمات</div><div class="wk-kinds" id="kWordsRow"><button type="button" class="chip'+(s.words?' on':'')+'" data-k="words" data-v="1">بيظهر</button><button type="button" class="chip'+(!s.words?' on':'')+'" data-k="words" data-v="0">مخفي</button></div>'+
    '<div class="sheet-actions"><button class="btn ghost" id="kListBack" type="button">رجوع</button></div>',sh=>{
     $('#kListBack',sh).onclick=kSettings;
+    const srtRow=$('#kSortRow',sh);if(srtRow)srtRow.onclick=()=>{try{kSortSheet();}catch(e){}};
     sh.querySelectorAll('.chip').forEach(c=>{c.onclick=()=>{
       const key=c.dataset.k,v=c.dataset.v;
       if(key==='words')S.settings.words=(v==='1');else S.settings[key]=v;
@@ -4420,6 +4516,12 @@ function kNoteMenu(id){
   const e=S.entries.find(x=>x.id===id);if(!e)return;
   const row=(label,fn,cls)=>'<button class="set-row'+(cls?' '+cls:'')+'" data-act="1" type="button">'+label+'</button>';
   openSheet(sheetHead(titleOf(e),'اختيارات سريعة للخاطرة.')+
+    '<button class="set-row" id="kMShare" type="button">مشاركة الخاطرة</button>'+
+    '<button class="set-row" id="kMCard" type="button">كارت مشاركة</button>'+
+    '<button class="set-row" id="kMTask" type="button">'+(e.task?(e.task.done?'شيل علامة الإنجاز':'خلّصتها'):'حوّلها لمهمة')+'</button>'+
+    '<button class="set-row" id="kMRen" type="button">تغيير العنوان</button>'+
+    '<button class="set-row" id="kMMove" type="button">نقل لمجلد</button>'+
+    ((typeof window.kHasMedia === 'function' && window.kHasMedia(e)) ? '<button class="set-row" id="kMCover" type="button">اختيار صورة الغلاف</button>' : '')+
     '<button class="set-row" id="kMColor" type="button">لون الخاطرة</button>'+
     '<button class="set-row" id="kMPin" type="button">'+(e.pin?'شيل التثبيت من فوق':'ثبّت في أعلى القايمة')+'</button>'+
     '<button class="set-row" id="kMRem" type="button">تذكير للخاطرة</button>'+
@@ -4427,6 +4529,12 @@ function kNoteMenu(id){
     '<button class="set-row" id="kMTrash" type="button">انقلها للسلة</button>'+
     '<div class="sheet-actions"><button class="btn ghost" id="kMBack" type="button">رجوع</button></div>',sh=>{
     $('#kMBack',sh).onclick=closeSheet;
+    $('#kMShare',sh).onclick=()=>{closeSheet();shareSheet(id);};
+    $('#kMCard',sh).onclick=()=>{closeSheet();kShareCard(id);};
+    $('#kMTask',sh).onclick=()=>{closeSheet();kTaskTap(id);};
+    $('#kMRen',sh).onclick=()=>{closeSheet();renameEntry(id);};
+    $('#kMMove',sh).onclick=()=>{closeSheet();moveNoteSheet(e);};
+    const covBtn=$('#kMCover',sh); if(covBtn)covBtn.onclick=()=>{closeSheet();try{window.kCoverSheet(id);}catch(x){}};
     $('#kMColor',sh).onclick=()=>kColorSheet(id);
     $('#kMPin',sh).onclick=()=>{kPinToggle(id);closeSheet();};
     $('#kMRem',sh).onclick=()=>{closeSheet();try{kPinWhen(e);}catch(x){}};
@@ -4440,8 +4548,10 @@ renderEntries=function(){
   {
     const all=S.entries,keep=S.entries;
     let view=all.filter(e=>!e.archived&&!e.trashed);
-    if(s.sort==='old')view=view.slice().sort((a,b)=>a.created-b.created);
-    else if(s.sort==='az')view=view.slice().sort((a,b)=>String(titleOf(a)).localeCompare(String(titleOf(b)),'ar'));
+    const ns=s.noteSort||'modified';
+    if(ns==='title')view=view.slice().sort((a,b)=>String(titleOf(a)).localeCompare(String(titleOf(b)),'ar'));
+    else if(ns==='created')view=view.slice().sort((a,b)=>(b.created||0)-(a.created||0));
+    else view=view.slice().sort((a,b)=>(b.updated||0)-(a.updated||0));
     try{S.entries=view;_kRichRender();}finally{S.entries=keep;}
   }
   try{kRichPaint();}catch(x){return;}
@@ -6013,45 +6123,6 @@ setTimeout(kBrowserBanner,2500);
 })();
 
 
-/* ===== تنظيف الرسم مع الخاطرة: مفيش بقايا على الجهاز ===== */
-function inkEntryAlive(id) {
-  if (!id || !S || !S.entries) return false;
-  for (var i = 0; i < S.entries.length; i++) if (S.entries[i].id === id) return true;
-  return false;
-}
-function delBlobPrefix(prefix) {
-  return idb().then(function (d) {
-    return new Promise(function (res) {
-      var t = d.transaction('blobs', 'readwrite'), st = t.objectStore('blobs'), q = st.getAllKeys();
-      q.onsuccess = function () {
-        var ks = q.result || [];
-        for (var i = 0; i < ks.length; i++) { if (String(ks[i]).indexOf(prefix) === 0) st.delete(ks[i]); }
-      };
-      t.oncomplete = res; t.onerror = res;
-    });
-  }).catch(function () {});
-}
-function purgeInk(id) {
-  if (!id) return;
-  delBlob('inkv:' + id);
-  delBlob('ink:' + id);
-  delBlobPrefix('audio:' + id);
-}
-var _kSaveInk = saveInk;
-saveInk = function (id) {
-  var eid = id || inkOwner || (ed.entry && ed.entry.id);
-  if (!eid || !inkEntryAlive(eid)) return;
-  return _kSaveInk(id);
-};
-var _kCloseEditor = closeEditor;
-closeEditor = function () {
-  var en = ed.entry;
-  if (en && inkEntryAlive(en.id)) { try { flushInk(); } catch (e) {} }
-  if (inkT) { clearTimeout(inkT); inkT = null; }
-  inkOwner = null;
-  return _kCloseEditor();
-};
-
 /* ===== الرسم ملك الخاطرة + ممحاة على مستوى الخط + تراجع/إعادة ===== */
 var inkOwner = null, inkStrokes = [], inkUndo = [], inkRedo = [], inkLegacy = '', inkLegacyImg = null, inkLegacyCv = null, inkLegacyDirty = false, inkCur = null;
 function inkMargin(w) { return w * 0.5 + 8; }
@@ -6440,4 +6511,976 @@ function pageSheet(onPick) {
     }
   );
 }
+
+/* ===== تنظيف الرسم مع الخاطرة: مفيش بقايا على الجهاز ===== */
+function inkEntryAlive(id) {
+  if (!id || !S || !S.entries) return false;
+  for (var i = 0; i < S.entries.length; i++) if (S.entries[i].id === id) return true;
+  return false;
+}
+function delBlobPrefix(prefix) {
+  return idb().then(function (d) {
+    return new Promise(function (res) {
+      var t = d.transaction('blobs', 'readwrite'), st = t.objectStore('blobs'), q = st.getAllKeys();
+      q.onsuccess = function () {
+        var ks = q.result || [];
+        for (var i = 0; i < ks.length; i++) { if (String(ks[i]).indexOf(prefix) === 0) st.delete(ks[i]); }
+      };
+      t.oncomplete = res; t.onerror = res;
+    });
+  }).catch(function () {});
+}
+function purgeInk(id) {
+  if (!id) return;
+  delBlob('inkv:' + id);
+  delBlob('ink:' + id);
+  delBlobPrefix('audio:' + id);
+}
+var _kSaveInk = saveInk;
+saveInk = function (id) {
+  var eid = id || inkOwner || (ed.entry && ed.entry.id);
+  if (!eid || !inkEntryAlive(eid)) return;
+  return _kSaveInk(id);
+};
+var _kCloseEditor = closeEditor;
+closeEditor = function () {
+  var en = ed.entry;
+  if (en && inkEntryAlive(en.id)) { try { flushInk(); } catch (e) {} }
+  if (inkT) { clearTimeout(inkT); inkT = null; }
+  inkOwner = null;
+  return _kCloseEditor();
+};
+/* ================= ترتيب العناصر: قائمة واضحة وعلامة صح ================= */
+(function(){
+  const LABEL={modified:'آخر تعديل',created:'تاريخ الإنشاء',title:'الاسم'};
+  function paint(){
+    const st=kSetDefaults();const l=document.getElementById('kSortLbl');
+    if(l)l.textContent=LABEL[st.noteSort]||LABEL.modified;
+  }
+  window.kSortPaint=paint;
+  window.kSortSheet=function(){
+    const st=kSetDefaults();
+    const row=(kind,val,label,cur)=>{
+      const on=cur===val;
+      return '<button class="set-row k-sort-opt" data-k="'+kind+'" data-v="'+val+'" type="button" aria-pressed="'+on+'">'
+        +'<span class="sr-l">'+label+'</span><span class="sr-r k-sort-check">'+(on?'✓':'')+'</span></button>';
+    };
+    openSheet(sheetHead('ترتيب العناصر','الترتيب بيتحفظ، ويرجع زي ما اخترته.')+
+      '<div class="nf-label k-sort-grp">الخواطر</div>'+
+      row('note','modified','آخر تعديل',st.noteSort)+
+      row('note','created','تاريخ الإنشاء',st.noteSort)+
+      row('note','title','الاسم',st.noteSort)+
+      '<div class="nf-label k-sort-grp">المجلدات</div>'+
+      row('folder','name','الاسم',st.folderSort)+
+      row('folder','modified','آخر تعديل',st.folderSort)+
+      '<div class="sheet-actions"><button class="btn ghost" id="kSortBack" type="button">رجوع</button></div>',
+      function(sh){
+        const back=$('#kSortBack',sh);if(back)back.onclick=closeSheet;
+        sh.querySelectorAll('.k-sort-opt').forEach(function(b){
+          b.onclick=function(){
+            const s2=kSetDefaults();
+            if(b.dataset.k==='note')s2.noteSort=b.dataset.v;else s2.folderSort=b.dataset.v;
+            saveNow();
+            try{renderEntries();}catch(e){}
+            paint();
+            try{kSortSheet();}catch(e){}
+          };
+        });
+      });
+  };
+  window.kMoreMenu=function(){
+    openSheet(sheetHead('المزيد','كل حاجة بعيد عن الشاشة الرئيسية، هنا.')+
+      '<button class="set-row" id="kMoreSearch" type="button">بحث في الخواطر</button>'+
+      '<button class="set-row" id="kMoreWeek" type="button">خواطر الأسبوع</button>'+
+      '<button class="set-row" id="kMoreArch" type="button">الأرشيف</button>'+
+      '<button class="set-row" id="kMoreList" type="button">شكل القايمة</button>'+
+      '<div class="sheet-actions"><button class="btn ghost" id="kMoreBack" type="button">رجوع</button></div>',
+      function(sh){
+        const b=$('#kMoreBack',sh);if(b)b.onclick=closeSheet;
+        $('#kMoreSearch',sh).onclick=function(){closeSheet();kFind();};
+        $('#kMoreWeek',sh).onclick=function(){closeSheet();kWeekSheet();};
+        $('#kMoreArch',sh).onclick=function(){closeSheet();kArchiveSheet();};
+        $('#kMoreList',sh).onclick=function(){closeSheet();kListSheet();};
+      });
+  };
+  function wire(){
+    const sb=document.getElementById('kSortBtn');
+    if(sb&&!sb.__w){sb.__w=1;sb.onclick=function(){try{kSortSheet();}catch(e){}};}
+    const mb=document.getElementById('kMoreBtn');
+    if(mb&&!mb.__w){mb.__w=1;mb.onclick=function(){try{kMoreMenu();}catch(e){}};}
+    paint();
+  }
+  const _r=renderEntries;
+  renderEntries=function(){const out=_r.apply(this,arguments);try{paint();}catch(e){}return out;};
+  wire();
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',wire);
+  window.addEventListener('load',wire);
+})();
+
+/* ============================================================
+   تحكم يدوي في الصورة والفيديو جوه الخاطرة
+   - إصبعين: تكبير وتصغير حوالين مركز الإصبعين بالظبط.
+   - إصبع واحد: سحب، وبعده انزلاق خفيف بيقف لوحده.
+   - مقابض الزوايا: بتغيّر حجم الصورة في الورقة (والارتفاع معاها).
+   - دبل تاب: ملء الشاشة، والخروج بنفس الحركة.
+   - الفيديو: زرار تشغيل/إيقاف صغير، والسحب ما بيوقفش التشغيل.
+   - المحفوظ: b.w (العرض) و b.mf (نسبة، زووم، موضع) — جوّه الخاطرة نفسها.
+   - التحكم شغال جوه حدود العنصر بس، وسكرول الخاطرة زي ما هو.
+   ============================================================ */
+(function () {
+  var MAXS = 4, MINW = 22, MAXW = 100;
+  var PLAY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+  var PAUSE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5.5" width="3.4" height="13" rx="1" fill="currentColor"/><rect x="13.6" y="5.5" width="3.4" height="13" rx="1" fill="currentColor"/></svg>';
+
+  function mf(b) {
+    if (!b.mf || typeof b.mf !== 'object') b.mf = {};
+    var m = b.mf;
+    m.asp = (+m.asp > 0.05 && +m.asp < 20) ? +m.asp : 4 / 3;
+    m.s = Math.min(MAXS, Math.max(1, +m.s || 1));
+    m.tx = +m.tx || 0;
+    m.ty = +m.ty || 0;
+    return m;
+  }
+  function clampTf(m) {
+    m.s = Math.min(MAXS, Math.max(1, m.s));
+    if (m.s < 1.005) { m.s = 1; m.tx = 0; m.ty = 0; return; }
+    var mx = (m.s - 1) / 2;
+    m.tx = Math.min(mx, Math.max(-mx, m.tx));
+    m.ty = Math.min(mx, Math.max(-mx, m.ty));
+  }
+  function paint(fr, media, m) {
+    if (!media) return;
+    media.style.transform = 'translate(' + (m.tx * 100).toFixed(3) + '%,' + (m.ty * 100).toFixed(3) + '%) scale(' + m.s.toFixed(3) + ')';
+    fr.classList.toggle('kmf-zoomed', m.s > 1.01);
+  }
+  function align(fr, b) {
+    fr.style.marginLeft = b.al === 'left' ? '0' : 'auto';
+    fr.style.marginRight = b.al === 'right' ? '0' : 'auto';
+  }
+  function fit(fr, b) {
+    var m = mf(b);
+    var pct = Math.min(MAXW, Math.max(MINW, +b.w || 78));
+    fr.style.width = pct + '%';
+    var host = fr.parentElement;
+    var cw = host ? host.clientWidth : 0;
+    if (!cw) return;
+    var w = cw * pct / 100, maxH = (window.innerHeight || 800) * 0.66;
+    if (w / m.asp > maxH) fr.style.width = Math.round(maxH * m.asp) + 'px';
+  }
+
+  /* ---------- ملء الشاشة ---------- */
+  var fsBox = null, fsHost = null;
+  function onKey(e) { if (e.key === 'Escape') closeFs(); }
+  function closeFs(hard) {
+    var box = fsBox;
+    if (!box) return;
+    fsBox = null;
+    document.removeEventListener('keydown', onKey);
+    document.body.classList.remove('kmf-fsopen');
+    var fr = box.querySelector('.kmf-fs-frame');
+    var host = fsHost; fsHost = null;
+    function back() {
+      if (fr && host && host.parent) {
+        fr.classList.remove('kmf-fs-frame');
+        fr.style.width = host.w || '';
+        fr.style.height = '';
+        try {
+          var nxt = (host.next && host.next.parentNode === host.parent) ? host.next : null;
+          host.parent.insertBefore(fr, nxt);
+        } catch (e) { try { host.parent.appendChild(fr); } catch (e2) {} }
+      }
+      if (box.parentNode) box.parentNode.removeChild(box);
+    }
+    if (hard) { back(); return; }
+    box.classList.remove('on');
+    setTimeout(back, 200);
+  }
+  function openFs(fr, b) {
+    if (fsBox) return;
+    var m = mf(b);
+    var box = el('div', 'kmf-fs');
+    var stage = el('div', 'kmf-fs-stage');
+    var x = el('button', 'kmf-fsx', '×');
+    x.type = 'button'; x.setAttribute('aria-label', 'رجوع');
+    box.appendChild(stage); box.appendChild(x);
+    document.body.appendChild(box);
+    fsHost = { parent: fr.parentNode, next: fr.nextSibling, w: fr.style.width, h: fr.style.height };
+    fsBox = box;
+    stage.appendChild(fr);
+    fr.classList.add('kmf-fs-frame');
+    var vw = Math.max(180, window.innerWidth * 0.94), vh = Math.max(180, window.innerHeight * 0.8);
+    var w = Math.min(vw, vh * m.asp);
+    fr.style.width = Math.round(w) + 'px';
+    fr.style.height = Math.round(w / m.asp) + 'px';
+    requestAnimationFrame(function () { box.classList.add('on'); });
+    x.addEventListener('click', function (e) { e.stopPropagation(); closeFs(); });
+    box.addEventListener('click', function (e) { if (e.target === box || e.target === stage) closeFs(); });
+    document.addEventListener('keydown', onKey);
+    document.body.classList.add('kmf-fsopen');
+  }
+  function toggleFs(fr, b) { if (fsBox) closeFs(); else openFs(fr, b); }
+
+  /* ---------- الإيماءات ---------- */
+  function bind(fr, media, b, card, isVid) {
+    var m = mf(b), pts = new Map(), mode = '', st = null;
+    var lastTap = 0, tapT = 0, moved = 0, raf = 0, vx = 0, vy = 0, lastMove = 0, saveT = 0, hid = 0;
+
+    function rect() { return fr.getBoundingClientRect(); }
+    function arr() { return Array.from(pts.values()); }
+    function mid(a) { var x = 0, y = 0; a.forEach(function (q) { x += q.x; y += q.y; }); return { x: x / a.length, y: y / a.length }; }
+    function dist(a) { return a.length < 2 ? 1 : (Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1); }
+    function wake() {
+      fr.classList.add('kmf-on');
+      if (card) card.classList.add('kmf-on');
+      clearTimeout(hid);
+    }
+    function hideTools() {
+      fr.classList.remove('kmf-on');
+      if (card) card.classList.remove('kmf-on');
+      clearTimeout(hid);
+    }
+    function rest(ms) {
+      clearTimeout(hid);
+      hid = setTimeout(function () {
+        fr.classList.remove('kmf-on');
+        if (card) card.classList.remove('kmf-on');
+      }, ms || 2600);
+    }
+    function later() {
+      clearTimeout(saveT);
+      saveT = setTimeout(function () { try { save(); } catch (e) {} }, 240);
+    }
+    function stopFly() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+
+    function nudge() {
+      if (!fr.isConnected || fr.querySelector('.kmf-nudge')) return;
+      var n = el('span', 'kmf-nudge', 'كبّر بإصبعين وبعد كده اسحب');
+      fr.appendChild(n);
+      setTimeout(function () { if (n.parentNode) n.parentNode.removeChild(n); }, 1800);
+    }
+
+    function fly() {
+      stopFly();
+      var lx = performance.now();
+      function step(t) {
+        var dt = Math.min(34, Math.max(1, t - lx)); lx = t;
+        var ox = m.tx, oy = m.ty;
+        m.tx += vx * dt; m.ty += vy * dt;
+        clampTf(m); paint(fr, media, m);
+        if (Math.abs(m.tx - ox) < 1e-9) vx = 0;
+        if (Math.abs(m.ty - oy) < 1e-9) vy = 0;
+        var k = Math.pow(0.945, dt / 16.7);
+        vx *= k; vy *= k;
+        if (Math.hypot(vx, vy) < 2e-5) { raf = 0; later(); return; }
+        raf = requestAnimationFrame(step);
+      }
+      raf = requestAnimationFrame(step);
+    }
+
+    fr.addEventListener('pointerdown', function (e) {
+      if (e.target.closest && e.target.closest('.kmf-h, .kmf-play')) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      stopFly();
+      try { fr.setPointerCapture(e.pointerId); } catch (er) {}
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      hideTools();
+      var a = arr(), r = rect();
+      if (a.length === 1) {
+        mode = 'pan'; moved = 0; tapT = Date.now(); lastMove = tapT; vx = vy = 0;
+        st = { x: e.clientX, y: e.clientY, tx: m.tx, ty: m.ty, W: Math.max(1, r.width), H: Math.max(1, r.height) };
+      } else if (a.length === 2) {
+        mode = 'pinch';
+        var mp = mid(a);
+        st = {
+          d0: dist(a), s0: m.s, W: Math.max(1, r.width), H: Math.max(1, r.height),
+          cx: r.left + r.width / 2, cy: r.top + r.height / 2
+        };
+        st.ax = ((mp.x - st.cx) - m.tx * st.W) / m.s;
+        st.ay = ((mp.y - st.cy) - m.ty * st.H) / m.s;
+      }
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+
+    fr.addEventListener('pointermove', function (e) {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      var a = arr();
+      if (mode === 'pan' && a.length === 1) {
+        var dx = a[0].x - st.x, dy = a[0].y - st.y;
+        moved = Math.max(moved, Math.hypot(dx, dy));
+        var now = performance.now(), dt = Math.max(8, now - lastMove); lastMove = now;
+        var nx = st.tx + dx / st.W, ny = st.ty + dy / st.H;
+        vx = (nx - m.tx) / dt; vy = (ny - m.ty) / dt;
+        m.tx = nx; m.ty = ny;
+        clampTf(m); paint(fr, media, m);
+      } else if (mode === 'pinch' && a.length >= 2) {
+        var s1 = Math.min(MAXS, Math.max(1, st.s0 * (dist(a) / st.d0)));
+        var mp2 = mid(a);
+        m.s = s1;
+        m.tx = ((mp2.x - st.cx) - st.ax * s1) / st.W;
+        m.ty = ((mp2.y - st.cy) - st.ay * s1) / st.H;
+        clampTf(m); paint(fr, media, m);
+        moved = 999;
+      }
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+
+    function end(e) {
+      if (!pts.has(e.pointerId)) return;
+      pts.delete(e.pointerId);
+      try { fr.releasePointerCapture(e.pointerId); } catch (er) {}
+      var a = arr();
+      if (a.length === 1) {
+        var r = rect();
+        mode = 'pan'; vx = vy = 0;
+        st = { x: a[0].x, y: a[0].y, tx: m.tx, ty: m.ty, W: Math.max(1, r.width), H: Math.max(1, r.height) };
+        return;
+      }
+      if (a.length) return;
+      if (mode === 'pinch') { clampTf(m); paint(fr, media, m); later(); }
+      else if (mode === 'pan') {
+        if (m.s <= 1.01 && moved > 14) nudge();
+        if (m.s > 1.01 && Math.hypot(vx, vy) > 0.00035 && moved < 400) fly();
+        else later();
+        var tap = moved < 9 && (Date.now() - tapT) < 300;
+        if (tap) {
+          var now2 = Date.now();
+          if (now2 - lastTap < 340) { lastTap = 0; toggleFs(fr, b); }
+          else { lastTap = now2; wake(); rest(); }
+        }
+      }
+      mode = '';
+      rest();
+    }
+    fr.addEventListener('pointerup', end);
+    fr.addEventListener('pointercancel', end);
+
+    /* مقابض الزوايا: تحجيم الصورة نفسها */
+    ['nw', 'ne', 'sw', 'se'].forEach(function (c) {
+      var h = el('i', 'kmf-h kmf-' + c);
+      h.setAttribute('aria-hidden', 'true');
+      fr.appendChild(h);
+      h.addEventListener('pointerdown', function (e) {
+        e.stopPropagation();
+        if (e.cancelable) e.preventDefault();
+        if (fr.classList.contains('kmf-fs-frame')) return;
+        stopFly(); wake();
+        try { h.setPointerCapture(e.pointerId); } catch (er) {}
+        var host = fr.parentElement;
+        var start = { x: e.clientX, w: Math.min(MAXW, Math.max(MINW, +b.w || 78)), cw: Math.max(1, host ? host.clientWidth : fr.getBoundingClientRect().width) };
+        var dir = (c === 'ne' || c === 'se') ? 1 : -1;
+        function mv(ev) {
+          var w = start.w + ((ev.clientX - start.x) * dir / start.cw) * 100;
+          b.w = Math.round(Math.min(MAXW, Math.max(MINW, w)));
+          fit(fr, b);
+        }
+        function up(ev) {
+          h.removeEventListener('pointermove', mv);
+          h.removeEventListener('pointerup', up);
+          h.removeEventListener('pointercancel', up);
+          try { h.releasePointerCapture(ev.pointerId); } catch (er) {}
+          fit(fr, b); later(); rest();
+        }
+        h.addEventListener('pointermove', mv);
+        h.addEventListener('pointerup', up);
+        h.addEventListener('pointercancel', up);
+      });
+    });
+
+    /* الفيديو: زرار تشغيل/إيقاف صغير */
+    if (isVid) {
+      var pb = el('button', 'kmf-play');
+      pb.type = 'button';
+      pb.innerHTML = PLAY_SVG;
+      pb.setAttribute('aria-label', 'تشغيل');
+      fr.appendChild(pb);
+      var sync = function () {
+        var playing = !media.paused && !media.ended;
+        pb.innerHTML = playing ? PAUSE_SVG : PLAY_SVG;
+        pb.classList.toggle('on', playing);
+        pb.setAttribute('aria-label', playing ? 'إيقاف' : 'تشغيل');
+      };
+      pb.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+      pb.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (media.paused) { var pr = media.play(); if (pr && pr.catch) pr.catch(function () {}); }
+        else media.pause();
+      });
+      ['play', 'pause', 'ended'].forEach(function (k) { media.addEventListener(k, sync); });
+      sync();
+    }
+
+    return { m: m, later: later };
+  }
+
+  /* ---------- كتلة الصورة/الفيديو ---------- */
+  function mediaBlock(b, idx) {
+    var card = el('div', 'eb-page has-media kmf-card');
+    card.style.textAlign = b.al || 'center';
+    card.__blk = b;
+    var m = mf(b);
+    var isVid = b.kind === 'video' || /^video\//.test(b.mime || '');
+    var fr = el('div', 'kmf');
+    fr.style.aspectRatio = String(m.asp);
+    align(fr, b);
+    card.appendChild(fr);
+
+    var tools = el('div', 'eb-tools kmf-tools');
+    /* compactTools: سطر واحد هادي بدل زحمة أزرار */
+    var chips = [];
+    function setW(v) {
+      b.w = v;
+      fit(fr, b);
+      chips.forEach(function (c) { c.classList.toggle('on', +c.getAttribute('data-w') === v); });
+      try { save(); } catch (e) {}
+    }
+    if (!isVid) {
+      var adjust = el('button', 'chip', 'تعديل الصورة');
+      adjust.type = 'button';
+      adjust.addEventListener('click', function (e) { e.stopPropagation(); photoBlockSheet(b); });
+      tools.appendChild(adjust);
+    }
+    /* مقاسات جاهزة للفيديو بس؛ الصورة بتتحجّم من مقابض الزوايا أو من شيت التعديل */
+    (isVid ? [['صغير', 55], ['وسط', 78], ['كبير', 100]] : []).forEach(function (p) {
+      var btn = el('button', 'eb-sz' + ((Math.min(MAXW, Math.max(MINW, +b.w || 78))) === p[1] ? ' on' : ''), p[0]);
+      btn.type = 'button';
+      btn.setAttribute('data-w', p[1]);
+      btn.addEventListener('click', function (e) { e.stopPropagation(); setW(p[1]); });
+      chips.push(btn);
+      tools.appendChild(btn);
+    });
+    [].forEach(function (p) {
+      var btn = el('button', 'eb-sz eb-al' + ((b.al || 'center') === p[1] ? ' on' : ''), p[0]);
+      btn.type = 'button';
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        b.al = p[1];
+        card.style.textAlign = p[1];
+        align(fr, b);
+        Array.prototype.forEach.call(tools.querySelectorAll('.eb-al'), function (x) { x.classList.remove('on'); });
+        btn.classList.add('on');
+        try { save(); } catch (er) {}
+      });
+      tools.appendChild(btn);
+    });
+    var capBtn = el('button', 'eb-sz', b.cap ? 'العنوان ✓' : 'عنوان');
+    capBtn.type = 'button';
+    capBtn.addEventListener('click', function (e) { e.stopPropagation(); openCapSheet(); });
+    tools.appendChild(capBtn);
+    tools.appendChild(moveBtn(idx, -1));
+    tools.appendChild(moveBtn(idx, 1));
+    tools.appendChild(removeBtn(idx, isVid ? 'الفيديو' : 'الصورة'));
+    card.appendChild(tools);
+
+    function paintCap() {
+      var old = fr.querySelector('.kmf-cap');
+      if (old) old.parentNode.removeChild(old);
+      if (!b.cap) return;
+      var cap = el('span', 'kmf-cap', esc(b.cap));
+      cap.setAttribute('role', 'button');
+      cap.setAttribute('aria-label', 'تعديل عنوان الصورة');
+      fr.appendChild(cap);
+    }
+    function openCapSheet() {
+      openSheet(sheetHead('عنوان تحت الصورة', 'بيظهر تحت الصورة في الخاطرة وعلى كارت الخاطرة.') +
+        '<input class="sheet-ta" id="capTxt" type="text" dir="auto" maxlength="120" autocomplete="off" placeholder="اكتب عنوان قصير…">' +
+        '<div class="sheet-actions"><button class="btn" id="capSave" type="button">احفظ</button>' +
+        '<button class="btn ghost" id="capCancel" type="button">إلغاء</button></div>' +
+        (b.cap ? '<button class="t-quiet" id="capDel" type="button">شيل العنوان</button>' : ''),
+        function (sh) {
+          var inp = $('#capTxt', sh);
+          inp.value = b.cap || '';
+          setTimeout(function () { try { inp.focus(); } catch (e) {} }, 140);
+          $('#capCancel', sh).onclick = closeSheet;
+          $('#capSave', sh).onclick = function () {
+            var v = inp.value.trim();
+            if (v) b.cap = v; else delete b.cap;
+            try { save(); } catch (e) {}
+            closeSheet(); renderFlow();
+            try { renderEntries(); } catch (e) {}
+          };
+          var del = $('#capDel', sh);
+          if (del) del.onclick = function () {
+            delete b.cap;
+            try { save(); } catch (e) {}
+            closeSheet(); renderFlow();
+            try { renderEntries(); } catch (e) {}
+          };
+        });
+    }
+    paintCap();
+
+    getBlob(b.key).then(function (blob) {
+      if (!blob) {
+        var msg = isVid
+          ? (b.missing === 'video' ? 'الفيديو مش جوه النسخة المستوردة — النسخة دي اتصدّرت من غير فيديوهات.' : 'الفيديو مش موجود على الجهاز.')
+          : 'المرفق مش متاح على الجهاز.';
+        if (fr.parentNode) fr.parentNode.removeChild(fr);
+        card.insertBefore(el('div', 'area-note', msg), card.firstChild);
+        var t0 = el('div', 'eb-tools');
+        t0.appendChild(removeBtn(idx, isVid ? 'الفيديو' : 'الصورة'));
+        card.appendChild(t0);
+        return null;
+      }
+      if (isVid) return blob;
+      return photoLoad(blob).then(function (im) {
+        if (!card.isConnected) return null;
+        var c = el('canvas', 'kmf-media');
+        c.setAttribute('role', 'img');
+        c.setAttribute('aria-label', 'صورة الخاطرة');
+        photoDraw(c, im, photoEditState(b.crop), 1600);
+        if (c.width && c.height) {
+          var asp = c.width / c.height;
+          if (Math.abs(asp - m.asp) > 0.01) { m.asp = asp; fr.style.aspectRatio = String(asp); }
+        }
+        return c;
+      });
+    }).then(function (media) {
+      if (!media || !card.isConnected) return;
+      var isVideoEl = /^video\//.test(media.type || '');
+      var node;
+      if (isVideoEl) {
+        node = document.createElement('video');
+        node.playsInline = true;
+        node.setAttribute('playsinline', '');
+        node.setAttribute('webkit-playsinline', '');
+        node.preload = 'metadata';
+        node.loop = false;
+        node.src = URL.createObjectURL(media);
+        node.addEventListener('loadedmetadata', function () {
+          if (node.videoWidth && node.videoHeight) {
+            var asp = node.videoWidth / node.videoHeight;
+            m.asp = asp; fr.style.aspectRatio = String(asp);
+            if (!b.dur && node.duration && isFinite(node.duration)) b.dur = Math.round(node.duration);
+          }
+          fit(fr, b);
+        });
+      } else {
+        node = media;
+      }
+      node.classList.add('kmf-media');
+      fr.appendChild(node);
+      if (isVideoEl && b.dur) { try { card.insertBefore(el('span', 'eb-dur', vidDurLabel(b.dur)), tools); } catch (e) {} }
+      fit(fr, b);
+      paint(fr, node, m);
+      bind(fr, node, b, card, isVideoEl);
+    }).catch(function () {
+      if (card.isConnected && !fr.firstChild) fr.appendChild(el('div', 'area-note', 'الصورة مش متاحة على الجهاز.'));
+    });
+
+    requestAnimationFrame(function () { if (card.isConnected) fit(fr, b); });
+    return card;
+  }
+
+  /* ---------- التركيب على رسم الكتل ---------- */
+  var _bn = blockNode;
+  blockNode = function (b, idx) {
+    try {
+      if (b && b.t === 'page' && (b.kind === 'photo' || b.kind === 'video')) return mediaBlock(b, idx);
+    } catch (e) {}
+    return _bn.apply(this, arguments);
+  };
+
+  var _rf = renderFlow;
+  renderFlow = function () {
+    if (fsBox) closeFs(true);
+    return _rf.apply(this, arguments);
+  };
+  var _ce = closeEditor;
+  closeEditor = function () {
+    if (fsBox) closeFs(true);
+    return _ce.apply(this, arguments);
+  };
+
+  window.addEventListener('resize', function () {
+    Array.prototype.forEach.call(document.querySelectorAll('.kmf-card .kmf'), function (fr) {
+      var card = fr.closest('.kmf-card');
+      var b = card && card.__blk;
+      if (b && !fr.classList.contains('kmf-fs-frame')) fit(fr, b);
+    });
+  });
+})();
+/* ============================================================
+   غلاف الخاطرة في الكارت
+   - الكارت بيوري شوية من نص الخاطرة (تحت العنوان).
+   - لو فيها صورة: أول صورة تبقى الغلاف فوق النص، بنسبة ثابتة وقص نضيف.
+   - لو فيها أكتر من صورة: اللي تختارها من «اختيار صورة الغلاف» هي اللي تظهر.
+   - لو فيها فيديو بس: إطار من أول المقطع + علامة تشغيل واضحة.
+   - مفيش صورة؟ الكارت نص بس زي ما كان.
+   ============================================================ */
+(function () {
+  function mediaBlocks(en) {
+    try {
+      return (entryBlocks(en) || []).filter(function (b) {
+        return b && b.t === 'page' && (b.kind === 'photo' || b.kind === 'video');
+      });
+    } catch (e) { return []; }
+  }
+  function coverOf(en) {
+    var ms = mediaBlocks(en);
+    if (!ms.length) return null;
+    if (en.cover) {
+      for (var i = 0; i < ms.length; i++) if (ms[i].key === en.cover) return ms[i];
+    }
+    return ms[0];
+  }
+  function isVidBlock(b) { return !!b && (b.kind === 'video' || /^video\//.test(b.mime || '')); }
+  function vidBadge() {
+    var s = el('span', 'ec-vbadge');
+    s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5v11l9-5.5z" fill="currentColor"/></svg>';
+    return s;
+  }
+  function frameOf(blob, b, maxW, cb) {
+    /* صورة: بنرسمها بالقص اللي المستخدم عمله. فيديو: لقطة من أوله. */
+    if (isVidBlock(b) || (blob && (blob.type || '').indexOf('video') === 0)) {
+      try {
+        pdfVideoFrame(blob, function (cv) { cb(cv || null); });
+      } catch (e) { cb(null); }
+      return;
+    }
+    photoLoad(blob).then(function (im) {
+      var c = document.createElement('canvas');
+      photoDraw(c, im, photoEditState(b.crop), maxW || 480);
+      cb(c);
+    }).catch(function () { cb(null); });
+  }
+
+  function paint() {
+    var list = document.getElementById('entriesList');
+    if (!list) return;
+    var cards = list.querySelectorAll('.lib-card[data-id]');
+    Array.prototype.forEach.call(cards, function (card) {
+      var en = S.entries.find(function (x) { return x.id === card.dataset.id; });
+      if (!en) return;
+      var b = coverOf(en);
+      var cov = card.querySelector('.ec-cover');
+      if (!b) {
+        if (cov) cov.parentNode.removeChild(cov);
+        card.classList.remove('has-cover');
+        card.__covKey = '';
+        return;
+      }
+      if (card.__covKey === b.key && cov) return;
+      card.__covKey = b.key;
+      if (!cov) {
+        cov = el('div', 'ec-cover');
+        card.insertBefore(cov, card.firstChild);
+        card.classList.add('has-cover');
+      }
+      cov.innerHTML = '';
+      cov.classList.toggle('is-video', isVidBlock(b));
+      if (b.cap) cov.appendChild(el('span', 'ec-cap', esc(b.cap)));
+      var key = b.key;
+      getBlob(key).then(function (blob) {
+        if (!blob) return;
+        frameOf(blob, b, 480, function (cv) {
+          if (!cov.isConnected || card.__covKey !== key) return;
+          if (cv) cov.appendChild(cv);
+          else cov.classList.add('no-frame');
+          if (isVidBlock(b)) cov.appendChild(vidBadge());
+        });
+      }).catch(function () {});
+    });
+  }
+
+  /* شيت اختيار الغلاف */
+  window.kHasMedia = function (en) { return mediaBlocks(en).length > 0; };
+  window.kCoverSheet = function (id) {
+    var en = S.entries.find(function (x) { return x.id === id; });
+    if (!en) return;
+    var ms = mediaBlocks(en);
+    if (!ms.length) { toast('مفيش صور في الخاطرة'); return; }
+    var cur = coverOf(en);
+    openSheet(sheetHead('صورة الغلاف', 'اختار الصورة اللي تظهر على الكارت.') +
+      '<div class="ec-coverpick" id="kCoverRow"></div>' +
+      '<div class="sheet-actions"><button class="btn ghost" id="kCoverBack" type="button">رجوع</button></div>',
+      function (sh) {
+        var back = $('#kCoverBack', sh); if (back) back.onclick = closeSheet;
+        var row = $('#kCoverRow', sh);
+        ms.forEach(function (b) {
+          var on = cur && b.key === cur.key;
+          var btn = el('button', 'ec-cp' + (on ? ' on' : ''));
+          btn.type = 'button';
+          btn.setAttribute('aria-label', on ? 'الغلاف الحالي' : 'اختر الصورة دي غلاف');
+          if (on) {
+            var v = el('span', 'ec-cp-v', '✓');
+            btn.appendChild(v);
+          }
+          row.appendChild(btn);
+          var key = b.key;
+          getBlob(key).then(function (blob) {
+            if (!blob || !btn.isConnected) return;
+            frameOf(blob, b, 260, function (cv) {
+              if (!cv || !btn.isConnected) return;
+              btn.insertBefore(cv, btn.firstChild);
+              if (isVidBlock(b)) btn.appendChild(vidBadge());
+            });
+          }).catch(function () {});
+          btn.onclick = function () {
+            en.cover = key;
+            if (!saveNow()) { toast('مش قادر يحفظ الاختيار'); return; }
+            closeSheet();
+            try { renderEntries(); } catch (e) {}
+          };
+        });
+      });
+  };
+
+  var _re = renderEntries;
+  renderEntries = function () {
+    var out = _re.apply(this, arguments);
+    try { paint(); } catch (e) {}
+    return out;
+  };
+  if (document.readyState !== 'loading') { try { paint(); } catch (e) {} }
+})();
+/* ============================================================
+   غلاف المجلد
+   - من قائمة المجلد (⋯): «غلاف المجلد».
+   - صورة من الجهاز، أو أول صورة من خاطرة جواه، أو من غير صورة (شكل المجلد زي ما هو).
+   - الاختيار بيتحفظ مع المجلد، والغلاف بيبان على كارت المجلد بنفس نسبة كروت الخواطر.
+   ============================================================ */
+(function () {
+  function mediaOf(en) {
+    try {
+      return (entryBlocks(en) || []).filter(function (b) {
+        return b && b.t === 'page' && (b.kind === 'photo' || b.kind === 'video');
+      });
+    } catch (e) { return []; }
+  }
+  function firstInFolder(fid) {
+    var list = (S.entries || []).filter(function (e) { return e.folderId === fid && !e.trashed; })
+      .sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); });
+    for (var i = 0; i < list.length; i++) {
+      var ms = mediaOf(list[i]);
+      if (ms.length) return ms[0];
+    }
+    return null;
+  }
+  function coverKey(f) { return 'fcover:' + f.id; }
+
+  function drawInto(host, blob, b, maxW, done) {
+    if (!blob) { if (done) done(false); return; }
+    var isVid = (blob.type || '').indexOf('video') === 0 || (b && b.kind === 'video');
+    if (isVid) {
+      try {
+        pdfVideoFrame(blob, function (cv) {
+          if (cv && host.isConnected) { host.appendChild(cv); if (done) done(true); }
+          else if (done) done(false);
+        });
+      } catch (e) { if (done) done(false); }
+      return;
+    }
+    photoLoad(blob).then(function (im) {
+      if (!host.isConnected) return;
+      var c = document.createElement('canvas');
+      photoDraw(c, im, photoEditState(b && b.crop), maxW || 420);
+      host.appendChild(c);
+      if (done) done(true);
+    }).catch(function () { if (done) done(false); });
+  }
+
+  function paintFolderCover(card, f) {
+    var cov = card.querySelector('.nf-cover');
+    var src = null;
+    if (f.cover && f.cover.t === 'img') src = { key: coverKey(f), b: null };
+    else if (f.cover && f.cover.t === 'note') {
+      var b = firstInFolder(f.id);
+      if (b) src = { key: b.key, b: b };
+    }
+    var sig = src ? src.key : '';
+    if (card.__nfSig === sig) return;
+    card.__nfSig = sig;
+    if (!src) {
+      if (cov) cov.parentNode.removeChild(cov);
+      card.classList.remove('has-cover');
+      return;
+    }
+    if (!cov) {
+      cov = el('span', 'nf-cover');
+      card.insertBefore(cov, card.firstChild);
+      card.classList.add('has-cover');
+    }
+    cov.innerHTML = '';
+    getBlob(src.key).then(function (blob) {
+      if (!blob || !cov.isConnected || card.__nfSig !== sig) return;
+      drawInto(cov, blob, src.b, 420, function (ok) { if (!ok) cov.classList.add('no-frame'); });
+    }).catch(function () {});
+  }
+
+  function dots() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.4"></circle><circle cx="12" cy="12" r="1.4"></circle><circle cx="19" cy="12" r="1.4"></circle></svg>';
+  }
+
+  window.kFolderDecorate = function (card, f) {
+    try { paintFolderCover(card, f); } catch (e) {}
+    if (card.querySelector('.nf-more')) return;
+    var more = el('span', 'nf-more', dots());
+    more.setAttribute('role', 'button');
+    more.setAttribute('aria-label', 'خيارات المجلد');
+    more.tabIndex = 0;
+    function open(ev) {
+      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      try { window.kFolderMenu(f); } catch (e) {}
+    }
+    more.addEventListener('click', open);
+    more.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') open(ev);
+    });
+    card.appendChild(more);
+  };
+
+  window.kFolderMenu = function (f) {
+    var has = !!(f.cover && (f.cover.t === 'img' || f.cover.t === 'note'));
+    openSheet(sheetHead(f.name, 'خيارات المجلد.') +
+      '<button class="set-row" id="kFgCover" type="button">غلاف المجلد</button>' +
+      '<button class="set-row" id="kFgStyle" type="button">الشكل واللون</button>' +
+      '<button class="set-row" id="kFgEdit" type="button">تعديل الاسم واللون</button>' +
+      '<div class="sheet-actions"><button class="btn ghost" id="kFgBack" type="button">رجوع</button></div>',
+      function (sh) {
+        $('#kFgBack', sh).onclick = closeSheet;
+        $('#kFgCover', sh).onclick = function () { closeSheet(); try { window.kFolderCoverSheet(f.id); } catch (e) {} };
+        const st = $('#kFgStyle', sh);
+        if (st) st.onclick = function () { closeSheet(); try { window.kFolderStyleSheet(f.id); } catch (e) {} };
+        $('#kFgEdit', sh).onclick = function () {
+          closeSheet();
+          if (typeof window.__kFolderForm === 'function') window.__kFolderForm(f);
+        };
+      });
+  };
+
+  window.kFolderCoverSheet = function (fid) {
+    var f = noteFolders().find(function (x) { return x.id === fid; });
+    if (!f) return;
+    var cur = f.cover && (f.cover.t === 'img' || f.cover.t === 'note') ? f.cover.t : '';
+    var row = function (kind, label, sub, on) {
+      return '<button class="set-row k-fc-opt" data-k="' + kind + '" type="button" aria-pressed="' + !!on + '">' +
+        '<span class="sr-l">' + label + (sub ? '<i class="k-fc-sub">' + sub + '</i>' : '') + '</span>' +
+        '<span class="sr-r k-sort-check">' + (on ? '✓' : '') + '</span></button>';
+    };
+    openSheet(sheetHead('غلاف المجلد', 'الغلاف بيبان على كارت المجلد.') +
+      row('img', 'صورة من الجهاز', '', cur === 'img') +
+      row('note', 'أول صورة من خاطرة جواه', '', cur === 'note') +
+      row('none', 'من غير صورة', 'شكل المجلد زي ما هو', !cur) +
+      '<div class="sheet-actions"><button class="btn ghost" id="kFcBack" type="button">رجوع</button></div>',
+      function (sh) {
+        $('#kFcBack', sh).onclick = closeSheet;
+        var inp = document.createElement('input');
+        inp.type = 'file';
+        inp.accept = 'image/*';
+        inp.style.display = 'none';
+        document.body.appendChild(inp);
+        inp.addEventListener('change', function () {
+          var file = inp.files && inp.files[0];
+          inp.remove();
+          if (!file) return;
+          var key = coverKey(f);
+          putBlob(key, new Blob([file], { type: file.type || 'image/jpeg' })).then(function () {
+            f.cover = { t: 'img' };
+            if (!saveNow()) { toast('مش قادر يحفظ الغلاف'); return; }
+            closeSheet();
+            try { renderEntries(); } catch (e) {}
+            toast('غلاف المجلد اتغير');
+          }).catch(function () { toast('مش عارف يحفظ الصورة'); });
+        });
+        sh.querySelectorAll('.k-fc-opt').forEach(function (btn) {
+          btn.onclick = function () {
+            var k = btn.dataset.k;
+            if (k === 'img') { inp.click(); return; }
+            if (k === 'note') {
+              var b = firstInFolder(f.id);
+              if (!b) { toast('مفيش صور في خواطر المجلد ده'); return; }
+              f.cover = { t: 'note' };
+            } else {
+              delete f.cover;
+            }
+            if (!saveNow()) { toast('مش قادر يحفظ الاختيار'); return; }
+            closeSheet();
+            try { renderEntries(); } catch (e) {}
+          };
+        });
+      });
+  };
+})();
+/* ============================================================
+   شكل المجلد ولونه وخلفيته
+   شيت واحد: الشكل، لون المجلد، لون الخلفية. كله بيتحفظ مع المجلد
+   وبيبان على كارت المجلد في القائمة.
+   ============================================================ */
+(function () {
+  function swatch(hex) { return hex; }
+  window.kFolderStyleSheet = function (fid) {
+    var f = noteFolders().find(function (x) { return x.id === fid; });
+    if (!f) return;
+    var look = nfLook(f, noteFolders().indexOf(f));
+    var bgIdx = Number.isInteger(f.bg) && NF_BGS[f.bg] ? f.bg : -1;
+    var shapes = NF_STYLES.map(function (st) {
+      var on = look.shape === st[0];
+      return '<button class="nf-shape' + (on ? ' on' : '') + '" data-shape="' + st[0] + '" type="button" aria-pressed="' + on + '">' +
+        '<span class="nf-shape-ic">' + st[2] + '</span><span class="nf-shape-n">' + st[1] + '</span></button>';
+    }).join('');
+    var colors = COLORS.map(function (c, i) {
+      var on = look.color === i;
+      return '<button class="nf-swatch" data-color="' + i + '" type="button" aria-pressed="' + on + '" ' +
+        'style="--swatch:' + swatch(c) + '" aria-label="' + NF_COLOR_NAMES[i] + '"></button>';
+    }).join('');
+    var bgs = '<button class="nf-swatch nf-swatch-bg" data-bg="-1" type="button" aria-pressed="' + (bgIdx < 0) + '" style="--swatch:var(--card)" aria-label="زي الصفحة"></button>' +
+      NF_BGS.map(function (b, i) {
+        var on = bgIdx === i;
+        return '<button class="nf-swatch nf-swatch-bg" data-bg="' + i + '" type="button" aria-pressed="' + on + '" ' +
+          'style="--swatch:' + b[0] + '" aria-label="' + b[1] + '"></button>';
+      }).join('');
+    openSheet(sheetHead('شكل المجلد', 'الشكل واللون والخلفية — وكلها بتتحفظ مع المجلد.') +
+      '<div class="nf-prev-wrap"><div id="nfStylePrev" class="nf-card nf-preview" aria-hidden="true"></div></div>' +
+      '<div class="nf-label">الشكل</div><div class="nf-shapes" id="nfShapesRow">' + shapes + '</div>' +
+      '<div class="nf-label">لون المجلد</div><div class="nf-swatches" id="nfColorsRow">' + colors + '</div>' +
+      '<div class="nf-label">لون الخلفية</div><div class="nf-swatches nf-swatches-bg" id="nfBgRow">' + bgs + '</div>' +
+      '<div class="sheet-actions"><button class="btn ghost" id="nfStyleBack" type="button">رجوع</button></div>',
+      function (sh) {
+        var prev = $('#nfStylePrev', sh);
+        function repaint() {
+          var lk = nfLook(f, noteFolders().indexOf(f));
+          if (prev) nfCardPaint(prev, f.name, (S.entries || []).filter(function (e) { return e.folderId === f.id; }).length, lk, f);
+          sh.querySelectorAll('.nf-shape').forEach(function (b) {
+            var on = b.getAttribute('data-shape') === lk.shape;
+            b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+          });
+          sh.querySelectorAll('#nfColorsRow .nf-swatch').forEach(function (b) {
+            b.setAttribute('aria-pressed', String(+b.getAttribute('data-color') === lk.color));
+          });
+          var bi = Number.isInteger(f.bg) && NF_BGS[f.bg] ? f.bg : -1;
+          sh.querySelectorAll('#nfBgRow .nf-swatch').forEach(function (b) {
+            b.setAttribute('aria-pressed', String(+b.getAttribute('data-bg') === bi));
+          });
+        }
+        repaint();
+        $('#nfStyleBack', sh).onclick = closeSheet;
+        sh.querySelectorAll('.nf-shape').forEach(function (b) {
+          b.onclick = function () {
+            f.shape = b.getAttribute('data-shape');
+            if (!saveNow()) { toast('مش قادر يحفظ'); return; }
+            repaint();
+            try { renderEntries(); } catch (e) {}
+          };
+        });
+        sh.querySelectorAll('#nfColorsRow .nf-swatch').forEach(function (b) {
+          b.onclick = function () {
+            f.color = +b.getAttribute('data-color');
+            if (!saveNow()) { toast('مش قادر يحفظ'); return; }
+            repaint();
+            try { renderEntries(); } catch (e) {}
+          };
+        });
+        sh.querySelectorAll('#nfBgRow .nf-swatch').forEach(function (b) {
+          b.onclick = function () {
+            var v = +b.getAttribute('data-bg');
+            if (v < 0) delete f.bg; else f.bg = v;
+            if (!saveNow()) { toast('مش قادر يحفظ'); return; }
+            repaint();
+            try { renderEntries(); } catch (e) {}
+          };
+        });
+      });
+  };
+})();
 })();
