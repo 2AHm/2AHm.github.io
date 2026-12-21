@@ -81,8 +81,8 @@ var QUOTE_BANK = [
 {"text": "ومن يهن يسهل الهوان عليه\nما لجرح بميت إيلام", "author": "المتنبي", "source": "الديوان — قصيدة «ومن يهن يسهل الهوان عليه»", "group": "تراثي عربي", "translated": false},
 {"text": "إذا أنت أكرمت الكريم ملكته\nوإن أنت أكرمت اللئيم تمردا", "author": "المتنبي", "source": "الديوان — قصيدة «إذا أنت أكرمت الكريم ملكته»", "group": "تراثي عربي", "translated": false},
 {"text": "إذا رأيت نيوب الليث بارزة\nفلا تظنن أن الليث يبتسم", "author": "المتنبي", "source": "الديوان — قصيدة «إذا رأيت نيوب الليث بارزة»", "group": "تراثي عربي", "translated": false},
-{"text": "غير مجد في ملتي واعتقادي\nنوح باك ولا ترنم شاد", "author": "أبو العلاء المعري", "source": "اللزوميات", "group": "تراثي عربي", "translated": false},
-{"text": "خفف الوطء ما أظن أديم الأرض\nإلا من هذه الأجساد", "author": "أبو العلاء المعري", "source": "اللزوميات", "group": "تراثي عربي", "translated": false},
+
+
 {"text": "دع الأيام تفعل ما تشاء\nوطب نفسًا إذا حكم القضاء", "author": "الإمام الشافعي", "source": "ديوان الشافعي (منسوب إليه)", "group": "تراثي عربي", "translated": false},
 {"text": "كلما أدبني الدهر أراني نقص عقلي\nوإذا ما ازددت علمًا زادني علمًا بجهلي", "author": "الإمام الشافعي", "source": "ديوان الشافعي (منسوب إليه)", "group": "تراثي عربي", "translated": false},
 {"text": "أعرض عن الجاهل السفيه\nفكل ما قال فهو فيه", "author": "الإمام الشافعي", "source": "ديوان الشافعي (منسوب إليه)", "group": "تراثي عربي", "translated": false},
@@ -135,8 +135,8 @@ var QUOTE_BANK = [
 {"text": "الشدة هي التي تُظهر حقيقة الرجال", "author": "إبكتيتوس", "source": "المحادثات، الكتاب الأول", "group": "غربي", "translated": true, "original": "It is difficulties that show what men are."},
 {"text": "حين نعجز عن تغيير الموقف، يُطلب منا أن نغير أنفسنا", "author": "فيكتور فرانكل", "source": "الإنسان يبحث عن المعنى", "group": "غربي", "translated": true, "original": "When we are no longer able to change a situation, we are challenged to change ourselves."},
 {"text": "كل شيء يمكن أن يُنتزع من الإنسان إلا شيئًا واحدًا: آخر الحريات الإنسانية، اختيار موقفه في أي ظرف", "author": "فيكتور فرانكل", "source": "الإنسان يبحث عن المعنى", "group": "غربي", "translated": true, "original": "Everything can be taken from a man but one thing: the last of the human freedoms — to choose one's attitude in any given set of circumstances."},
-{"text": "إذا كان لنا سبب نعيش من أجله، احتملنا تقريبًا أي كيف", "author": "فريدريك نيتشه", "source": "أفول الأصنام", "group": "غربي", "translated": true, "original": "If we have a why of life we can put up with almost any how."},
-{"text": "لا أحد يستطيع أن يبني لك الجسر الذي لا يعبره غيرك نهرَ حياتك", "author": "فريدريك نيتشه", "source": "شوبنهاور مربيًا", "group": "غربي", "translated": true, "original": "No one can build you the bridge on which you, and only you, must cross the river of life."},
+
+
 {"text": "من ينظر إلى الخارج يحلم، ومن ينظر إلى الداخل يستيقظ", "author": "كارل يونغ", "source": "رسائل", "group": "غربي", "translated": true, "original": "Who looks outside, dreams; who looks inside, awakes."},
 {"text": "لا يستنير المرء بتخيُّل صور من النور، بل بجعل الظلام واعيًا", "author": "كارل يونغ", "source": "دراسات كيميائية", "group": "غربي", "translated": true, "original": "One does not become enlightened by imagining figures of light, but by making the darkness conscious."},
 {"text": "كن صبورًا تجاه كل ما لم يُحل بعد في قلبك، وحاول أن تحب الأسئلة نفسها", "author": "راينر ماريا ريلكه", "source": "رسائل إلى شاعر شاب", "group": "غربي", "translated": true, "original": "Be patient toward all that is unsolved in your heart and try to love the questions themselves."},
@@ -294,14 +294,14 @@ var QUOTE_BANK = [
 {"text": "حرفيًا، أنت تصير عاداتك.", "author": "جيمس كلير", "source": "العادات الذرية", "group": "غربي", "translated": true, "original": "Quite literally, you become your habits."},
 {"text": "وفي هذه العملية من التغيّر المتدرّج يصبح الله شريكًا للإنسان في عمله، بشرط أن يأخذ الإنسان المبادرة.", "author": "محمد إقبال", "source": "تجديد الفكر الديني في الإسلام", "group": "إسلامي", "translated": true, "original": "And in this process of progressive change God becomes a co-worker with him, provided man takes the initiative"},
 {"text": "غاية قصة السقوط أن تشير إلى نهوض الإنسان من حال بدائي من الشهوة الغريزية إلى حيازة واعية لذات حرة، قادرة على الشك والعصيان.", "author": "محمد إقبال", "source": "تجديد الفكر الديني في الإسلام", "group": "إسلامي", "translated": true, "original": "Its purpose is rather to indicate man’s rise from a primitive state of instinctive appetite to the conscious possession of a free self, capable of doubt and disobedience"},
-{"text": "المبدأ الأول أنك يجب ألا تخدع نفسك، وأنت أسهل من يمكن خداعه.", "author": "ريتشارد فاينمان", "source": "خطاب التخرج في معهد كاليفورنيا للتكنولوجيا، ١٩٧٤", "group": "غربي", "translated": true, "original": "The first principle is that you must not fool yourself—and you are the easiest person to fool."},
-{"text": "إنها نوع من النزاهة العلمية، مبدأ من مبادئ التفكير العلمي يقابل صدقًا خالصًا، ونوع من الميل بالحق إلى أقصى حد.", "author": "ريتشارد فاينمان", "source": "خطاب التخرج في معهد كاليفورنيا للتكنولوجيا، ١٩٧٤", "group": "غربي", "translated": true, "original": "It’s a kind of scientific integrity, a principle of scientific thought that corresponds to a kind of utter honesty—a kind of leaning over backwards."},
-{"text": "إنهم يفعلون كل شيء على صواب، والشكل الكامل، ويبدو الأمر كما كان تمامًا، لكنه لا ينفع؛ فلا طائرات تهبط.", "author": "ريتشارد فاينمان", "source": "خطاب التخرج في معهد كاليفورنيا للتكنولوجيا، ١٩٧٤", "group": "غربي", "translated": true, "original": "They’re doing everything right. The form is perfect. It looks exactly the way it looked before. But it doesn’t work. No airplanes land."},
-{"text": "التفاصيل التي قد تثير الشك في تفسيرك يجب أن تُذكر، إن كنت تعرفها.", "author": "ريتشارد فاينمان", "source": "خطاب التخرج في معهد كاليفورنيا للتكنولوجيا، ١٩٧٤", "group": "غربي", "translated": true, "original": "Details that could throw doubt on your interpretation must be given, if you know them."},
-{"text": "ما أتحدث عنه ليس مجرد ألا تكون غير صادق، بل نزاهة علمية، وهي مستوى آخر.", "author": "ريتشارد فاينمان", "source": "خطاب التخرج في معهد كاليفورنيا للتكنولوجيا، ١٩٧٤", "group": "غربي", "translated": true, "original": "the thing I’m talking about is not just a matter of not being dishonest, it’s a matter of scientific integrity, which is another level."},
-{"text": "تعلمنا من التجربة أن الحق لا بد أن يظهر.", "author": "ريتشارد فاينمان", "source": "خطاب التخرج في معهد كاليفورنيا للتكنولوجيا، ١٩٧٤", "group": "غربي", "translated": true, "original": "We’ve learned from experience that the truth will out."},
-{"text": "ما لا أستطيع خلقه لا أستطيع فهمه.", "author": "ريتشارد فاينمان", "source": "ما كتبه على سبورته في معهد كاليفورنيا للتكنولوجيا، ١٩٨٨", "group": "غربي", "translated": true, "original": "What I cannot create, I do not understand."},
-{"text": "الفرق بين أن تعرف اسم الشيء وأن تعرف الشيء.", "author": "ريتشارد فاينمان", "source": "حوار «متعة اكتشاف الأشياء»، بي بي سي، ١٩٨١", "group": "غربي", "translated": true, "original": "the difference between knowing the name of something and knowing something"},
+
+
+
+
+
+
+
+
 {"text": "لا تعتبرنّ شيئًا نافعًا لك إن كان يُلزمك أن تخلف وعدك، أو تفقد احترامك لنفسك، أو تكره إنسانًا، أو تسيء الظن، أو تلعن، أو تنافق، أو تشتهي ما يحتاج إلى جدران وأستار.", "author": "ماركوس أوريليوس", "source": "التأملات، الكتاب الثالث", "group": "غربي", "translated": true, "original": "Never value anything as profitable to thyself which shall compel thee to break thy promise, to lose thy self-respect, to hate any man, to suspect, to curse, to act the hypocrite, to desire anything which needs walls and curtains"},
 {"text": "إن استطاع أحد أن يقنعني ويريني أني لا أفكر أو لا أعمل على صواب، فسأتغير طائعًا؛ فأنا أطلب الحق، والحق لم يؤذِ أحدًا قط. وإنما يؤذى من يبقى في خطئه وجهله.", "author": "ماركوس أوريليوس", "source": "التأملات، الكتاب السادس", "group": "غربي", "translated": true, "original": "If any man is able to convince me and show me that I do not think or act right, I will gladly change; for I seek the truth, by which no man was ever injured. But he is injured who abides in his error and ignorance."},
 {"text": "لا تقلق نفسك بالتفكير في عمرك كله، ولا تحط بفكرك كل المصائب التي تتوقع أن تنزل بك؛ بل اسأل نفسك عند كل حالة: ما في هذه الحالة ما لا يطاق ولا يحتمل؟", "author": "ماركوس أوريليوس", "source": "التأملات، الكتاب الثامن", "group": "غربي", "translated": true, "original": "Do not disturb thyself by thinking of the whole of thy life. Let not thy thoughts at once embrace all the various troubles which thou mayest expect to befall thee: but on every occasion ask thyself, What is there in this which is intolerable and past bearing?"},
@@ -431,8 +431,8 @@ var QUOTE_BANK = [
 {"text": "ثمة فرق مهم: الأغنياء يشترون الكماليات في آخر الطريق، بينما يشتريها الفقراء وأبناء الطبقة الوسطى أولًا.", "author": "روبرت كيوساكي", "source": "الأب الغني والأب الفقير — الفصل الرابع: الدرس الثالث — اهتم بعملك أنت", "group": "تطوير الذات", "translated": true, "original": "An important distinction is that rich people buy luxuries last, while the poor and middle class tend to buy luxuries first.", "tr": true, "ed": "Warner Books، طبعة 2000 (نص 1998)", "src": "https://archive.org/details/RichDadPoorDad_201706", "qid": "q32"},
 {"text": "إن كنتُ قد رأيتُ أبعدَ من الآخرين، فذلك لأنني وُقفتُ على أكتاف عمالقة", "author": "إسحاق نيوتن", "source": "رسالة إلى روبرت هوك، ٥ فبراير ١٦٧٦", "group": "العلم والاكتشاف", "translated": true, "original": "If I have seen further it is by standing on the shoulders of Giants."},
 {"text": "لا أعرف كيف أبدو للعالم، لكنني أرى نفسي طفلًا يلعب على شاطئ البحر، أُسلّي نفسي بالبحث عن حصاة أنعم أو صدفة أجمل، بينما محيط الحقيقة العظيم يمتد أمامي غير مكتشف", "author": "إسحاق نيوتن", "source": "ما نُقل عنه في آخر سنواته", "group": "العلم والاكتشاف", "translated": true, "original": "I do not know what I may appear to the world, but to myself I seem to have been only like a boy playing on the sea-shore, and diverting myself in now and then finding a smoother pebble or a prettier shell than ordinary, whilst the great ocean of truth lay all undiscovered before me."},
-{"text": "أعتقد أنني أستطيع أن أقول بثقة إنه لا أحد يفهم ميكانيكا الكم", "author": "ريتشارد فاينمان", "source": "محاضرات فاينمان في الفيزياء، المجلد الثالث", "group": "العلم والاكتشاف", "translated": true, "original": "I think I can safely say that nobody understands quantum mechanics."},
-{"text": "أول مبدأ هو ألا تخدع نفسك، وأنت أسهل من يمكن خداعه", "author": "ريتشارد فاينمان", "source": "محاضرة «عدم اليقين في العلم»، ١٩٥٦", "group": "العلم والاكتشاف", "translated": true, "original": "The first principle is that you must not fool yourself — and you are the easiest person to fool."},
+
+
 {"text": "العلم أكثر من مجموعة من المعارف، إنه طريقة في التفكير", "author": "كارل ساغان", "source": "العالم المسكون بالشياطين", "group": "العلم والاكتشاف", "translated": true, "original": "Science is more than a body of knowledge. It is a way of thinking."},
 {"text": "انظر إلى تلك النقطة مرة أخرى. هذه هي هنا. هذا هو المنزل. هذا نحن. عليها كل من تحب، وكل من تعرف، وكل من سمعت عنه، وكل إنسان كان له وجود", "author": "كارل ساغان", "source": "نقطة زرقاء باهتة", "group": "العلم والاكتشاف", "translated": true, "original": "Look again at that dot. That's here. That's home. That's us. On it everyone you love, everyone you know, everyone you ever heard of, every human being who ever was, lived out their lives."},
 {"text": "في الحياة لا شيء يُخشى، إنما يُفهم فقط. والوقت حان لنفهم أكثر حتى نخاف أقل", "author": "ماري كوري", "source": "محاضرات ومقالات منسوبة إليها", "group": "العلم والاكتشاف", "translated": true, "original": "Nothing in life is to be feared, it is only to be understood. Now is the time to understand more, so that we may fear less."},
@@ -446,10 +446,10 @@ var QUOTE_BANK = [
 {"text": "إنه ما نظنه معلومًا هو الذي يمنعنا في الغالب من التعلّم", "author": "كلود برنار", "source": "المقدمة في الطب التجريبي", "group": "العلم والاكتشاف", "translated": true, "original": "It is what we think we know already that often prevents us from learning."},
 {"text": "من لا يعرف عذاب المجهول لا يعرف لذة الاكتشاف", "author": "كلود برنار", "source": "المقدمة في الطب التجريبي", "group": "العلم والاكتشاف", "translated": true, "original": "Those who do not know the torment of the unknown cannot have the joy of discovery."},
 {"text": "العلم هو فن القابل للحل", "author": "بيتر ميدوار", "source": "نصيحة إلى عالم شاب", "group": "العلم والاكتشاف", "translated": true, "original": "Science is the art of the soluble."},
-{"text": "العالم الذي نلاحظه له بالضبط الصفات التي نتوقعها إن لم يكن في أصله أي تصميم ولا هدف ولا خير ولا شر، بل عماء لا يبصر", "author": "ريتشارد دوكينز", "source": "وهم الإله", "group": "العلم والاكتشاف", "translated": true, "original": "The universe we observe has precisely the properties we should expect if there is, at bottom, no design, no purpose, no evil and no good, nothing but blind pitiless indifference."},
+
 {"text": "في الطبيعة لا شيء يعيش وحده، كل شيء متصل بشيء آخر", "author": "ريتشل كارسون", "source": "الربيع الصامت", "group": "العلم والاكتشاف", "translated": true, "original": "In nature nothing exists alone."},
-{"text": "أفضّل أن يكون عندي أسئلة لا جواب لها، على أن تكون عندي أجوبة لا يمكن السؤال عنها", "author": "ريتشارد فاينمان", "source": "متعة اكتشاف الأشياء", "group": "العلم والاكتشاف", "translated": true, "original": "I would rather have questions that can't be answered than answers that can't be questioned."},
-{"text": "الأفضل بكثير أن نفهم الكون كما هو حقًّا، من أن نصرّ على الوهم مهما كان مريحًا ومطمئنًا", "author": "كارل ساغان", "source": "العالم المسكون بالشياطين", "group": "العلم والاكتشاف", "translated": true, "original": "It is far better to grasp the universe as it really is than to persist in delusion, however satisfying and reassuring."},
+
+
 {"text": "لا شيء يضيع، ولا شيء يُخلق من العدم، كل شيء يتحول", "author": "أنطوان لافوازييه", "source": "رسائل علمية", "group": "العلم والاكتشاف", "translated": true, "original": "Nothing is lost, nothing is created, everything is transformed."},
 {"text": "لا شيء موجود إلا الذرات والفراغ، وما عدا ذلك فهو رأي", "author": "ديموقريطوس", "source": "شذرات منسوبة إليه", "group": "العلم والاكتشاف", "translated": true, "original": "Nothing exists except atoms and empty space; everything else is opinion."},
 {"text": "من لا يعرف التاريخ ملزم بأن يعيده", "author": "جورج سانتايانا", "source": "حياة العقل", "group": "التاريخ والحضارة", "translated": true, "original": "Those who cannot remember the past are condemned to repeat it."},
@@ -480,8 +480,8 @@ var QUOTE_BANK = [
 {"text": "يا دارَ ميّةَ بالعلياءِ فالسَّنَدِ * أقْوَتْ وطالَ عليها سالفُ الأمدِ", "author": "أبو نواس", "source": "ديوان أبي نواس", "group": "تراثي عربي", "translated": false},
 {"text": "ولي وطنٌ آليتُ ألّا أبيعَه * وألّا أرى غيري له الدهرَ مالكا", "author": "ابن الرومي", "source": "ديوان ابن الرومي", "group": "تراثي عربي", "translated": false},
 {"text": "رُبَّ يومٍ بكيتُ منه فلما * صرتُ في غيرِه بكيتُ عليهِ", "author": "ابن الرومي", "source": "ديوان ابن الرومي", "group": "تراثي عربي", "translated": false},
-{"text": "هذا جَناهُ أبي عليَّ * وما جَنَيتُ على أَحَدْ", "author": "أبو العلاء المعري", "source": "اللزوميات", "group": "تراثي عربي", "translated": false},
-{"text": "والنفسُ كالطفلِ إنْ تُهمِلْهُ شبَّ على * حبِّ الرضاعِ وإنْ تَفطِمْهُ ينفطمِ", "author": "أبو العلاء المعري", "source": "اللزوميات", "group": "تراثي عربي", "translated": false},
+
+
 {"text": "بقدرِ الكدِّ تُكتَسَبُ المعالي * ومن طلبَ العُلا سهِرَ الليالي", "author": "الإمام الشافعي", "source": "ديوان الإمام الشافعي (منسوب إليه)", "group": "تراثي عربي", "translated": false},
 {"text": "الوقتُ كالسيفِ إنْ لم تقطعْهُ قطعَكْ * والنفسُ إنْ لم تشغلْها بالحقِّ شغلتْكَ بالباطل", "author": "الإمام الشافعي", "source": "ديوان الإمام الشافعي (منسوب إليه)", "group": "تراثي عربي", "translated": false},
 {"text": "ما حكَّ جلدَكَ مثلُ ظُفرِكْ * فتولَّ أنتَ جميعَ أمرِكْ", "author": "الإمام الشافعي", "source": "ديوان الإمام الشافعي (منسوب إليه)", "group": "تراثي عربي", "translated": false},
@@ -498,22 +498,22 @@ var QUOTE_BANK = [
 {"text": "من لم يقنع بالقليل لم يقنعه شيء", "author": "إبيقور", "source": "الأقوال الفاتيكانية", "group": "غربي", "translated": true, "original": "Nothing is enough for the man to whom enough is too little."},
 {"text": "كل مشكلات الناس تأتي من أنهم لا يستطيعون الجلوس وحدهم في غرفة بهدوء", "author": "بليز باسكال", "source": "خواطر، الفقرة ١٣٩", "group": "غربي", "translated": true, "original": "All of humanity's problems stem from man's inability to sit quietly in a room alone."},
 {"text": "للقلب أسباب لا يعرفها العقل", "author": "بليز باسكال", "source": "خواطر", "group": "غربي", "translated": true, "original": "Le cœur a ses raisons que la raison ne connaît point."},
-{"text": "من وجد لماذا يعيش، يحتمل كيف يعيش تقريبًا", "author": "فريدريك نيتشه", "source": "أفول الأصنام", "group": "غربي", "translated": true, "original": "Hat man sein Warum des Lebens, so verträgt man sich fast mit jedem Wie."},
+
 {"text": "ينبغي أن يكون الكتاب فأسًا لكسر البحر المتجمد في داخلنا", "author": "فرانز كافكا", "source": "رسالة إلى أوسكار بولاك، ١٩٠٤", "group": "غربي", "translated": true, "original": "Ein Buch muß die Axt sein für das gefrorene Meer in uns."},
 {"text": "عِش الأسئلة الآن، ولا تتعجل الأجوبة التي لا تُمنح لك اليوم", "author": "راينر ماريا ريلكه", "source": "رسائل إلى شاعر شاب", "group": "غربي", "translated": true, "original": "Live the questions now. Perhaps you will then gradually, without noticing it, live along some distant day into the answer."},
-{"text": "في عمق الشتاء تعلّمت أخيرًا أن في داخلي صيفًا لا يُقهَر", "author": "ألبير كامو", "source": "العودة إلى تيبازة", "group": "غربي", "translated": true, "original": "In the depth of winter, I finally learned that within me there lay an invincible summer."},
-{"text": "تخيّلت الجنة دائمًا على هيئة مكتبة", "author": "خورخي لويس بورخيس", "source": "قصيدة الهبات", "group": "غربي", "translated": true, "original": "I have always imagined that Paradise will be a kind of library."},
+
+
 {"text": "الكتاب الكلاسيكي كتاب لم ينتهِ من قول ما لديه", "author": "إيتالو كالفينو", "source": "لماذا نقرأ الكلاسيكيات؟", "group": "غربي", "translated": true, "original": "A classic is a book that has never finished saying what it has to say."},
 {"text": "ليس كل ما نواجهه يمكن تغييره، لكن لا شيء يتغير قبل أن نواجهه", "author": "جيمس بالدوين", "source": "بقدر ما تحتمل من حقيقة", "group": "غربي", "translated": true, "original": "Not everything that is faced can be changed, but nothing can be changed until it is faced."},
 {"text": "كل إنسان بطبعه يتوق إلى المعرفة", "author": "أرسطو", "source": "ما بعد الطبيعة، المقالة الأولى", "group": "غربي", "translated": true, "original": "All men by nature desire to know."},
 {"text": "بعض الكتب تُذاق، وبعضها يُبلَع، وقليل منها يُمضَغ ويُهضَم", "author": "فرانسيس بيكون", "source": "مقالات، في القراءة", "group": "غربي", "translated": true, "original": "Some books are to be tasted, others to be swallowed, and some few to be chewed and digested."},
-{"text": "لا يكون المرء نفسه إلا ما دام وحده", "author": "آرثر شوبنهاور", "source": "ملاحق وأمثال، في العزلة", "group": "غربي", "translated": true, "original": "A man can be himself only so long as he is alone."},
+
 {"text": "في القراءة إبداع كما في الكتابة", "author": "رالف والدو إمرسون", "source": "مقالات: الشاعر", "group": "غربي", "translated": true, "original": "There is creative reading as well as creative writing."},
 {"text": "تحتاج الحقيقة إلى اثنين: واحد يقولها وآخر يسمعها", "author": "هنري ديفيد ثورو", "source": "وولدن", "group": "غربي", "translated": true, "original": "It takes two to speak the truth — one to speak, and another to hear."},
 {"text": "أردت أن أعيش بعمق، أن أمتص كل ما في الحياة", "author": "هنري ديفيد ثورو", "source": "وولدن", "group": "غربي", "translated": true, "original": "I wanted to live deep and suck out all the marrow of life."},
 {"text": "الشجاعة مقاومة الخوف وتملّكه، لا غياب الخوف", "author": "مارك توين", "source": "مقالة عن الشجاعة", "group": "غربي", "translated": true, "original": "Courage is resistance to fear, mastery of fear, not absence of fear."},
 {"text": "الطريق الوحيد للتخلص من الإغراء أن تستسلم له", "author": "أوسكار وايلد", "source": "صورة دوريان غراي", "group": "غربي", "translated": true, "original": "The only way to get rid of a temptation is to yield to it."},
-{"text": "أول مبدأ ألا تخدع نفسك، وأنت أسهل من يُخدَع", "author": "ريتشارد فاينمان", "source": "علم عبادة الطائرة", "group": "العلم والاكتشاف", "translated": true, "original": "The first principle is that you must not fool yourself — and you are the easiest person to fool."},
+
 {"text": "الادعاءات غير العادية تحتاج أدلة غير عادية", "author": "كارل ساغان", "source": "العالم المسكون بالشياطين", "group": "العلم والاكتشاف", "translated": true, "original": "Extraordinary claims require extraordinary evidence."},
 {"text": "نحن طريقة الكون في أن يعرف نفسه", "author": "كارل ساغان", "source": "الكون", "group": "العلم والاكتشاف", "translated": true, "original": "We are a way for the cosmos to know itself."},
 {"text": "يمكن وصف العلم بأنه فن التبسيط المنهجي المفرط", "author": "كارل بوبر", "source": "منطق البحث العلمي", "group": "العلم والاكتشاف", "translated": true, "original": "Science may be described as the art of systematic over-simplification."},
@@ -548,29 +548,29 @@ var QUOTE_BANK = [
 {"text": "لا تُفسد ما تملك برغبة ما لا تملك", "author": "إبيقور", "source": "الأقوال الفاتيكانية", "group": "غربي", "translated": true, "original": "Do not spoil what you have by desiring what you have not."},
 {"text": "من يخاف أن يتألم يتألم بالفعل مما يخاف", "author": "ميشيل دو مونتين", "source": "المقالات، الكتاب الثالث", "group": "غربي", "translated": true, "original": "He who fears he shall suffer, already suffers what he fears."},
 {"text": "الإنسان قصبة، أضعف ما في الطبيعة، لكنه قصبة تفكّر", "author": "بليز باسكال", "source": "خواطر، الفقرة ٢٠٠", "group": "غربي", "translated": true, "original": "L'homme n'est qu'un roseau, le plus faible de la nature; mais c'est un roseau pensant."},
-{"text": "لولا الموسيقى لكانت الحياة خطأ", "author": "فريدريك نيتشه", "source": "أفول الأصنام", "group": "غربي", "translated": true, "original": "Ohne Musik wäre das Leben ein Irrtum."},
-{"text": "لا أحد يستطيع أن يبني لك الجسر الذي عليك أن تعبره أنت وحدك نهر الحياة", "author": "فريدريك نيتشه", "source": "شوبنهاور مربيًا", "group": "غربي", "translated": true, "original": "Niemand kann dir die Brücke bauen, auf der gerade du über den Fluß des Lebens schreiten mußt."},
+
+
 {"text": "ربما كل التنانين في حياتنا أميرات، تنتظر فقط أن ترانا نتصرف مرة واحدة بجمال وشجاعة", "author": "راينر ماريا ريلكه", "source": "رسائل إلى شاعر شاب، الرسالة الثامنة", "group": "غربي", "translated": true, "original": "Perhaps all the dragons in our lives are princesses who are only waiting to see us act, just once, with beauty and courage."},
 {"text": "في معظم التاريخ كانت «مجهولة» امرأة", "author": "فرجينيا وولف", "source": "غرفة تخص المرء وحده", "group": "غربي", "translated": true, "original": "For most of history, Anonymous was a woman."},
 {"text": "من يسيطر على الماضي يسيطر على المستقبل", "author": "جورج أورويل", "source": "١٩٨٤", "group": "غربي", "translated": true, "original": "Who controls the past controls the future. Who controls the present controls the past."},
-{"text": "الحرية ليست إلا فرصة لأن نكون أفضل", "author": "ألبير كامو", "source": "الإنسان المتمرد", "group": "غربي", "translated": true, "original": "La liberté n'est qu'une chance d'être meilleur."},
-{"text": "الإنسان محكوم عليه أن يكون حرًا", "author": "جان بول سارتر", "source": "الوجودية مذهب إنساني", "group": "غربي", "translated": true, "original": "L'homme est condamné à être libre."},
+
+
 {"text": "الزمن هو المادة التي أُخلق منها", "author": "خورخي لويس بورخيس", "source": "نفي جديد للزمن", "group": "غربي", "translated": true, "original": "Time is the substance I am made of."},
 {"text": "لا يُولد المرء امرأة، بل يصيرها", "author": "سيمون دو بوفوار", "source": "الجنس الآخر", "group": "غربي", "translated": true, "original": "On ne naît pas femme: on le devient."},
 {"text": "لا يوجد وثيقة حضارة إلا وهي في الوقت نفسه وثيقة بربرية", "author": "فالتر بنيامين", "source": "على مفهوم التاريخ، الأطروحة السابعة", "group": "غربي", "translated": true, "original": "Es ist niemals ein Dokument der Kultur, ohne zugleich ein solches der Barbarei zu sein."},
-{"text": "مشكلة العالم كله أن الأغبياء والمتعصبين واثقون من أنفسهم دائمًا، والحكماء مثقلون بالشك", "author": "برتراند راسل", "source": "انتصار الحماقة", "group": "غربي", "translated": true, "original": "The whole problem with the world is that fools and fanatics are always so certain of themselves, and wiser people so full of doubts."},
+
 {"text": "الحياة تُقاس باللحظات التي لا ننساها، لا بالسنوات التي نعدها", "author": "غابرييل غارسيا ماركيز", "source": "عشت لأحكي", "group": "غربي", "translated": true, "original": "Life is not what one lived, but what one remembers and how one remembers it in order to recount it."},
 {"text": "العالم يكسر الجميع، وبعد ذلك يصبح كثيرون أقوى في المواضع المكسورة", "author": "إرنست همنغواي", "source": "وداعًا للسلاح", "group": "غربي", "translated": true, "original": "The world breaks everyone, and afterward many are strong at the broken places."},
 {"text": "فنتابع، قوارب ضد التيار، نُردّ إلى الماضي بلا توقف", "author": "سكوت فيتزجيرالد", "source": "غاتسبي العظيم", "group": "غربي", "translated": true, "original": "So we beat on, boats against the current, borne back ceaselessly into the past."},
 {"text": "لو أردت أن تصنع فطيرة تفاح من الصفر، فعليك أولًا أن تخترع الكون", "author": "كارل ساغان", "source": "الكون", "group": "العلم والاكتشاف", "translated": true, "original": "If you wish to make an apple pie from scratch, you must first invent the universe."},
 {"text": "لا شيء في الحياة يُخشى، كل شيء فيها يُفهم", "author": "ماري كوري", "source": "سيرتها", "group": "العلم والاكتشاف", "translated": true, "original": "Nothing in life is to be feared, it is only to be understood."},
 {"text": "العلم العادي لا يهدف إلى الجديد، بل إلى تثبيت ما نعرفه", "author": "توماس كون", "source": "بنية الثورات العلمية", "group": "العلم والاكتشاف", "translated": true, "original": "Normal science does not aim at novelties of fact or theory."},
-{"text": "ادرس بعمق ما يهمك، وبأكثر طريقة غير منظمة وغير مبالية وأصيلة تستطيعها", "author": "ريتشارد فاينمان", "source": "رسالة إلى طالب", "group": "العلم والاكتشاف", "translated": true, "original": "Study hard what interests you the most in the most undisciplined, irreverent and original manner possible."},
+
 {"text": "قل لنفسك أولًا ما تريد أن تكون، ثم افعل ما عليك فعله", "author": "إبكتيتوس", "source": "المحادثات، الكتاب الثالث", "group": "تطوير الذات", "translated": true, "original": "First say to yourself what you would be; and then do what you have to do."},
 {"text": "حين لا نستطيع تغيير الموقف، نصبح مطالبين بتغيير أنفسنا", "author": "فيكتور فرانكل", "source": "الإنسان يبحث عن معنى", "group": "تطوير الذات", "translated": true, "original": "When we are no longer able to change a situation, we are challenged to change ourselves."},
 {"text": "مهمة الإنسان أن يلد نفسه", "author": "إريك فروم", "source": "الخوف من الحرية", "group": "تطوير الذات", "translated": true, "original": "The task of man is to give birth to himself."},
 {"text": "الحياة لا تُفهم إلا بالنظر إلى الوراء، لكنها تُعاش بالنظر إلى الأمام", "author": "سورين كيركغارد", "source": "يوميات", "group": "تطوير الذات", "translated": true, "original": "Livet forstaaes baglaends, men maa leves forlaends."},
-{"text": "الإنسان ليس إلا ما يصنعه من نفسه", "author": "جان بول سارتر", "source": "الوجودية مذهب إنساني", "group": "تطوير الذات", "translated": true, "original": "L'homme n'est rien d'autre que ce qu'il se fait."},
+
 {"text": "من لم يخطئ قط لم يجرّب شيئًا جديدًا", "author": "ألبرت أينشتاين", "source": "مقابلة، ١٩٥٥", "group": "تطوير الذات", "translated": true, "original": "Anyone who has never made a mistake has never tried anything new."},
 {"text": "إذا الشعبُ يومًا أرادَ الحياةَ * فلا بدَّ أن يستجيبَ القدرْ", "author": "أبو القاسم الشابي", "source": "ديوان أبي القاسم الشابي، قصيدة «إرادة الحياة»", "group": "أدب عربي حديث", "translated": false},
 {"text": "ولا بدَّ لليلِ أن ينجلي * ولا بدَّ للقيدِ أن ينكسر", "author": "أبو القاسم الشابي", "source": "قصيدة «إرادة الحياة»", "group": "أدب عربي حديث", "translated": false},
@@ -643,7 +643,7 @@ var QUOTE_BANK = [
 {"text": "حسبك من السعادة: ضمير نقي، ونفس هادئة", "author": "مصطفى لطفي المنفلوطي", "source": "منسوب إلى المنفلوطي في ويكي الاقتباس، صفحته", "group": "فكر وأدب عربي", "translated": false},
 {"text": "الأشقياء في الدنيا كثير، وليس في استطاعة بائسٍ مثلي أن يمحو شيئًا من بؤسهم وشقائهم", "author": "مصطفى لطفي المنفلوطي", "source": "العبرات", "group": "فكر وأدب عربي", "translated": false},
 {"text": "كلما ازدادت معرفتنا بالقوانين الطبيعية ازددنا معرفة بمشيئته وإرادته", "author": "أحمد أمين", "source": "منسوب إلى أحمد أمين في ويكي الاقتباس، صفحته", "group": "فكر وأدب عربي", "translated": false},
-{"text": "إن دين كل أمة نتيجة أيضًا للحالة الاجتماعية التي يحياها قومها", "author": "أحمد أمين", "source": "منسوب إلى أحمد أمين في ويكي الاقتباس، صفحته", "group": "فكر وأدب عربي", "translated": false},
+
 {"text": "الحياة هي العمل، والعمل هو النجاح", "author": "مي زيادة", "source": "منسوب إلى مي زيادة في ويكي الاقتباس، صفحتها", "group": "أدب عربي حديث", "translated": false},
 {"text": "لا شيء يرفع النفس ويحييها كالحب، فهو ينبوع الفضائل جميعًا", "author": "مي زيادة", "source": "منسوب إلى مي زيادة في ويكي الاقتباس، صفحتها", "group": "أدب عربي حديث", "translated": false},
 {"text": "الحرية شمس يجب أن تشرق في كل نفس", "author": "مي زيادة", "source": "منسوب إلى مي زيادة في ويكي الاقتباس، صفحتها", "group": "أدب عربي حديث", "translated": false},

@@ -18798,6 +18798,28 @@ function ntPayload() {
   return { v: 1, at: Date.now(), items: items };
 }
 
+/* الجسر اللي بيعرف يجدول عنصر عنصر بس (زي شاشة الأذكار: schedule/cancel)
+   من غير pushAll: بنبعت القايمة كلها عنصر عنصر، ونلغي اللي اتشال.
+   ده كان الفرق بين أذكار الصباح (بتنادي schedule مباشرة فبتوصل)
+   ومنبه المهمة (بيدخل القايمة ويستنى pushAll فماكانش بيوصل خالص). */
+function ntApiSync() {
+  var nat = NT.native;
+  if (!nat || typeof nat.schedule !== 'function') return false;
+  var items = ntPayload().items, ids = {}, ok = true;
+  var prev = Array.isArray(S.ntSent) ? S.ntSent : [];
+  items.forEach(function (it) {
+    ids[it.id] = 1;
+    var hm = it.hm;
+    if (!hm) { var d2 = new Date(it.at); hm = ('0' + d2.getHours()).slice(-2) + ':' + ('0' + d2.getMinutes()).slice(-2); }
+    try {
+      nat.schedule({ id: it.id, at: hm, ms: it.at, repeat: it.repeat || '', title: it.title || 'رفيق', body: it.body || '', days: it.days || null });
+    } catch (e) { ok = false; }
+  });
+  prev.forEach(function (id) { if (!ids[id]) { try { if (typeof nat.cancel === 'function') nat.cancel(id); } catch (e) {} } });
+  S.ntSent = Object.keys(ids); ntSave();
+  return ok;
+}
+
 /* النداء الواحد: القايمة كلها مرة واحدة */
 function ntSync() {
   ntAdopt();
@@ -18808,6 +18830,9 @@ function ntSync() {
     try {
       if (typeof d.pushAll === 'function') { d.pushAll(JSON.stringify(p)); NT.lastSync = Date.now(); ntStatusPaint(); return true; }
     } catch (e) {}
+  }
+  if (d && typeof d.pushAll !== 'function' && typeof d.schedule === 'function') {
+    if (ntApiSync()) { NT.lastSync = Date.now(); ntStatusPaint(); return true; }
   }
   if (ntMsg()) {
     try { rmSend('syncAll', p).catch(function () {}); NT.lastSync = Date.now(); ntStatusPaint(); return true; } catch (e) {}
