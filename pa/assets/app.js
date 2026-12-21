@@ -230,7 +230,6 @@
           '<div class="name-en">PHYSICIST AHMED</div>' +
           '<div class="name-ar">أحمد حشمت</div>' +
           '<div class="slogan">افهم الفيزياء مرة واحدة</div>' +
-          '<div class="tagline">الفيزياء على السبورة: شرح بلغة مصرية، مسألة مسألة، للطالب اللي عايز يفهم.</div>' +
           '<div class="handle">@PhysicistAhmed</div>' +
           '<div class="rule-note">الرقعة في التوقيع بس — مش لنص بيتقرا بسرعة</div>' +
         '</div>' +

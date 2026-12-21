@@ -1,6 +1,6 @@
 /* PHYSICIST AHMED · service worker
    بيخزن ملفات التطبيق كلها عشان يفتح من غير نت. غيّر رقم النسخة مع كل تحديث. */
-var CACHE = 'pa-v2';
+var CACHE = 'pa-v3';
 
 var ASSETS = [
   './',
