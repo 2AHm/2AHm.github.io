@@ -440,7 +440,15 @@ function blockNode(b, idx) {
       return card;
     }
     getBlob(b.key).then(blob => {
-      if (!blob) return;
+      if (!blob) {
+        const msg = b.kind === 'video'
+          ? (b.missing === 'video' ? 'الفيديو مش جوه النسخة المستوردة — النسخة دي اتصدّرت من غير فيديوهات.' : 'الفيديو مش موجود على الجهاز.')
+          : 'المرفق مش متاح على الجهاز.';
+        card.appendChild(el('div', 'area-note', msg));
+        const t0 = el('div', 'eb-tools'); t0.appendChild(removeBtn(idx, b.kind === 'video' ? 'الفيديو' : 'المرفق'));
+        card.appendChild(t0);
+        return;
+      }
       const url = URL.createObjectURL(blob);
       const isVid = (blob.type || '').indexOf('video') === 0;
       let media;
@@ -3243,21 +3251,23 @@ const kbBytes=(a,n)=>{if(!Array.isArray(a)||a.length!==n||a.some(x=>!Number.isIn
 function kbDownload(blob,name){
   const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
 }
-async function kbExport(){
+async function kbExport(withVideo=true){
   if(!kv.header||!kv.key)throw Error('locked');
   flushSave();await kv.tail;if(kv.fail)throw kv.fail;
   const key=kv.key, state=JSON.parse(JSON.stringify(S));
   const names=(await kvKeys()).filter(k=>!kvReserved(k));
-  const entries=[], chunks=[];
+  const entries=[], chunks=[]; let skipped=0;
   for(const name of names){
     const raw=await kvRead(name);
     if(!kvRecord(raw)||!(raw.data instanceof ArrayBuffer)||!(raw.iv instanceof Uint8Array)||raw.iv.byteLength!==12)throw Error('record is not protected');
+    if(!withVideo && /^video\//i.test(String(raw.mime||''))){ skipped++; continue; }
     entries.push({name,iv:Array.from(raw.iv),len:raw.data.byteLength,type:raw.type,mime:raw.mime});chunks.push(raw.data);
   }
   const index=await kvCrypt(key,kvEnc.encode(JSON.stringify({state,entries})),'backup-index:v1');
   const h=kv.header, header=kvEnc.encode(JSON.stringify({salt:Array.from(h.salt),iv:Array.from(h.wrap.iv),wrap:Array.from(new Uint8Array(h.wrap.data)),indexIV:Array.from(index.iv),size:index.data.byteLength}));
   const size=new ArrayBuffer(4);new DataView(size).setUint32(0,header.length);
-  kbDownload(new Blob([KB_MAGIC,size,header,index.data,...chunks],{type:'application/octet-stream'}),'konnasha-'+new Date().toISOString().slice(0,10)+'.konnasha');
+  kbDownload(new Blob([KB_MAGIC,size,header,index.data,...chunks],{type:'application/octet-stream'}),'konnasha-'+new Date().toISOString().slice(0,10)+(withVideo?'-video':'')+'.konnasha');
+  return skipped;
 }
 async function kbReadHeader(file){
   const magic=await file.slice(0,KB_MAGIC.length).text();if(magic!==KB_MAGIC)return null;
@@ -3321,14 +3331,32 @@ function kData(v){
   if(typeof v==='string') return Promise.resolve(v);
   return new Promise((ok,fail)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>fail(r.error);r.readAsDataURL(v);});
 }
-async function kExport(plain=false){
+async function kExport(plain=false,withVideo=false){
   const btn=$('#kExport');if(btn)btn.disabled=true;
   try{
-    if(kv.header&&plain!==true){await kbExport();toast('النسخة المشفّرة نزلت');return;}
-    const blobs={};for(const key of (await kvKeys()).filter(k=>!kvReserved(k))){const data=await getBlob(key);if(data)blobs[key]=await kData(data);}
+    if(kv.header&&plain!==true){const sk=await kbExport(withVideo);toast(sk?'النسخة المشفّرة نزلت — من غير '+ar(sk)+' فيديو':(withVideo?'النسخة المشفّرة نزلت — بالفيديوهات':'النسخة المشفّرة نزلت'));return;}
+    const blobs={};let skipped=0;
+    for(const key of (await kvKeys()).filter(k=>!kvReserved(k))){
+      const data=await getBlob(key);if(!data)continue;
+      if(!withVideo&&/^video\//i.test(data.type||'')){skipped++;continue;}
+      blobs[key]=await kData(data);
+    }
     const blob=new Blob([JSON.stringify({app:'konnasha',v:1,state:S,blobs})],{type:'application/json'});
-    kbDownload(blob,'konnasha-'+new Date().toISOString().slice(0,10)+'.json');toast('النسخة نزلت');
+    kbDownload(blob,'konnasha-'+new Date().toISOString().slice(0,10)+(withVideo?'-video':'')+'.json');
+    toast(skipped?'النسخة نزلت — من غير '+ar(skipped)+' فيديو':(withVideo?'النسخة نزلت — بالفيديوهات':'النسخة نزلت'));
   }catch(e){toast('مقدرتش أصدّر النسخة كاملة.');}finally{if(btn)btn.disabled=false;}
+}
+async function kExportVideoStep(){
+  await kExport(false,false);
+  setTimeout(function(){
+    openSheet(sheetHead('نزلت النسخة الخفيفة','النسخة اللي نزلت مش فيها الفيديوهات.')+
+      '<div class="area-note k-settings-line">لو مسحت التطبيق أو نقلت لجهاز تاني، الفيديوهات مش هترجع معاها. الكلام والصور والصوت في النسخة اللي نزلت.</div>'+
+      '<div class="sheet-actions"><button class="btn" id="kbFull2" type="button">نزّل نسخة بالفيديوهات كمان</button></div>'+
+      '<div class="sheet-actions"><button class="btn ghost" id="kbDone2" type="button">كفاية كده</button></div>',function(sh){
+        $('#kbFull2',sh).onclick=function(){closeSheet();setTimeout(function(){kExport(false,true);},120);};
+        $('#kbDone2',sh).onclick=closeSheet;
+      });
+  },1200);
 }
 function kSafeHtml(html,keyFor){
   const src=document.createElement('template');src.innerHTML=String(html||''); const out=document.createElement('div');
@@ -3350,7 +3378,7 @@ function kSafeHtml(html,keyFor){
 }
 async function kImport(data,readEncrypted,strict=false){
   const st=data.state||data.store, blobs=data.blobs||{}, map=new Map(), jobs=new Map();
-  let missing=0; const folders=[];const fm=new Map();
+  let missing=0, noVidCount=0; const folders=[];const fm=new Map();
   for(const f of Array.isArray(st.noteFolders)?st.noteFolders:[]){
     if(!f||typeof f.id!=='string'||typeof f.name!=='string'||!f.name.trim()||fm.has(f.id))continue;
     const root=f.name.trim().slice(0,60);let name=root,num=2;
@@ -3374,7 +3402,12 @@ async function kImport(data,readEncrypted,strict=false){
         const rec=uid();queue('audio:'+e.id+(b.rec?':'+b.rec:''),'audio:'+id+':'+rec,'media');n.audio=true;
         return [{t:'voice',rec,dur:Math.max(0,+b.dur||0)}];
       }
-      if(b.t==='page' && typeof b.key==='string')return [{t:'page',kind:['photo','video','file'].includes(b.kind)?b.kind:'file',key:media(b.key),name:String(b.name||'').slice(0,140),mime:String(b.mime||''),size:Math.max(0,+b.size||0),w:Math.min(100,Math.max(20,+b.w||78)),al:['left','right'].includes(b.al)?b.al:'center',dur:Math.max(0,+b.dur||0),...(b.crop?{crop:photoEditState(b.crop)}:{})}];
+      if(b.t==='page' && typeof b.key==='string'){
+        const kind=['photo','video','file'].includes(b.kind)?b.kind:'file';
+        const noVid=kind==='video'&&!source(b.key);
+        if(noVid)noVidCount++;
+        return [{t:'page',kind,key:noVid?'emedia:'+uid():media(b.key),name:String(b.name||'').slice(0,140),mime:String(b.mime||''),size:Math.max(0,+b.size||0),w:Math.min(100,Math.max(20,+b.w||78)),al:['left','right'].includes(b.al)?b.al:'center',dur:Math.max(0,+b.dur||0),...(b.crop?{crop:photoEditState(b.crop)}:{}),...(noVid?{missing:'video'}:{})}];
+      }
       return [];
     });
     if(n.blocks[0]?.t!=='text')n.blocks.unshift({t:'text',v:''});n.html=n.blocks[0].v;n.plain=entryPlain(n);return n;
@@ -3402,7 +3435,7 @@ async function kImport(data,readEncrypted,strict=false){
     if(!saveNow())throw Error('save');
     if(kv.header){await kv.tail;if(kv.fail)throw kv.fail;}
   }catch(e){S.entries=prevE;S.noteFolders=prevF;customBg=prevBg;await Promise.all(written.map(delBlob));throw e;}
-  switchNoteFolder('');noteSaved('اتضاف '+noteCount(entries.length)+(missing?' · '+ar(missing)+' ملف ما رجعش':''));
+  switchNoteFolder('');noteSaved('اتضاف '+noteCount(entries.length)+(missing?' · '+ar(missing)+' ملف ما رجعش':'')+(noVidCount?' · '+ar(noVidCount)+' فيديو مش في النسخة':''));
 }
 function kPickBackup(){
   const inp=document.createElement('input');inp.type='file';inp.accept='.konnasha,.json,application/json,application/octet-stream';inp.hidden=true;document.body.append(inp);
@@ -3414,9 +3447,9 @@ function kPickBackup(){
   };inp.click();
 }
 function kSettings(){
-  openSheet(sheetHead('إعدادات السوانح','خواطرك ومرفقاتك على جهازك.')+'<button class="set-row" id="kExport" type="button"><span class="sr-l">' + (kv.header?'صدّر نسخة مشفّرة':'صدّر نسخة كاملة') + '</span></button>' + (kv.header?'<button class="set-row" id="kExportPlain" type="button">صدّر نسخة من غير تشفير</button>':'') + '<button class="set-row" id="kImport" type="button">استورد نسخة خواطر</button><div class="area-note k-settings-line">استورد نسخة صدّرتها من السوانح. الاستيراد بيضيف الخواطر والمجلدات من غير ما يمسح الموجود.</div><div class="nf-label">السمة</div><div class="k-themes" id="kThemes"></div><button class="set-row" id="kBgRow" type="button">خلفية التطبيق</button><button class="set-row" id="kListRow" type="button">شكل القايمة</button><button class="set-row" id="kArchRow" type="button">الأرشيف</button><button class="set-row" id="kTrashRow" type="button">السلة</button><button class="set-row" id="kReminder" type="button">تذكير الكتابة</button><button class="set-row" id="kvSettings" type="button">حماية السوانح</button><button class="set-row" id="kAbout" type="button">حول السوانح</button>',sh=>{
-    $('#kExport',sh).onclick=()=>kExport();$('#kImport',sh).onclick=kPickBackup;
-    if(kv.header)$('#kExportPlain',sh).onclick=()=>confirmSheet('تنزّل نسخة من غير تشفير؟','الملف هيبقى فيه النص والصور والصوت والفيديو من غير رمز. خليه في مكان آمن.','نزّل نسخة من غير تشفير',()=>kExport(true));
+  openSheet(sheetHead('إعدادات السوانح','خواطرك ومرفقاتك على جهازك.')+'<button class="set-row" id="kExport" type="button"><span class="sr-l">' + (kv.header?'صدّر نسخة مشفّرة':'صدّر نسخة') + '</span><span class="sr-r">من غير فيديوهات</span></button><div class="area-note k-settings-line" id="kNoVideoNote">النسخة دي مش فيها الفيديوهات. لو مسحت التطبيق أو نقلت لجهاز تاني، الفيديوهات مش هترجع معاها. النص والصور والصوت والرسم بينزلوا كلهم.</div><button class="set-row" id="kExportFull" type="button"><span class="sr-l">نسخة بالفيديوهات كمان</span></button><div class="area-note k-settings-line">بتشمل الفيديوهات، فالملف ممكن يبقى كبير جدًا وممكن التصدير يهنج لو الفيديوهات كتير.</div>' + (kv.header?'<button class="set-row" id="kExportPlain" type="button">صدّر نسخة من غير تشفير</button>':'') + '<button class="set-row" id="kImport" type="button">استورد نسخة خواطر</button><div class="area-note k-settings-line">استورد نسخة صدّرتها من السوانح. الاستيراد بيضيف الخواطر والمجلدات من غير ما يمسح الموجود.</div><div class="nf-label">السمة</div><div class="k-themes" id="kThemes"></div><button class="set-row" id="kBgRow" type="button">خلفية التطبيق</button><button class="set-row" id="kListRow" type="button">شكل القايمة</button><button class="set-row" id="kArchRow" type="button">الأرشيف</button><button class="set-row" id="kTrashRow" type="button">السلة</button><button class="set-row" id="kReminder" type="button">تذكير الكتابة</button><button class="set-row" id="kvSettings" type="button">حماية السوانح</button><button class="set-row" id="kAbout" type="button">حول السوانح</button>',sh=>{
+    $('#kExport',sh).onclick=()=>kExport();$('#kExportFull',sh).onclick=()=>confirmSheet('هتنزل النسخة الخفيفة الأول؟','الأولى خفيفة من غير فيديوهات — دي اللي بتضمن إن الكلام والصور والصوت يرجعوا. بعدها نسألك لو عايز نسخة بالفيديوهات كمان، وممكن تبقى كبيرة جدًا أو التصدير يهنج.','نزّل النسخة الخفيفة',()=>kExportVideoStep());$('#kImport',sh).onclick=kPickBackup;
+    if(kv.header)$('#kExportPlain',sh).onclick=()=>confirmSheet('تنزّل نسخة من غير تشفير؟','الملف هيبقى فيه النص والصور والصوت والرسم من غير رمز، والفيديوهات مش هتنزل فيه. خليه في مكان آمن.','نزّل نسخة من غير تشفير',()=>kExport(true));
     $('#kvSettings',sh).onclick=kvSettings;
     const rb=$('#kReminder',sh);if(rb)rb.onclick=kRemSheet;
     $('#kAbout',sh).onclick=()=>openSheet(sheetHead('حول السوانح','دفتر للخواطر')+'<section class="about-block"><h3>تطوير</h3><div>العبد الفقير إلى الله أحمد حشمت<br>غفر الله له ولوالديه وهداهم وغفر لهم ورحمهم</div></section><button class="chip" id="kAboutBack" type="button">رجوع</button>',a=>{$('#kAboutBack',a).onclick=kSettings;});
@@ -3787,7 +3820,7 @@ function kDateLine(){
 function kBoot(unlocked){
   if(!unlocked)S=load();document.documentElement.dataset.theme=S.settings.theme;Object.entries(FONTS).forEach(([id,f])=>{const o=el('option');o.value=id;o.textContent=f.name;$('#edFont').append(o);});
   initInk();kBindEditor();kDateLine();renderEntries();kPinsPaint();try{kRemPush();}catch(e){}getBlob('custombg').then(x=>{if(typeof x==='string')customBg=x;});
-  $('[data-open-settings]').onclick=kSettings;$('#kSearch').onclick=kFind;{const _pb=$('#kPins');if(_pb)_pb.onclick=kPinMenu;}$('#scrim').onclick=closeSheet;$('#saveWarnExport').onclick=kExport;
+  $('[data-open-settings]').onclick=kSettings;$('#kSearch').onclick=kFind;{const _pb=$('#kPins');if(_pb)_pb.onclick=kPinMenu;}$('#scrim').onclick=closeSheet;$('#saveWarnExport').onclick=()=>kExport();
   if(!Array.isArray(S.pins))S.pins=[];
   document.addEventListener('click',e=>{const img=e.target.closest?.('img.eb-inline');if(img&&ed.entry){e.preventDefault();inlineImgSheet(img);}});
   $('#edFsDown').onclick=()=>bumpEntryFs(-1);$('#edFsUp').onclick=()=>bumpEntryFs(1);$('#edInlineImg').onclick=insertInlineImage;
@@ -3887,13 +3920,8 @@ function kCardCanvas(en){
   const g=c.getContext('2d');
   g.fillStyle='#F2EBDE';g.fillRect(0,0,W,H);
   g.direction='rtl';g.textAlign='right';
-  /* العلامة */
-  g.fillStyle='#5A6A4E';g.font='700 42px Amiri, serif';
-  g.fillText('السوانح',W-pad,pad+34);
-  g.fillStyle='rgba(90,106,78,.5)';g.font='400 26px Amiri, serif';
-  g.fillText('خواطر',W-pad-124,pad+32);
   /* العنوان */
-  let y=pad+136;
+  let y=pad+56;
   g.fillStyle='#2E2A24';g.font='700 62px Amiri, serif';
   const title=(en.title&&en.title.trim())||titleOf(en)||'';
   let tl=kLines(g,title,inner);
@@ -3923,18 +3951,13 @@ function kCardCanvas(en){
   for(let i=1;i<=rows;i++){const ly=bodyTop+i*LH;g.beginPath();g.moveTo(pad,ly);g.lineTo(W-pad,ly);g.stroke();}
   g.strokeStyle='rgba(170,90,80,.20)';g.lineWidth=2;
   g.beginPath();g.moveTo(W-pad+26,bodyTop);g.lineTo(W-pad+26,bodyBottom);g.stroke();
-  /* علامة خفيفة تملأ الفراغ لو الخاطرة قصيرة */
-  if(lines.length<=4){
-    g.fillStyle='rgba(90,106,78,.09)';g.font='700 130px Amiri, serif';
-    g.fillText('السوانح',W-pad,H-pad-118);
-  }
   /* النص على السطور */
   g.fillStyle='#3A352D';g.font='400 37px Amiri, serif';
   lines.forEach((l,i)=>{if(l)g.fillText(l,W-pad,bodyTop+i*LH+LH-16);});
   /* الفوتر */
   g.strokeStyle='rgba(120,110,90,.32)';g.lineWidth=2;
   g.beginPath();g.moveTo(pad,H-pad-56);g.lineTo(W-pad,H-pad-56);g.stroke();
-  g.fillStyle='rgba(90,106,78,.7)';g.font='400 25px Amiri, serif';
+  g.fillStyle='rgba(90,106,78,.62)';g.font='400 22px Amiri, serif';
   g.fillText('خاطرة من السوانح',W-pad,H-pad-14);
   return c;
 }
@@ -5699,7 +5722,7 @@ setTimeout(kBrowserBanner,2500);
     function drawFooters() {
       for (var fi = 0; fi < pages.length; fi++) {
         var fp = pages[fi];
-        emitLine(fp, PW / 2 + 30, PH - 40, fsPt * 0.5, 'السوانح', shaper, '#8A8078', fo);
+        emitLine(fp, MR, PH - 40, fsPt * 0.46, 'خاطرة من السوانح', shaper, '#8A8078', fo);
         emitLine(fp, ML + 6, PH - 40, fsPt * 0.5, String(fp.__no || (fi + 1)).replace(/[0-9]/g, function (d) { return '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.charAt(+d); }), shaper, '#8A8078', fo);
       }
     }
