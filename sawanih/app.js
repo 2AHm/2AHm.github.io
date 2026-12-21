@@ -4,7 +4,7 @@
 /* ================= أدوات صغيرة ================= */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
-const APP_VER = '2.20';  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
+const APP_VER = '2.21';  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = n => String(n).replace(/[0-9]/g, d => AR[+d]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -984,7 +984,6 @@ document.addEventListener('click', (e) => {
 function hydrateInline(root) {
   if (!root || !root.querySelectorAll) return;
   root.querySelectorAll('img.eb-inline[data-key]').forEach(function (im) {
-    try { if (window.__kmfInlineWrap) window.__kmfInlineWrap(im, root); } catch (e) {}
     if (im.__photoReady) return;
     im.__photoReady = true;
     im.removeAttribute('data-src');
@@ -7179,7 +7178,7 @@ closeEditor = function () {
   };
   var _ce = closeEditor;
   closeEditor = function () {
-    if (fsBox) closeFs(true);
+    try { if (fsBox) closeFs(true); } catch (e) {}
     return _ce.apply(this, arguments);
   };
 
@@ -7590,77 +7589,9 @@ closeEditor = function () {
 })();
 
 /* ============================================================
-   تحكم مباشر في الصورة اللي جوّه الكلام + تراجع/تقدّم ظاهرين
+   تراجع/تقدّم ظاهرين في شريط المحرر
    ============================================================ */
 (function () {
-  var bar = null, cur = null, hideT = 0;
-  function closeBar() {
-    if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
-    bar = null; cur = null;
-    clearTimeout(hideT);
-  }
-  function openBar(im) {
-    closeBar();
-    cur = im;
-    var fr = im.closest('.kif');
-    var host = im.closest('.eb-text, #edText');
-    if (!fr || !host) return;
-    bar = el('div', 'kif-bar');
-    bar.setAttribute('contenteditable', 'false');
-    function chip(label, fn, on) {
-      var b = el('button', 'kif-chip' + (on ? ' on' : ''), label);
-      b.type = 'button';
-      b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); fn(); });
-      bar.appendChild(b);
-      return b;
-    }
-    function setW(v) {
-      fr.setAttribute('data-w', String(v));
-      fr.style.width = v + '%';
-      im.setAttribute('data-w', String(v));
-      host.dispatchEvent(new Event('input', { bubbles: true }));
-      try { flushSave(); } catch (e) {}
-      Array.prototype.forEach.call(bar.querySelectorAll('.kif-chip[data-w]'), function (b) {
-        b.classList.toggle('on', +b.getAttribute('data-w') === v);
-      });
-    }
-    var cw = +(fr.getAttribute('data-w') || 45);
-    [[25, 'صغيرة'], [45, 'وسط'], [70, 'كبيرة'], [100, 'عريضة']].forEach(function (p) {
-      var b = chip(p[1], function () { setW(p[0]); }, Math.abs(cw - p[0]) < 1);
-      b.setAttribute('data-w', String(p[0]));
-    });
-    chip('تعديل', function () { var t = im; closeBar(); try { inlineImgSheet(t); } catch (e) {} });
-    chip('حذف', function () {
-      var t = im;
-      closeBar();
-      try { undoPush('حذف صورة'); } catch (e) {}
-      var f = t.closest('.kif');
-      if (f && f.parentNode) f.parentNode.removeChild(f); else t.remove();
-      host.dispatchEvent(new Event('input', { bubbles: true }));
-      try { flushSave(); } catch (e) {}
-    });
-    document.body.appendChild(bar);
-    var r = fr.getBoundingClientRect();
-    var top = window.scrollY + r.bottom + 8;
-    var left = Math.min(Math.max(8, window.scrollX + r.left), window.scrollX + window.innerWidth - 250);
-    bar.style.top = Math.round(top) + 'px';
-    bar.style.left = Math.round(left) + 'px';
-    clearTimeout(hideT);
-    hideT = setTimeout(closeBar, 6000);
-  }
-  document.addEventListener('click', function (e) {
-    var im = e.target && e.target.closest ? e.target.closest('.kif img.eb-inline, .kif') : null;
-    if (im && im.tagName !== 'IMG') im = im.querySelector('img.eb-inline') || im;
-    if (im && document.getElementById('editor').classList.contains('on')) {
-      e.preventDefault(); e.stopPropagation();
-      openBar(im);
-      return;
-    }
-    if (bar && !(e.target.closest && e.target.closest('.kif-bar'))) closeBar();
-  }, true);
-  window.addEventListener('scroll', function () { if (bar) closeBar(); }, { passive: true });
-
-  /* تراجع / تقدّم في شريط المحرر */
   function wireUndo() {
     var u = document.getElementById('edUndo'), r = document.getElementById('edRedo');
     if (!u || !r || u.__w) return;
