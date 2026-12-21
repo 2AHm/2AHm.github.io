@@ -21536,16 +21536,49 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else boot();
 
 
-/* تثبيت التطبيق والعمل من غير نت */
+/* تثبيت التطبيق والعمل من غير نت + تحديث تلقائي */
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-  window.addEventListener('load', function () {
-    /* updateViaCache:'none': ملف الـsw بيتجاب من الشبكة في كل فحص تحديث،
-       مش من كاش المتصفح (GitHub Pages بيحط max-age=١٠ دقايق على كل حاجة) */
-    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(function () {});
-  });
+  (function () {
+    /* أول تثبيت مش تحديث: لو مكنش فيه controller قبل كده منعملش reload */
+    var hadController = !!navigator.serviceWorker.controller;
+    var reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadController || reloading) return;
+      reloading = true;
+      try { sessionStorage.setItem('rafiq-updated', '1'); } catch (e) {}
+      location.reload();
+    });
+    window.addEventListener('load', function () {
+      /* updateViaCache:'none': ملف الـsw بيتجاب من الشبكة في كل فحص تحديث،
+         مش من كاش المتصفح (GitHub Pages بيحط max-age?١٠ دقايق على كل حاجة) */
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        var last = 0;
+        var check = function (force) {
+          var now = Date.now();
+          if (!force && now - last < 20000) return;
+          last = now;
+          try { reg.update(); } catch (e) {}
+        };
+        check(true);
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible') check(false);
+        });
+        window.addEventListener('focus', function () { check(false); });
+        window.addEventListener('pageshow', function () { check(false); });
+      }).catch(function () {});
+    });
+  })();
 }
 
 try { adoptFirstUse(); } catch (e) {}
+
+/* لو الصفحة اتعملها reload بسبب تحديث، نقول «تم التحديث» مرة واحدة بهدوء */
+try {
+  if (sessionStorage.getItem('rafiq-updated')) {
+    sessionStorage.removeItem('rafiq-updated');
+    setTimeout(function () { try { if (typeof toast === 'function') toast('تم التحديث'); } catch (e) {} }, 1500);
+  }
+} catch (e) {}
 
 function whenDomReady(fn) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true });

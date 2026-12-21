@@ -4,7 +4,7 @@
    الـ sw.js اتغير: بيعمل كاش جديد باسم البيلد الجديد ويجهّز فيه الصفحة.
    الملفات التقيلة (النص، التفسير، رياض، الاقتباسات، الخطوط) ليها كاش ثابت
    مش بيتمسح مع كل بيلد، وبتتحدث في الخلفية بهدوء. */
-const CACHE = 'rafiq-e4002845';
+const CACHE = 'rafiq-c677e1c4';
 const DATA = 'rafiq-data'; /* ثابت: المحتوى بيتحدّث ملف ملف، مش بكاش جديد */
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './icon-180.png'];
 /* نص المصحف وبنك الاقتباسات محتاجينهم من أول فتحة، فبنحفظهم مع التثبيت.
@@ -28,7 +28,16 @@ self.addEventListener('activate', (e) => {
         .filter((k) => /^rafiq-(?:data-)?[0-9a-f]{8}$/.test(k) && k !== CACHE && k !== DATA)
         .map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+      .then((cs) => { cs.forEach((c) => { try { c.postMessage({ type: 'rafiq-sw-updated', cache: CACHE }); } catch (e) {} }); })
   );
+});
+
+/* الصفحة تسأل عن النسخة اللي شغالة */
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'rafiq-sw-version' && e.source) {
+    try { e.source.postMessage({ type: 'rafiq-sw-version', cache: CACHE }); } catch (err) {}
+  }
 });
 
 function isData(url) {
@@ -48,19 +57,33 @@ self.addEventListener('fetch', (e) => {
      الصفحة من الكاش بدل ما الملف يتنزّل. */
   if (req.mode === 'navigate' && /\.(apk|zip|pdf)$/i.test(url.pathname)) return;
 
-  /* الصفحة: من الكاش على طول، ولو مفيش كاش (أول مرة) من الشبكة */
+  /* الصفحة: الشبكة الأول (عشان النسخة الجديدة توصل من غير مسح يدوي)،
+     ولو الشبكة بطّلت أو فشلت بنرجع للكاش. مهلة قصيرة عشان الفتح مايعلقش. */
   if (req.mode === 'navigate') {
-    e.respondWith(
-      caches.open(CACHE).then((c) =>
-        c.match(req).then((m) => m || c.match('./index.html')).then((m) => {
-          if (m) return m;
-          return fetch(req, { cache: 'reload' }).then((res) => {
-            if (res && res.ok) c.put(req, res.clone());
-            return res;
+    e.respondWith((function () {
+      var net = new Promise(function (resolve) {
+        var done = false;
+        var t = setTimeout(function () { if (!done) { done = true; resolve(null); } }, 2500);
+        fetch(req, { cache: 'no-store' }).then(function (res) {
+          if (done) return;
+          done = true; clearTimeout(t); resolve(res && res.ok ? res : null);
+        }).catch(function () { if (!done) { done = true; clearTimeout(t); resolve(null); } });
+      });
+      return net.then(function (fresh) {
+        if (fresh) {
+          return caches.open(CACHE).then(function (c) {
+            try { c.put('./index.html', fresh.clone()); } catch (err) {}
+            return fresh;
           });
-        })
-      ).catch(() => fetch(req))
-    );
+        }
+        return caches.open(CACHE).then(function (c) {
+          return c.match(req).then(function (m) { return m || c.match('./index.html'); }).then(function (m) {
+            if (m) return m;
+            return fetch(req, { cache: 'reload' });
+          });
+        });
+      });
+    })());
     return;
   }
 
