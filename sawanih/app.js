@@ -4,7 +4,7 @@
 /* ================= أدوات صغيرة ================= */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
-const APP_VER = '2.40';
+const APP_VER = '2.43';
 try{window.APP_VER = APP_VER;}catch(e){}  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = n => String(n).replace(/[0-9]/g, d => AR[+d]);

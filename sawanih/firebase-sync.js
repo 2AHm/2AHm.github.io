@@ -229,42 +229,19 @@
 
   /* كتابة خاطرة واحدة داخل transaction: بنقرا نسخة السحابة الأول.
      لو السحابة أحدث من اللي معانا → بنرفض الكتابة (نسخة قديمة متأخرة ما تمسحش الأحدث). */
-  function putGuarded(col, n) {
-    var ref = col.doc(String(n.id));
-    return db.runTransaction(function (tx) {
-      return tx.get(ref).then(function (snap) {
-        var cur = (snap && snap.exists) ? (snap.data() || {}) : null;
-        if (cur && noteTs(cur) > noteTs(n)) return { skipped: 1 };
-        tx.set(ref, n, { merge: true });
-        return { wrote: 1 };
-      });
+  var TX_FALLBACK = { unavailable: 1, aborted: 1, unimplemented: 1, 'failed-precondition': 1, 'deadline-exceeded': 1, internal: 1, cancelled: 1, unknown: 1 };
+  /* الكتابة كلها one-shot: set/delete عاديين — نفس مسار القراءة اللي شغال.
+     حماية «الأحدث يكسب» بقت في قواعد Firestore (rules) مش في transaction،
+     لأن معاملات Firestore بتمر على قناة Listen وبتعلق على شبكات الموبايل. */
+  /* الكتابة one-shot (set/delete) مع فحص إصدار من السيرفر قبلها:
+     بنقرا المستندات مرة واحدة (نفس مسار القراءة الشغال)، وبعدين بنكتب اللي أحدث بس. */
+  function serverMap(col) {
+    return col.get({ source: 'server' }).catch(function () { return col.get(); }).then(function (snap) {
+      var map = {};
+      snap.forEach(function (d) { map[d.id] = d.data() || {}; });
+      return map;
     });
   }
-  /* حذف داخل transaction: لو الخاطرة في السحابة أحدث من وقت الحذف، بنرفض الحذف */
-  function delGuarded(col, id, at) {
-    var ref = col.doc(String(id));
-    return db.runTransaction(function (tx) {
-      return tx.get(ref).then(function (snap) {
-        if (!snap || !snap.exists) return { gone: 1 };
-        var cur = snap.data() || {};
-        if (noteTs(cur) > (+at || 0)) return { kept: 1 };
-        tx.delete(ref);
-        return { deleted: 1 };
-      });
-    });
-  }
-  function setMetaGuarded(metaDoc, at) {
-    var ref = root().collection('meta').doc('state');
-    return db.runTransaction(function (tx) {
-      return tx.get(ref).then(function (snap) {
-        var cur = (snap && snap.exists) ? (snap.data() || {}) : {};
-        if ((+cur.at || 0) > (+at || 0)) return { skipped: 1 };
-        tx.set(ref, metaDoc, { merge: true });
-        return { wrote: 1 };
-      });
-    });
-  }
-
   /* طابور كتابة واحد: مفيش كتابة تبدأ قبل ما اللي قبلها تحسم فعليًا
      (حتى لو الواجهة حرّرت نفسها بعد مهلة) */
   var pushChain = Promise.resolve();
@@ -274,22 +251,44 @@
     var col = root().collection('khawatir');
     var myAt = +p.at || Date.now();
     var raw = pushChain.then(function () {
-      var chain = Promise.resolve(), stats = { wrote: 0, skipped: 0, deleted: 0, kept: 0 };
-      (p.notes || []).forEach(function (n) {
-        chain = chain.then(function () {
-          return putGuarded(col, n).then(function (r) { stats.wrote += r.wrote || 0; stats.skipped += r.skipped || 0; });
+      var stats = { wrote: 0, skipped: 0, deleted: 0, kept: 0, failed: 0, codes: [] };
+      function noteFail(e) {
+        var c = (e && e.code) || (e && e.message) || 'error';
+        if (c === 'permission-denied') { stats.skipped++; return; }
+        stats.failed++;
+        if (stats.codes.indexOf(c) < 0) stats.codes.push(c);
+      }
+      return serverMap(col).then(function (cur) {
+        var chain = Promise.resolve();
+        (p.notes || []).forEach(function (n) {
+          chain = chain.then(function () {
+            var c = cur[String(n.id)];
+            if (c && noteTs(c) > noteTs(n)) { stats.skipped++; return; }   /* السحابة أحدث → نسيبها */
+            var doc = Object.assign({}, n, { deleted: false, deletedAt: null });
+            return col.doc(String(n.id)).set(doc, { merge: true }).then(function () { stats.wrote++; }).catch(noteFail);
+          });
         });
-      });
-      Object.keys(p.tomb || {}).forEach(function (id) {
-        chain = chain.then(function () {
-          return delGuarded(col, id, p.tomb[id]).then(function (r) { stats.deleted += r.deleted || 0; stats.kept += r.kept || 0; });
+        Object.keys(p.tomb || {}).forEach(function (id) {
+          chain = chain.then(function () {
+            var at = +p.tomb[id] || Date.now();
+            var c = cur[String(id)];
+            if (c && noteTs(c) > at) { stats.kept++; return; }   /* الخاطرة أحدث من الحذف → منمسحهاش */
+            /* حذف ناعم: الحذف بقى update، فالقاعدة تقدر تقارن الوقت وتمنع أي حذف أقدم */
+            return col.doc(String(id)).set({ deleted: true, deletedAt: at, updated: at }, { merge: true })
+              .then(function () { stats.deleted++; }).catch(noteFail);
+          });
         });
-      });
-      return chain.then(function () {
+        return chain;
+      }).then(function () {
         var metaDoc = { folders: p.folders || [], tomb: p.tomb || {}, at: myAt, by: p.by || '' };
         if (p.settings) { metaDoc.settings = p.settings; metaDoc.settingsAt = p.settingsAt || myAt; }
         if (p.pins) { metaDoc.pins = p.pins; metaDoc.pinsAt = p.pinsAt || myAt; }
-        return setMetaGuarded(metaDoc, myAt).then(function () { return stats; });
+        var mref = root().collection('meta').doc('state');
+        return mref.get({ source: 'server' }).catch(function () { return mref.get(); }).then(function (ms) {
+          var m = (ms && ms.exists) ? (ms.data() || {}) : {};
+          if ((+m.at || 0) > myAt) { stats.skipped++; return stats; }   /* نسخة meta أحدث → منكتبش */
+          return mref.set(metaDoc, { merge: true }).then(function () { stats.wrote++; return stats; }).catch(function (e) { noteFail(e); return stats; });
+        });
       });
     });
     /* الطابور بيستنى الحسم الحقيقي، لكن اللي بينادي عليه بياخد مهلة */

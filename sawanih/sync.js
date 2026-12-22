@@ -206,8 +206,13 @@
         }
       } else w = l || r;
       if (!w) return;
+      /* الحذف الناعم: أي خاطرة عليها deleted بتتحول لتومبستون محلي وتختفي */
+      if (w.deleted === true) {
+        tomb[id] = Math.max(tomb[id] || 0, +(w.deletedAt || itemTs(w)) || nowMs());
+        removed.push(id); return;
+      }
       var t = +(tomb[id] || 0);
-      if ((t && t >= itemTs(w)) || w.deletedAt) { removed.push(id); return; }
+      if (t && t >= itemTs(w)) { removed.push(id); return; }
       out.push(w);
     });
     return { items: out, removed: removed, conflicts: conflicts, copies: copies };
@@ -235,11 +240,19 @@
     var base = rd(K.base, {}) || {};
     /* المجلدات: مالهاش updatedAt من التطبيق، فبنختمها لما الاسم يتغير */
     var fb = rd(K.fbase, {}) || {};
+    var fat = rd('sawanih.sync.foldAt', {}) || {};
     var stamped = false;
     (local.folders || []).forEach(function (f) {
       if (!f || !f.id) return;
-      if (Object.prototype.hasOwnProperty.call(fb, f.id) && fb[f.id] !== folderSig(f)) { f.updatedAt = nowMs(); stamped = true; }
+      if (!Object.prototype.hasOwnProperty.call(fb, f.id)) {
+        /* مجلد جديد على الجهاز ده: وقته = دلوقتي */
+        if (!fat[f.id]) { fat[f.id] = nowMs(); stamped = true; }
+      } else if (fb[f.id] !== folderSig(f)) {
+        fat[f.id] = nowMs(); stamped = true;
+      }
+      if (fat[f.id]) f.updatedAt = fat[f.id];
     });
+    try { wr('sawanih.sync.foldAt', fat); } catch (e) {}
     var notes = mergeList(local.entries, remote.notes, tomb, base);
     var folders = mergeList(local.folders, remote.folders, tomb, base);
     /* بعد الدمج: أي خاطرتين محتواهم متطابق بالحرف بيتجمعوا في واحدة.
@@ -295,7 +308,7 @@
     var localPrefs = { settings: sig(eff) === sig(ls) ? ls : null, pins: sig(effP) === sig(lp) ? lp : null };
     wr(K.pbase, { settings: eff, pins: effP });
     var alive = {};
-    notes.items.concat(folders.items).forEach(function (x) { alive[x.id] = 1; });
+    notes.items.concat(folders.items).forEach(function (x) { if (!x.deleted) alive[x.id] = 1; });
     Object.keys(tomb).forEach(function (id) { if (alive[id]) delete tomb[id]; });
     var baseNext = {};
     notes.items.concat(folders.items).forEach(function (x) { baseNext[x.id] = { h: hash32(bodyOf(x)), t: itemTs(x) }; });
@@ -311,7 +324,7 @@
   }
 
   /* ---------------- التطبيق على حالة التطبيق ---------------- */
-  function applyMerged(m) {
+  function applyMerged(m, atStart) {
     var a = app(); if (!a) return;
     st.applying = true;
     setTimeout(function () { st.applying = false; }, 600);
@@ -324,6 +337,27 @@
     var seen = {};
     entries.forEach(function (e) { seen[e.id] = 1; });
     (snap.entries || []).forEach(function (e) { if (!seen[e.id] && !gone[e.id]) entries.push(e); });
+    /* نفس الحماية للمجلدات: أي مجلد اتعمل بعد ما المزامنة بدأت ما يضيعش */
+    var seenF = {};
+    folders.forEach(function (f) { seenF[f.id] = 1; });
+    (snap.folders || []).forEach(function (f) { if (!seenF[f.id] && !gone[f.id]) folders.push(f); });
+    /* أي تعديل محلي حصل والمزامنة شغالة (بعد ما خدنا الصورة) هو الأحدث — منضيّعوش */
+    var cur = a.snapshot() || {};
+    if (atStart) {
+      var startE = {}, startF = {};
+      (atStart.entries || []).forEach(function (e) { if (e && e.id) startE[e.id] = bodyOf(e); });
+      (atStart.folders || []).forEach(function (f) { if (f && f.id) startF[f.id] = folderSig(f); });
+      entries = entries.map(function (e) {
+        var c = (cur.entries || []).filter(function (x) { return x && x.id === e.id; })[0];
+        if (c && startE[e.id] !== undefined && bodyOf(c) !== startE[e.id]) { st.dirty = true; return c; }
+        return e;
+      });
+      folders = folders.map(function (f) {
+        var c = (cur.folders || []).filter(function (x) { return x && x.id === f.id; })[0];
+        if (c && startF[f.id] !== undefined && folderSig(c) !== startF[f.id]) { st.dirty = true; return c; }
+        return f;
+      });
+    }
     var patch = { entries: entries, folders: folders };
     if (m.localPrefs && m.localPrefs.settings === null && m.prefs && m.prefs.settings) patch.settings = m.prefs.settings;
     if (m.localPrefs && m.localPrefs.pins === null && m.prefs && m.prefs.pins) patch.pins = m.prefs.pins;
@@ -411,7 +445,7 @@
   }
   function remoteSig(remote) {
     return sig({
-      n: ((remote && remote.notes) || []).map(function (x) { return x.id + ':' + hash32(bodyOf(x)); }).sort(),
+      n: ((remote && remote.notes) || []).filter(function (x) { return x && !x.deleted; }).map(function (x) { return x.id + ':' + hash32(bodyOf(x)); }).sort(),
       f: ((remote && remote.folders) || []).map(function (x) { return x.id + ':' + folderSig(x); }).sort(),
       t: Object.keys((remote && remote.tomb) || {}).sort(),
       s: stable(cleanSettings((remote && remote.settings) || {})),
@@ -454,7 +488,8 @@
       /* حماية: مفيش مزامنة تفضل معلقة أكتر من السقف */
       if (st.busy && st.busySince && nowMs() > (st.deadline || (st.busySince + NET_TIMEOUT + 2000))) {
         st.gen = (st.gen || 0) + 1;      /* أي نتيجة جاية من المحاولة القديمة تتلغى */
-        st.busy = false; st.busySince = 0; st.slow = true;
+        st.busy = false; st.busySince = 0; st.slow = true; st.pushError = 'timeout';
+        clearQueue();
         paint();
         scheduleSync(4000);
         return;
@@ -502,11 +537,17 @@
          ده اللي بيمنع الجهازين يفضلوا يبعتوا لبعض في لفة مالهاش آخر */
       if (remoteSig(remote) === mergedSig(m, pushTomb) && (remote && remote.at)) { m.skippedPush = true; return m; }
       lastPushAt = payload.at;
-      return withTimeout(tp.push(payload), Math.max(NET_TIMEOUT, tmo), 'push').then(function () { return m; });
+      return withTimeout(tp.push(payload), Math.max(NET_TIMEOUT, tmo), 'push').then(function (stats) {
+        if (stats && stats.failed) {
+          st.pushError = (stats.codes || []).join(',') || 'error';
+          st.pushFailed = stats.failed;
+        } else { st.pushError = ''; st.pushFailed = 0; }
+        return m;
+      });
     }).then(function (m) {
       if (!m) return { ok: false, reason: 'stale' };
       if (m.dedupeBackup) { try { pushBackupPack(m.dedupeBackup); } catch (e) {} }
-      try { applyMerged(m); }
+      try { applyMerged(m, snap); }
       catch (e) {
         /* لو حصل أي خطأ في التطبيق، نرجّع الحالة زي ما كانت قبل الدمج */
         try {
@@ -529,7 +570,9 @@
         totalSyncs: (prevMeta.totalSyncs || 0) + 1
       });
       clearQueue();
-      st.busy = false; st.busySince = 0; st.retry = 0; st.slow = false; st.dirty = false; lastSyncAt = nowMs(); st.quietUntil = nowMs() + 1500; paint();
+      st.busy = false; st.busySince = 0; st.retry = 0; st.slow = false; st.dirty = false; lastSyncAt = nowMs(); st.quietUntil = nowMs() + 1500;
+      if (!st.pushError) { st.pushFailed = 0; }
+      paint();
       try { startLive(); } catch (e) {}
       if (st.again) { st.again = false; scheduleSync(400); }
       try {
@@ -538,9 +581,10 @@
       } catch (e) {}
       return { ok: true, notes: m.notes.length, folders: m.folders.length, removed: m.removed.length, conflicts: m.conflicts, copies: m.copies || 0 };
     }).catch(function (e) {
-      st.busy = false; st.busySince = 0; paint();
+      st.busy = false; st.busySince = 0; clearQueue(); paint();
       var why2 = String((e && (e.code || e.message)) || e);
-      if (why2 === 'timeout') st.slow = true;
+      if (why2 === 'timeout') { st.slow = true; st.pushError = 'timeout'; }
+      else if (why2 !== 'busy' && why2 !== 'offline' && why2 !== 'signed-out') st.pushError = why2;
       st.lastError = why2 + ((e && e.tag) ? ' · ' + e.tag : '');
       st.lastErrorAt = nowMs();
       /* فشل مؤقت: بنعيد لوحدنا في الخلفية، ومفيش أي رسالة للمستخدم */
@@ -635,6 +679,8 @@
   function stateText() {
     var q = queueLen(), pending = pendingDeleteIds().length, busy = q + pending;
     if (!st.user && !OPT.mock) return 'مفيش حساب';
+    if (st.pushError === 'timeout') return 'الشبكة بطيئة — بنحاول تاني بهدوء';
+    if (st.pushError) return 'السيرفر رفض — ' + st.pushError;
     if (!st.online) return 'مفيش نت — هتتزامن أول ما يرجع';
     if (st.busy) return 'بيحدّث…';
     if (busy) return 'فيه ' + arNum(busy) + ' لسه بترفع';
@@ -718,7 +764,7 @@
       last: rd(K.last, 0) ? new Date(rd(K.last, 0)).toISOString() : '',
       attempts: st.attempts || 0, lastError: st.lastError || '', lastErrorAt: st.lastErrorAt || 0,
       retry: st.retry || 0, queue: queueLen(), pendingDel: pendingDeleteIds().length, dirty: !!st.dirty,
-      notes: (rd(K.meta, {}) || {}).counts || null, images: inf,
+      notes: (rd(K.meta, {}) || {}).counts || null, images: inf, pushError: st.pushError || '', pushFailed: st.pushFailed || 0,
       user: st.user ? (st.user.email || '') : '', uid: st.user ? st.user.uid : ''
     };
     return JSON.stringify(d);
