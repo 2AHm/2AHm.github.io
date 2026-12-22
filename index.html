@@ -79,6 +79,10 @@
   color:var(--ink2); font-size:12.5px; font-family:inherit; white-space:nowrap}
 .proj-chip.on{background:var(--ink); color:var(--bg); border-color:var(--ink)}
 .proj-chip.add{color:var(--accent-ink); border-style:dashed}
+.proj-head{display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; padding:10px 13px; margin:0 0 10px; border:1px solid var(--line); border-radius:14px; background:var(--card); text-align:right; cursor:pointer}
+.proj-head .ph-t{display:block; font-size:14px; color:var(--ink)}
+.proj-head .ph-s{display:block; font-size:12px; color:var(--ink3); margin-top:2px}
+.proj-head .ph-go{flex:none; font-size:12px; color:var(--accent-ink)}
 .pr-batch{font-size:11px; color:var(--ink3); margin:14px 2px 6px}
 .pr-move{display:flex; gap:6px; margin-inline-start:auto}
 .pr-move button{width:28px; height:28px; border-radius:8px; border:1px solid var(--line); background:var(--card);
@@ -2122,6 +2126,7 @@ body.warm-read .crd-here-t{color:#B8A78F}
     </div>
 
     <div class="range-row proj-row" id="projRow"></div>
+    <div id="projHead" hidden></div>
 
     <div class="prod-line" id="prodLine" hidden></div>
 
@@ -2695,7 +2700,7 @@ body.warm-read .crd-here-t{color:#B8A78F}
 /* ================= أدوات صغيرة ================= */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
-const APP_VER = '1.2';  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
+const APP_VER = '1.3';  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = n => String(n).replace(/[0-9]/g, d => AR[+d]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -4149,6 +4154,91 @@ function renderProjects() {
   add.type = 'button';
   add.addEventListener('click', function () { newProjectSheet(); });
   row.appendChild(add);
+  renderProjHead();
+}
+
+function projById(pid) {
+  return projects().filter(function (p) { return p.id === pid; })[0] || null;
+}
+
+/* رأس المشروع: بيبان لما تفتح مشروع، وفيه المكان الوحيد لحذفه.
+   المشروع مش «مجال»، فمكانه هنا — جنب بنوده، مش في الإعدادات. */
+function renderProjHead() {
+  const host = $('#projHead');
+  if (!host) return;
+  host.innerHTML = '';
+  const p = (projSel !== 'all' && projSel !== 'none') ? projById(projSel) : null;
+  if (!p) { host.hidden = true; return; }
+  const all = S.tasks.filter(function (t) { return (t.project || '') === p.id; });
+  const open = all.filter(function (t) { return !t.done; }).length;
+  const sub = all.length
+    ? (ar(open) + ' بند مستني' + (all.length > open ? ' · ' + ar(all.length - open) + ' خلصوا' : ''))
+    : 'مفيش بنود جواه';
+  const b = el('button', 'proj-head',
+    '<span><span class="ph-t">' + esc(p.name) + '</span><span class="ph-s">' + sub + '</span></span>' +
+    '<span class="ph-go">خيارات</span>');
+  b.type = 'button';
+  b.setAttribute('aria-label', 'خيارات المشروع');
+  b.addEventListener('click', function () { projectSheet(p.id); });
+  host.appendChild(b);
+  host.hidden = false;
+}
+
+/* خيارات المشروع: حذف المشروع، ومعاه قرار واضح في بنوده */
+function projectSheet(pid) {
+  const p = projById(pid);
+  if (!p) return;
+  const all = S.tasks.filter(function (t) { return (t.project || '') === p.id; });
+  const open = all.filter(function (t) { return !t.done; }).length;
+  const done = all.length - open;
+  const countTxt = all.length
+    ? (ar(open) + ' بند مستني' + (done ? ' · ' + ar(done) + ' خلصوا' : ''))
+    : 'مفيش بنود جواه';
+  openSheet(
+    sheetHead(p.name, countTxt) +
+    '<div class="sh-sub">' +
+      (all.length
+        ? 'لو شلت المشروع، بنوده هتفضل في مهامي من غير مشروع — مش هتتمسح.'
+        : 'المشروع فاضي، ومش هيتأثر أي حاجة بشيله.') +
+    '</div>' +
+    '<div class="sheet-actions"><button class="btn ghost" id="pjNo">رجوع</button><button class="btn danger" id="pjDel">حذف المشروع</button></div>' +
+    (all.length ? '<button class="t-quiet" id="pjDelAll" type="button">امسح المشروع وبنوده كمان</button>' : ''),
+    function (sh) {
+      $('#pjNo', sh).addEventListener('click', closeSheet);
+      $('#pjDel', sh).addEventListener('click', function () {
+        closeSheet();
+        confirmSheet('تشيل المشروع؟',
+          all.length
+            ? ('«' + p.name + '» هيتشال من الشريط، و' + ar(all.length) + ' بند هيفضلوا في مهامي من غير مشروع.')
+            : ('«' + p.name + '» هيتشال من الشريط.'),
+          'شيل المشروع', function () { deleteProjectNow(p.id, false); });
+      });
+      const da = $('#pjDelAll', sh);
+      if (da) da.addEventListener('click', function () {
+        closeSheet();
+        confirmSheet('تشيل المشروع وبنوده؟',
+          '«' + p.name + '» و' + ar(all.length) + ' بند جواه هيروحوا خالص. مش هينفع ترجّعهم بعد كده.',
+          'امسح الكل', function () { deleteProjectNow(p.id, true); });
+      });
+    }
+  );
+}
+
+function deleteProjectNow(pid, withTasks) {
+  if (!projById(pid)) return false;
+  undoPush(withTasks ? 'حذف مشروع وبنوده' : 'حذف مشروع');
+  if (withTasks) {
+    S.tasks = (S.tasks || []).filter(function (t) { return (t.project || '') !== pid; });
+    if (S.stopwatch && S.stopwatch.id && !(S.tasks || []).some(function (t) { return t.id === S.stopwatch.id; })) S.stopwatch = null;
+  } else {
+    (S.tasks || []).forEach(function (t) { if ((t.project || '') === pid) delete t.project; });
+  }
+  S.projects = projects().filter(function (p) { return p.id !== pid; });
+  if (projSel === pid) projSel = 'all';
+  saveNow();
+  renderTasks(); renderStats();
+  noteSaved(withTasks ? 'المشروع وبنوده اتشالوا' : 'المشروع اتشال', true);
+  return true;
 }
 
 function projTasks(pid) {
@@ -5243,35 +5333,49 @@ function pickPdf() {
 
 async function addPdf(file) {
   toast('بيقرأ الملف…');
+  /* خطوتين منفصلتين: «الملف نفسه مش مقروء» حاجة، و«الملف مقروء بس مساحة
+     الجهاز مش كفاية» حاجة تانية. الخلط بينهم كان بيخلي الواحد يعيد نفس
+     الملف مرات وهو فاكر إن المشكلة فيه، والمشكلة في المساحة. */
+  let buf = null, doc = null;
   try {
     await initPdfEngine();
-    const buf = await file.arrayBuffer();
-    const task = pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)) });
-    const doc = await task.promise;
-    const id = uid();
-    let cover = '';
-    try {
-      const p1 = await doc.getPage(1);
-      const vp = p1.getViewport({ scale: 1 });
-      const scale = 120 / vp.width;
-      const v2 = p1.getViewport({ scale: scale });
-      const c = document.createElement('canvas');
-      c.width = Math.round(v2.width); c.height = Math.round(v2.height);
-      await p1.render({ canvasContext: c.getContext('2d'), viewport: v2 }).promise;
-      cover = c.toDataURL('image/jpeg', 0.7);
-    } catch (e) {}
-    await putBlob('pdf:' + id, buf);
-    booksList().unshift({
-      id: id, name: (file.name || 'كتاب').replace(/\.pdf$/i, ''), pages: doc.numPages,
-      lastPage: 1, cover: cover, size: file.size, addedAt: Date.now(),
-      origin: 'user', book: true
-    });
-    save();
-    renderShelf();
-    toast('بقى على الرفّ · ' + ar(doc.numPages) + ' صفحة');
+    buf = await file.arrayBuffer();
+    doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
   } catch (e) {
     toast('الملف مش مقروء، جرّب PDF تاني');
+    return;
   }
+  const id = uid();
+  let cover = '';
+  try {
+    const p1 = await doc.getPage(1);
+    const vp = p1.getViewport({ scale: 1 });
+    const scale = 120 / vp.width;
+    const v2 = p1.getViewport({ scale: scale });
+    const c = document.createElement('canvas');
+    c.width = Math.round(v2.width); c.height = Math.round(v2.height);
+    await p1.render({ canvasContext: c.getContext('2d'), viewport: v2 }).promise;
+    cover = c.toDataURL('image/jpeg', 0.7);
+  } catch (e) {}
+  try {
+    await putBlob('pdf:' + id, buf);
+  } catch (e) {
+    var bar = $('#saveWarn');
+    if (bar) {
+      bar.querySelector('.sw-txt').textContent = 'مش قادر أحفظ ملف الكتاب — المساحة على الجهاز اتملّت. الكتاب ماتضافش.';
+      bar.classList.add('on');
+    }
+    toast('الكتاب ماتحفظش — المساحة اتملّت');
+    return;
+  }
+  booksList().unshift({
+    id: id, name: (file.name || 'كتاب').replace(/\.pdf$/i, ''), pages: doc.numPages,
+    lastPage: 1, cover: cover, size: file.size, addedAt: Date.now(),
+    origin: 'user', book: true
+  });
+  save();
+  renderShelf();
+  toast('بقى على الرفّ · ' + ar(doc.numPages) + ' صفحة');
 }
 
 /* --- الرفّ --- */
@@ -5340,6 +5444,50 @@ function deleteBookNow(id) {
   return true;
 }
 
+/* الكتاب على الرفّ بس ملفه ضاع: رسالة مفهومة + اختيار الملف تاني */
+function bookMissingSheet(b) {
+  openSheet(
+    sheetHead('ملف الكتاب مش على الجهاز', b.name) +
+    '<div class="sh-sub">الكتاب على الرفّ، لكن ملف الـPDF نفسه مش محفوظ على الجهاز — ' +
+      'غالبًا المساحة اتملّت وقت إضافته، أو اتمسح مع تنضيف المتصفح. اختار نفس الملف من موبايلك ويرجع يفتح عادي.</div>' +
+    '<div class="sheet-actions"><button class="btn ghost" id="bmNo">رجوع</button><button class="btn" id="bmPick">اختار ملف PDF</button></div>',
+    function (sh) {
+      $('#bmNo', sh).addEventListener('click', closeSheet);
+      $('#bmPick', sh).addEventListener('click', function () {
+        const inp = document.createElement('input');
+        inp.type = 'file';
+        inp.accept = 'application/pdf,.pdf';
+        inp.style.display = 'none';
+        document.body.appendChild(inp);
+        inp.addEventListener('change', async function () {
+          const f = inp.files && inp.files[0];
+          inp.remove();
+          if (!f) return;
+          let doc = null;
+          try {
+            const buf = await f.arrayBuffer();
+            await initPdfEngine();
+            doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
+            await putBlob('pdf:' + b.id, buf);
+          } catch (e) {
+            toast('الملف مش مقروء، جرّب PDF تاني');
+            return;
+          }
+          b.pages = doc.numPages;
+          b.size = f.size;
+          if (f.name) b.name = f.name.replace(/\.pdf$/i, '');
+          saveNow();
+          closeSheet();
+          renderShelf();
+          toast('الكتاب رجع مكانه · ' + ar(doc.numPages) + ' صفحة');
+          openReader(b.id, Math.min(b.lastPage || 1, doc.numPages));
+        });
+        inp.click();
+      });
+    }
+  );
+}
+
 /* --- فتح القارئ --- */
 async function openReader(bookId, page) {
   const b = booksList().filter(x => x.id === bookId)[0];
@@ -5355,7 +5503,19 @@ async function openReader(bookId, page) {
   $('#rdTitle').textContent = b.name;
   if (pdfDoc && pdfDoc.__bookId === bookId) { renderPage(page || b.lastPage || 1); return; }
   const data = await getBlob('pdf:' + bookId);
-  if (!data) { toast('ملف الكتاب مش موجود على الجهاز'); return; }
+  if (!data) {
+    /* الكتاب على الرفّ وملفه مش على الجهاز: نقفل القارئ ونقول السبب،
+       ونسيبه يختار نفس الملف تاني بدل ما القارئ يفضل فاضي */
+    openBook = null;
+    try {
+      $('#reader').classList.remove('on');
+      $('#reader').setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+    } catch (e) {}
+    renderShelf();
+    bookMissingSheet(b);
+    return;
+  }
   try {
     const buf = (data instanceof ArrayBuffer) ? data : await new Response(data).arrayBuffer();
     const task = pdfjsLib.getDocument({ data: new Uint8Array(buf) });
@@ -5777,6 +5937,47 @@ async function storeMedia(blob, kind, name) {
   return { id: id, kind: kind, name: name || (kind + '-' + id), mime: mime, size: blob.size, at: Date.now() };
 }
 
+/* المرفق متسجّل في التطبيق، بس محتواه مش على الجهاز: بدل «مش موجود»
+   اللي بتسيب المستخدم واقف، بنقول السبب وبنسيبه يختار الملف تاني —
+   ونرجّعه تحت نفس المعرّف، فالترتيب والتفاصيل زي ما هي. */
+function mediaMissingSheet(m, done) {
+  const nm = mediaLabel(m);
+  openSheet(
+    sheetHead('الملف مش على الجهاز', nm) +
+    '<div class="sh-sub">المرفق ده متسجّل في التطبيق، لكن محتواه نفسه مش محفوظ على الجهاز — ' +
+      'غالبًا المساحة اتملّت وقت إضافته، أو اتمسح مع تنضيف المتصفح. اختار نفس الملف من موبايلك ويرجع مكانه.</div>' +
+    '<div class="sheet-actions"><button class="btn ghost" id="mmNo">رجوع</button><button class="btn" id="mmPick">اختار الملف تاني</button></div>',
+    function (sh) {
+      $('#mmNo', sh).addEventListener('click', closeSheet);
+      $('#mmPick', sh).addEventListener('click', function () {
+        const inp = document.createElement('input');
+        inp.type = 'file';
+        inp.style.display = 'none';
+        document.body.appendChild(inp);
+        inp.addEventListener('change', async function () {
+          const f = inp.files && inp.files[0];
+          inp.remove();
+          if (!f) return;
+          try {
+            await putBlob('media:' + m.id, new Blob([f], { type: f.type || m.mime || 'application/octet-stream' }));
+          } catch (e) {
+            toast('مش قادر أحفظ الملف — المساحة اتملّت');
+            return;
+          }
+          m.mime = f.type || m.mime;
+          m.size = f.size;
+          if (f.name) m.name = f.name;
+          saveNow();
+          closeSheet();
+          toast('الملف رجع مكانه');
+          if (done) { try { done(); } catch (e) {} }
+        });
+        inp.click();
+      });
+    }
+  );
+}
+
 function recSupported() {
   return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined');
 }
@@ -5846,7 +6047,14 @@ function openItemSheet(areaId, itemId) {
     const play = el('button', 'chip', mk === 'voice' ? 'اسمّع' : (mk === 'video' ? 'شوف' : 'افتح'));
     play.addEventListener('click', async () => {
       const b = await getBlob('media:' + m.id);
-      if (!b) { toast('المقطع مش موجود على الجهاز'); return; }
+      if (!b) {
+        /* ملاحظة البند بتتحفظ قبل ما نسيب الشيت، وبعد ما يختار الملف
+           بنفتح التفاصيل تاني — فيلاقي المرفق في مكانه، مش شيت فاضي */
+        const nt = $('#detNote');
+        if (nt) { item.note = (nt.value || '').trim(); saveNow(); }
+        mediaMissingSheet(m, () => openItemSheet(areaId, itemId));
+        return;
+      }
       const url = URL.createObjectURL(b instanceof Blob ? b : new Blob([b], { type: m.mime }));
       const holder = row.querySelector('.det-play');
       holder.innerHTML = '';
@@ -18390,7 +18598,7 @@ function tafSurahReady(s) { return !!(TAF_BY && (TAF_BY[s] || []).length); }
    القاعدة اللي مش بتتكسر: علامة «خلص» مش بتتكتب غير بعد ما نعدّ
    كل ملف في نفس الكاش اللي التطبيق بيقرا منه.
    ============================================================ */
-var OFF = { man: null, running: false, fails: 0, total: 0, done: 0 };
+var OFF = { man: null, running: false, fails: 0, total: 0, done: 0, bad: [] };
 var OFF_KEY = 'rafiq.offline.v';
 var OFF_META = 'rafiq.offline.meta';
 var OFF_CACHE = 'rafiq-data';
@@ -18406,20 +18614,52 @@ function offMb(b) {
 }
 function offTarget() { return caches.open(OFF_CACHE); }
 
-/* ملف موجود في الكاش بتاعنا بالحجم الصح؟ (مش أي كاش تاني) */
+/* المقاس اللي بنتوقّعه للملف: من قايمة المانيفست، إلا لو السيرفر رجّع
+   مقاس تاني بشكل ثابت قبل كده — ساعتها بنسجّل الصح ونمشي بيه.
+   السبب: القايمة بتتولد مع الملفات، ولو ملف اتغيّر بعدها من غير ما القايمة
+   تتحدّث، المقاس القديم بيمنع الملف إنه يتحفظ للأبد، والعداد بيفضل يقول
+   «ناقص ملف» مهما دوست «كمّل التنزيل». */
+var OFF_SZ = 'rafiq.offline.sz';
+function offSzMap() {
+  try { var m = JSON.parse(offLS(OFF_SZ) || '{}'); return (m && typeof m === 'object') ? m : {}; } catch (e) { return {}; }
+}
+function offSzOf(f) {
+  var v = offSzMap()[f.u];
+  return (typeof v === 'number' && v > 0) ? v : f.b;
+}
+function offSzFix(u, b) {
+  try { var m = offSzMap(); m[u] = b; offLS(OFF_SZ, JSON.stringify(m)); } catch (e) {}
+}
+/* ملف موجود في الكاش بتاعنا بالمقاس الصح؟ (مش أي كاش تاني) */
 async function offPresent(cache, f) {
   try {
     var m = await cache.match(f.u);
     if (!m) return false;
     var b = await m.clone().blob();
-    return b.size === f.b;
+    return b.size === offSzOf(f);
   } catch (e) { return false; }
 }
+async function offGet(u) {
+  var res = await fetch(u, { cache: 'reload' });
+  if (!res.ok) throw new Error('http ' + res.status + ' · ' + u);
+  return await res.arrayBuffer();
+}
+/* صفحة خطأ بترجع 200 مش نادرة؛ بنرفضها بدل ما نعتبرها ملف سليم */
+function offIsHtml(buf) {
+  var head = new TextDecoder().decode(buf.slice(0, 120)).toLowerCase();
+  return head.indexOf('<!doctype') === 0 || head.indexOf('<html') === 0;
+}
 async function offFetchOne(cache, f) {
-  var res = await fetch(f.u, { cache: 'reload' });
-  if (!res.ok) throw new Error('http ' + res.status + ' · ' + f.u);
-  var buf = await res.arrayBuffer();
-  if (buf.byteLength !== f.b) throw new Error('size · ' + f.u);
+  var buf = await offGet(f.u);
+  if (buf.byteLength !== offSzOf(f)) {
+    /* مقاس مختلف: يا إما التحميل نفسه ناقص، يا إما القايمة قديمة.
+       بنسأل السيرفر تاني — لو رجّع نفس المقاس مرتين يبقى القايمة هي الغلط،
+       فبناخد المقاس الحقيقي ونكمّل بدل ما التنزيل يقف على الملف ده للأبد. */
+    var again = await offGet(f.u);
+    if (again.byteLength !== buf.byteLength) throw new Error('size · ' + f.u);
+    offSzFix(f.u, buf.byteLength);
+  }
+  if (offIsHtml(buf)) throw new Error('html · ' + f.u);
   if (/\.json$/.test(f.u)) {
     try { JSON.parse(new TextDecoder().decode(buf)); } catch (e) { throw new Error('json · ' + f.u); }
   }
@@ -18450,8 +18690,23 @@ function offGate() {
   var rb = document.getElementById('offRetry');
   if (rb) rb.addEventListener('click', function () { offStart(); });
   var sk = document.getElementById('offSkip');
-  if (sk) sk.addEventListener('click', function () { offHide(); });
+  if (sk) sk.addEventListener('click', function () { offGiveUp(); });
   return g;
+}
+/* فتح التطبيق والناقص لسه ناقص: بنقفل الشاشة وبنكتب إنه شافها، عشان
+   مايتقفلش قدامه كل مرة. الناقص بيفضل ظاهر في الإعدادات › المحتوى على الجهاز،
+   و«نزّل الناقص» بيعيد المحاولة من غير ما يعيد اللي نزل. */
+function offGiveUp() {
+  try {
+    var man = OFF.man || {};
+    var bad = (OFF.bad || []).map(function (f) { return f.u; });
+    offLS(OFF_KEY, String(man.v || '1') + '·partial');
+    offLS(OFF_META, JSON.stringify({
+      v: String(man.v || '1'), total: OFF.bytesDone || 0, count: OFF.countDone || 0,
+      at: Date.now(), bad: bad
+    }));
+  } catch (e) {}
+  offHide();
 }
 function offPaint(done, total, bytes, totalBytes, now) {
   var pct = total ? (done / total) * 100 : 0;
@@ -18489,13 +18744,13 @@ function offLabel(u) {
 async function offEnsure(man) {
   var files = man.files || [];
   var total = files.length;
-  var totalBytes = man.total || files.reduce(function (n, f) { return n + f.b; }, 0);
+  var totalBytes = files.reduce(function (n, f) { return n + offSzOf(f); }, 0);
   var cache = await offTarget();
   var present = [], missing = [];
   for (var i = 0; i < files.length; i++) {
     if (await offPresent(cache, files[i])) present.push(files[i]); else missing.push(files[i]);
   }
-  var bytes = present.reduce(function (n, f) { return n + f.b; }, 0);
+  var bytes = present.reduce(function (n, f) { return n + offSzOf(f); }, 0);
   offPaint(present.length, total, bytes, totalBytes, missing.length ? 'بنكمّل الناقص…' : 'بنشوف اللي موجود…');
 
   /* دورة أولى بـ٣ مسارات، والفشل مش بيوقف الباقي */
@@ -18507,7 +18762,7 @@ async function offEnsure(man) {
         if (await offPresent(cache, f)) { continue; }
         try {
           await offFetchOne(cache, f);
-          bytes += f.b; present.push(f);
+          bytes += offSzOf(f); present.push(f);
           offPaint(present.length, total, bytes, totalBytes, 'بننزّل ' + offLabel(f.u));
         } catch (e) { failed.push(f); }
       }
@@ -18524,7 +18779,7 @@ async function offEnsure(man) {
   var bad = [];
   var have = 0, haveBytes = 0;
   for (var k = 0; k < files.length; k++) {
-    if (await offPresent(cache, files[k])) { have++; haveBytes += files[k].b; } else bad.push(files[k]);
+    if (await offPresent(cache, files[k])) { have++; haveBytes += offSzOf(files[k]); } else bad.push(files[k]);
   }
   offPaint(have, total, haveBytes, totalBytes, bad.length ? 'ناقص ' + ar(bad.length) + ' ملف' : 'خلصنا');
   return { have: have, total: total, bytes: haveBytes, totalBytes: totalBytes, bad: bad };
@@ -18554,8 +18809,15 @@ async function offStart() {
     var res = await offEnsure(OFF.man);
     if (res.bad.length) {
       OFF.fails++;
+      OFF.bad = res.bad;
+      OFF.bytesDone = res.bytes;
+      OFF.countDone = res.have;
+      /* بنقول اسم الملف اللي واقف، مش رقم بس: «ناقص ملف» مش بيقول له يعمل إيه */
+      var names = res.bad.slice(0, 2).map(function (f) { return offLabel(f.u); });
+      var more = res.bad.length > 2 ? (' و' + ar(res.bad.length - 2) + ' كمان') : '';
       if (title) title.textContent = 'التنزيل ناقص';
-      if (sub) sub.textContent = 'ناقص ' + ar(res.bad.length) + ' ملف من ' + ar(res.total) + '. اللي نزل محفوظ، ودوس «كمّل التنزيل».';
+      if (sub) sub.textContent = 'ناقص ' + ar(res.bad.length) + ' ملف من ' + ar(res.total) + ': ' +
+        names.join('، ') + more + '. اللي نزل محفوظ، ودوس «كمّل التنزيل».';
       if (rb) rb.style.display = '';
       if (sk) sk.style.display = OFF.fails >= 2 ? '' : 'none';
       OFF.running = false;
@@ -18580,20 +18842,27 @@ async function offStart() {
 }
 
 /* ---- سطر في الإعدادات: المحفوظ + فحص كل ملف + تنزيل الناقص ---- */
+/* نص واحد للسطر والشيت: الناقص باين من برّه، مش مستخبي ورا «٢٧٧ من ٢٧٨» */
+function offMetaText(meta) {
+  if (!meta) return 'لسه ما نزلش';
+  if (meta.bad && meta.bad.length) return 'ناقص ' + ar(meta.bad.length) + ' ملف';
+  return offMb(meta.total) + ' · ' + ar(meta.count) + ' ملف';
+}
 function offSettingsRow() {
   var host = document.getElementById('s-settings');
   if (!host || document.getElementById('offSetRow')) return;
   var meta = null;
   try { meta = JSON.parse(offLS(OFF_META) || 'null'); } catch (e) { meta = null; }
+  var metaTxt = offMetaText(meta);
   var row = el('button', 'set-row');
   row.id = 'offSetRow';
   row.type = 'button';
   row.innerHTML = '<span class="sr-l">المحتوى على الجهاز</span>' +
-    '<span class="sr-r"><span id="offSetMeta">' + (meta ? offMb(meta.total) + ' · ' + ar(meta.count) + ' ملف' : 'لسه ما نزلش') + '</span></span>';
+    '<span class="sr-r"><span id="offSetMeta">' + metaTxt + '</span></span>';
   row.addEventListener('click', function () {
     openSheet(
       '<h2>المحتوى على الجهاز</h2>' +
-      '<div class="sh-sub" id="offShSub">' + (meta ? offMb(meta.total) + ' · ' + ar(meta.count) + ' ملف' : 'لسه ما نزلش') + ' · بيشتغل من غير نت</div>' +
+      '<div class="sh-sub" id="offShSub">' + metaTxt + ' · بيشتغل من غير نت</div>' +
       '<div class="sheet-actions">' +
         '<button class="btn ghost" id="offCheck">افحص الملفات</button>' +
         '<button class="btn" id="offAgain">نزّل الناقص</button>' +
@@ -18605,7 +18874,8 @@ function offSettingsRow() {
           var out = document.getElementById('offCheckOut');
           if (out) out.textContent = 'بنفحص كل ملف…';
           try {
-            if (!OFF.man) OFF.man = await (await fetch('data/offline.manifest.json')).json();
+            /* reload: القايمة في الكاش ممكن تكون قديمة، والفحص لازم يشوف اللي على السيرفر */
+            OFF.man = await (await fetch('data/offline.manifest.json', { cache: 'reload' })).json();
             var files = OFF.man.files || [];
             var cache = await offTarget();
             var have = 0, bytes = 0, bad = [];
@@ -18613,13 +18883,15 @@ function offSettingsRow() {
               if (await offPresent(cache, files[i])) { have++; bytes += files[i].b; } else bad.push(files[i]);
             }
             if (out) out.textContent = bad.length
-              ? (ar(have) + ' من ' + ar(files.length) + ' ملف موجود · ناقص ' + ar(bad.length) + ' · دوس «نزّل الناقص»')
+              ? (ar(have) + ' من ' + ar(files.length) + ' ملف موجود · ناقص ' + ar(bad.length) + ': ' +
+                 bad.slice(0, 2).map(function (f) { return offLabel(f.u); }).join('، ') +
+                 (bad.length > 2 ? (' و' + ar(bad.length - 2) + ' كمان') : '') + ' · دوس «نزّل الناقص»')
               : ('كل الملفات موجودة وسليمة · ' + ar(have) + ' ملف · ' + offMb(bytes));
             var sh = document.getElementById('offShSub');
             if (sh) sh.textContent = ar(have) + ' من ' + ar(files.length) + ' ملف · ' + offMb(bytes);
             var row2 = document.getElementById('offSetMeta');
             if (row2) row2.textContent = offMb(bytes) + ' · ' + ar(have) + ' من ' + ar(files.length) + ' ملف';
-            if (!bad.length) offLS(OFF_META, JSON.stringify({ v: (OFF.man.v || '1'), total: bytes, count: files.length, at: Date.now() }));
+            offLS(OFF_META, JSON.stringify({ v: (OFF.man.v || '1'), total: bytes, count: have, at: Date.now(), bad: bad.map(function (f) { return f.u; }) }));
           } catch (e) { if (out) out.textContent = 'الفحص محتاج نت أول مرة عشان يجيب القايمة'; }
         });
       }
