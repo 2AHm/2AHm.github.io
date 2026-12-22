@@ -288,3 +288,106 @@ body.k-focus .k-pagechip{opacity:.75}
 .pgc i{display:block;width:13px;height:13px;border-radius:50%}
 .pgc-auto{background:linear-gradient(135deg,var(--card),var(--paper));border-color:var(--line)}
 .pgc-auto::after{content:"A";font-size:12px;color:var(--ink3)}
+
+/* Journal: quiet contrast, a single starting point, and paper without heavy chrome. */
+html[data-theme="day"] {
+  --bg:#F6F0E5; --bg2:#F0E8DC; --card:#FFFCF6; --paper:#FFFCF6;
+  --ink:#332D25; --ink2:#55483C; --ink3:#66584A;
+  --line:#C9BCA8; --line2:#BEAF9A; --rule:#EBE2D3; --rule2:#DFCAB9;
+  --accent:#557060; --accent-ink:#35584A; --accent-btn:#35584A; --accent-soft:#E4EBE0;
+  --journal-action:#35584A; --journal-action-text:#FFFFFF; --journal-seam:#E5DACA;
+  --wk-scrim:rgba(246,240,229,.94);
+}
+html[data-theme="night"] {
+  --bg:#191E19; --bg2:#212822; --card:#222721; --paper:#222721;
+  --ink:#F1EAE0; --ink2:#D6CAB9; --ink3:#C3B7A5;
+  --line:#566258; --line2:#667266; --rule:#3B433A; --rule2:#4E594E;
+  --accent:#9BBCA8; --accent-ink:#9BBCA8; --accent-btn:#536F5E; --accent-soft:#2D3B31;
+  --journal-action:#9BBCA8; --journal-action-text:#18251E; --journal-seam:#3D483F;
+  --wk-scrim:rgba(25,30,25,.94);
+}
+.k-app #s-write {width:100%;max-width:660px;padding-inline:20px}
+.k-app:has(#s-write) {max-width:660px}
+#s-write .top {gap:10px;padding-top:max(26px,env(safe-area-inset-top));padding-bottom:0}
+#s-write .top > div:first-child {min-width:0}
+#s-write .k-brand {gap:8px;margin-bottom:16px;color:var(--ink2);font-size:14px}
+#s-write .k-brand img {width:29px;height:29px;border-radius:8px}
+#s-write .k-top-actions {gap:5px}
+#s-write .k-top-actions .icon-btn {width:44px;height:44px;margin:0;box-shadow:none}
+#s-write #writeTitle {font-family:Amiri,serif;font-size:clamp(34px,7vw,43px);line-height:1.18;font-weight:400;margin:0;padding:0}
+#s-write .screen-sub {font-size:12px;margin-top:4px;color:var(--ink3)}
+#s-write .k-date {margin:6px 0 0;letter-spacing:0}
+#s-write .journal-actions {display:flex;align-items:stretch;gap:8px;margin:21px 0 20px}
+#s-write .journal-actions #newEntry {display:inline-flex;align-items:center;justify-content:center;flex:1;
+  gap:9px;min-height:50px;width:auto;margin:0;padding:9px 15px;border:1px solid transparent;border-radius:13px;
+  background:var(--journal-action,var(--ink));color:var(--journal-action-text,var(--paper));
+  font:600 16px/1.5 'IBM Plex Sans Arabic',sans-serif;box-shadow:none;transition:filter 150ms ease}
+#s-write .journal-actions #newEntry svg {color:inherit;width:20px;height:20px}
+#s-write .journal-actions #newEntry:active {transform:none;filter:brightness(.9);box-shadow:none}
+#s-write .journal-actions #kSearch {flex:0 0 50px;width:50px;height:50px;margin:0;box-shadow:none;border-radius:13px}
+#s-write .nf-nav {margin:0 0 12px;gap:8px}
+#s-write .nf-nav .chip {min-height:38px}
+#s-write .nf-grid {margin:12px 0 26px;gap:11px}
+#s-write .nf-card {padding:12px 12px 11px}
+#s-write .nf-card .nf-name {font-weight:500}
+#s-write .nf-card:not(.has-cover) .nf-more {color:var(--ink2);background:transparent}
+#s-write .nf-card.has-cover .nf-more {color:var(--ink);background:var(--card)}
+#s-write #nfGeneral {margin:17px 0 2px;font-size:17px}
+#s-write .k-sortrow {margin:4px 0 0}
+#s-write .k-sortbtn {min-height:40px}
+#s-write .entries {margin-top:3px;gap:10px}
+#entriesList .ec-card {min-width:0;border:1px solid var(--journal-seam,var(--line));box-shadow:none;margin:0;border-radius:13px;background:var(--paper)}
+#entriesList .ec-card:not(.has-cover)::before,#entriesList .ec-card:not(.has-cover)::after {display:none}
+#entriesList .ec-card:active {transform:none;background-color:var(--bg2)}
+#entriesList .ec-card .lib-num {color:var(--ink3);font-size:12px;letter-spacing:0}
+#entriesList .ec-card .lib-t {font-family:Amiri,serif;font-weight:400;font-size:21px;line-height:1.42;margin-top:5px;overflow-wrap:anywhere}
+body[data-kfs="s"] #entriesList .ec-card .lib-t {font-size:17px}
+body[data-kfs="l"] #entriesList .ec-card .lib-t {font-size:24px}
+#entriesList .ec-snip {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#entriesList .ec-card.k-pinned {border-inline-start:3px solid var(--accent-ink)}
+#entriesList .ec-card.k-colored {box-shadow:inset 3px 0 0 var(--note-color)}
+#entriesList .journal-empty {grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;background:var(--paper);border:1px solid var(--journal-seam,var(--line));border-radius:18px;
+  color:var(--ink3);min-height:186px;padding:22px 14px;margin:0;font-size:14px;line-height:1.65}
+#entriesList .journal-empty .em-title {font:400 clamp(19px,5vw,24px)/1.55 Amiri,serif;margin:0;color:var(--ink)}
+.journal-empty-mark {width:40px;height:40px;margin-bottom:5px;color:var(--accent-ink)}
+
+#editor.on {animation:journal-editor-in 150ms ease-out both}
+@keyframes journal-editor-in {from{opacity:.9}to{opacity:1}}
+#editor .ed-top {padding-top:max(9px,env(safe-area-inset-top));padding-bottom:2px}
+#editor .ed-top .back,#editor #edDelete {min-height:44px}
+#editor .ed-date {font-size:12px}
+#editor .ed-titlebar {border-bottom:0;padding:0 16px 2px}
+#editor .ed-title {font:400 25px/1.5 Amiri,serif;min-height:44px;text-align:start}
+#editor .ed-title:placeholder-shown {direction:rtl;text-align:right}
+#editor .ed-title::placeholder {font:400 14px/1.5 'IBM Plex Sans Arabic',sans-serif;color:var(--ink3)}
+#editor .ed-tools {border-block-end:1px solid var(--journal-seam,var(--line));padding-bottom:3px}
+#editor .ed-tools .tool-main .tb {height:38px;min-width:32px}
+#editor .ed-tools .tool-main .more-btn {min-width:0;white-space:nowrap}
+#editor #pageWrap {border-color:var(--journal-seam,var(--line));border-radius:15px;box-shadow:none}
+#editor .entry-text {font-size:18px;text-align:start}
+#editor .entry-text:empty::before {font-family:'IBM Plex Sans Arabic',sans-serif;font-size:15px}
+#editor .entry-text:empty {direction:rtl}
+#editor.is-blank-sheet :is(#edDelete,#edUndo,#edRedo) {visibility:hidden}
+#s-write :is(button,.ec-card):focus-visible,#editor :is(button,input,select):focus-visible {
+  outline:2px solid var(--accent-ink);outline-offset:2px;
+}
+#editor .entry-text:focus-visible {box-shadow:inset 0 2px var(--accent-ink)}
+@media (min-width:680px) {
+  #s-write .top {padding-top:38px}
+  #s-write .journal-actions #newEntry {flex:none;min-width:174px}
+  #s-write .nf-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+  /* Wider home, but keep the editor's existing tablet canvas width so stored ink doesn't shift. */
+  #editor {box-shadow:0 0 0 100vmax var(--bg);}
+}
+@media (max-width:350px) {
+  #s-write .top {gap:5px}
+  #s-write .k-top-actions {gap:3px}
+  #editor .ed-tools .tool-main {column-gap:1px}
+  #editor .ed-tools .tool-main .tb {min-width:27px;padding-inline:4px}
+  #editor .ed-tools .tool-main .more-btn {padding-inline:6px}
+}
+@media (prefers-reduced-motion:reduce) {
+  #editor.on,#s-write.on {animation:none}
+  #s-write .journal-actions #newEntry {transition:none}
+}

@@ -4,7 +4,7 @@
 /* ================= أدوات صغيرة ================= */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
-const APP_VER = '2.43';
+const APP_VER = '3.0';
 try{window.APP_VER = APP_VER;}catch(e){}  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = n => String(n).replace(/[0-9]/g, d => AR[+d]);
@@ -203,9 +203,14 @@ function renderEntries() {
     return (b.updated||0)-(a.updated||0);
   }));
   if (!entries.length) {
-    const e = el('div', 'empty', writeFolderId
-      ? '<span class="em-title">المجلد لسه فاضي</span>اكتب خاطرة هنا أو انقل واحدة من مكان تاني.'
-      : '<span class="em-title">لسه مفيش خواطر عامة</span>الخواطر اللي من غير مجلد هتلاقيها هنا.');
+    const hasOtherNotes = S.entries.some(en => !en.archived && !en.trashed);
+    const e = el('div', 'empty journal-empty',
+      '<svg class="journal-empty-mark" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M10 10h22a4 4 0 0 1 4 4v22H14a4 4 0 0 1-4-4zM15 36v-2a4 4 0 0 1 4-4h17M19 17h10m-10 6h7" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/><path d="M39 6v8m-4-4h8" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/></svg>' +
+      (writeFolderId
+        ? '<span class="em-title">المجلد لسه فاضي</span>ممكن تبدأ بخاطرة هنا.'
+        : hasOtherNotes
+        ? '<span class="em-title">لسه مفيش خواطر هنا</span>الخواطر اللي من غير مجلد هتلاقيها هنا.'
+        : '<span class="em-title">مكان للكلام اللي ييجي على بالك</span>سطر واحد يكفي.'));
     list.appendChild(e);
     return;
   }
@@ -215,13 +220,16 @@ function renderEntries() {
     card.tabIndex = 0;
     card.dataset.id = en.id;
     const meta = [];
-    if (en.audio) meta.push('تسجيل صوتي');
-    try { if ((entryBlocks(en) || []).some(function (b) { return b && b.kind === 'video'; })) meta.push('فيديو'); } catch (e) {}
+    const blocks = entryBlocks(en) || [];
+    if (en.audio || blocks.some(b => b && b.t === 'voice')) meta.push('تسجيل صوتي');
+    if (blocks.some(b => b && b.kind === 'video')) meta.push('فيديو');
+    if (blocks.some(b => b && (b.kind === 'photo' || (b.t === 'text' && /<img[\s>]/i.test(b.v || ''))))) meta.push('صورة');
     if (en.hasInk) meta.push('بخطك');
+    const preview = snippetOf(en);
     card.innerHTML =
       '<div class="lib-num">' + esc(fmtDate(en.updated)) + '</div>' +
       '<div class="lib-t" dir="auto">' + esc(titleOf(en)) + '</div>' +
-      (snippetOf(en) ? '<div class="ec-snip" dir="auto">' + esc(snippetOf(en)) + '</div>' : '') +
+      (preview ? '<div class="ec-snip" dir="auto">' + esc(preview) + '</div>' : '') +
       (meta.length ? '<div class="lib-meta">' + meta.map(m => '<span>' + esc(m) + '</span>').join('<i></i>') + '</div>' : '');
     card.addEventListener('click', () => openEditor(en.id));
     card.addEventListener('keydown', ev => { if (ev.target === card && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); openEditor(en.id); } });
@@ -309,26 +317,102 @@ function entryPlain(en) {
     return (d.textContent || '').trim();
   }).filter(Boolean).join(' ');
 }
-function newEntry() {
+function blankEntry() {
   const en = {
     id: uid(), html: '', plain: '', created: Date.now(), updated: Date.now(),
     font: S.settings.entryFont, page: S.settings.pageStyle, audio: false, hasInk: false,
     blocks: [{ t: 'text', v: '' }]
   };
   if (noteFolder(writeFolderId)) en.folderId = writeFolderId;
+  return en;
+}
+function newEntry() {
+  const en = blankEntry();
   S.entries.unshift(en);
   save();
   openEditor(en.id);
 }
 
+// A blank sheet is UI state, not a note. Register it once at the first real edit;
+// the existing editor/media handler performs the corresponding save.
+let quickDraft = null, quickOrigin = null, quickReturn = null, quickTitleFlush = null;
+const quickMediaPending = new Map();
+function openQuickEntry() {
+  if (ed.entry) return;
+  quickReturn = document.activeElement;
+  quickDraft = quickOrigin = blankEntry();
+  openEditor(quickDraft.id);
+}
+function registerQuickEntry(en = ed.entry) {
+  if (!quickDraft || en !== quickDraft || ed.entry !== en) return;
+  if (!noteFolder(en.folderId)) delete en.folderId;
+  S.entries.unshift(en);
+  quickDraft = null;
+  $('#editor').classList.remove('is-blank-sheet');
+}
+function quickTextInput(e) {
+  if (!quickDraft || e.isComposing) return;
+  const host = e.target.closest('#edText, .eb-text');
+  if (host && (host.textContent.replace(/[\s\u200b\ufeff]/g, '') || host.querySelector('img.eb-inline, .k-todo'))) registerQuickEntry();
+}
+/* ===== قوالب في الورقة الفاضية ===== */
+const K_TPLS=[
+  {id:'diary',name:'يوميات',html:'<h3>النهارده</h3><p><br></p><h3>اللي شغل بالي</h3><p><br></p><h3>شاكر له</h3><p><br></p>'},
+  {id:'video',name:'أفكار فيديو',html:'<h3>الفكرة</h3><p><br></p><h3>مثال</h3><p><br></p><h3>سؤال</h3><p><br></p>'}
+];
+function kTplRender(){
+  const host=document.getElementById('kTpl'); if(!host) return;
+  const txt=$('#edText');
+  const busy=txt && ((txt.textContent||'').replace(/[\s\u200b\ufeff]/g,'')||txt.querySelector('img.eb-inline, .k-todo'));
+  if(busy||!ed.entry){host.hidden=true;host.replaceChildren();return;}
+  host.hidden=false;
+  host.innerHTML='<span class="k-tpl-l">ابدأ من قالب</span><div class="k-tpl-row">'+K_TPLS.map(t=>'<button class="chip" type="button" data-t="'+t.id+'">'+t.name+'</button>').join('')+'</div>';
+  host.querySelectorAll('.chip').forEach(b=>{b.onclick=()=>kApplyTpl(b.getAttribute('data-t'));});
+}
+function kApplyTpl(id){
+  const t=K_TPLS.filter(x=>x.id===id)[0]; if(!t) return;
+  const txt=$('#edText'); if(!txt||!ed.entry) return;
+  if((txt.textContent||'').replace(/[\s\u200b\ufeff]/g,'')||txt.querySelector('img.eb-inline, .k-todo')){toast('القالب بيتحط في ورقة فاضية بس');kTplRender();return;}
+  txt.innerHTML=t.html;
+  txt.dispatchEvent(new Event('input',{bubbles:true}));
+  try{ if(quickDraft) registerQuickEntry(); }catch(e){}
+  kTplRender();
+  const first=txt.querySelector('p');
+  if(first){const r=document.createRange();r.setStart(first,0);r.collapse(true);const sl=getSelection();sl.removeAllRanges();sl.addRange(r);txt.focus();}
+  toast('القالب اتحط');
+}
+function quickMediaTarget() { return quickOrigin && quickOrigin === ed.entry ? quickOrigin : null; }
+function holdQuickMedia(target) {
+  if (!target) return () => {};
+  quickMediaPending.set(target, (quickMediaPending.get(target) || 0) + 1);
+  return () => {
+    const remaining = (quickMediaPending.get(target) || 1) - 1;
+    if (remaining) quickMediaPending.set(target, remaining);
+    else quickMediaPending.delete(target);
+  };
+}
+function quickVisibilityInput() {
+  if (ed.entry !== quickOrigin) return;
+  if (quickTitleFlush) quickTitleFlush();
+  quickTextInput({target:$('#edText')});
+}
+function quickMediaAllowed(target, key) {
+  if (!target || ed.entry === target) return true;
+  if (key) delBlob(key);
+  return false;
+}
+
 function openEditor(id) {
-  const en = S.entries.filter(x => x.id === id)[0];
+  const isDraft = !!quickDraft && quickDraft.id === id;
+  const en = isDraft ? quickDraft : S.entries.filter(x => x.id === id)[0];
   if (!en) return;
   if (!migrateEntry(en)) {
     toast('مش قادر أفتح الخاطرة دي بأمان — سيبتها زي ما هي');
     return;
   }
   ed.id = en.id; ed.entry = en;
+  $('#editor').classList.toggle('is-blank-sheet', isDraft);
+  if (isDraft) $('#editor .ed-scroll').scrollTop = 0;
   const bl = entryBlocks(en);
   const txt = $('#edText');
   txt.innerHTML = (bl && bl[0] && bl[0].v) || '';
@@ -345,13 +429,19 @@ function openEditor(id) {
       let tt = null;
       ti.addEventListener('input', function () {
         clearTimeout(tt);
-        tt = setTimeout(function () {
-          if (!ed.entry) return;
+        const source = ed.entry;
+        const commit = function () {
+          quickTitleFlush = null;
+          if (!source || ed.entry !== source) return;
           const v = (ti.value || '').trim();
-          ed.entry.title = v;
-          ed.entry.titleAuto = false;
+          if (source === quickDraft && !v) return;
+          registerQuickEntry(source);
+          source.title = v;
+          source.titleAuto = false;
           saveNow();
-        }, 350);
+        };
+        if (source === quickOrigin) quickTitleFlush = function () { clearTimeout(tt); commit(); };
+        tt = setTimeout(commit, 350);
       });
       ti.addEventListener('keydown', function (ev) {
         if (ev.key === 'Enter') { ev.preventDefault(); ti.blur(); }
@@ -360,6 +450,7 @@ function openEditor(id) {
   }
   $('#edFont').value = en.font || S.settings.entryFont;
   applyEntryFont();
+  if (en.fs) applyEntryFs();
   applyPage(en.page || S.settings.pageStyle);
   renderAudio(en);
   pen.on = false; syncPenUI();
@@ -367,21 +458,44 @@ function openEditor(id) {
   $('#editor').setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';
   requestAnimationFrame(() => { flushInk(); clearInk(); sizeInk(true); loadInk(en.id); });
-  if (!en.plain) setTimeout(() => txt.focus(), 260);
+  try{ kTplRender(); }catch(e){}
+  if (isDraft) txt.focus({preventScroll:true});
+  else if (!en.plain) setTimeout(() => { if (ed.entry === en) txt.focus(); }, 260);
 }
 
 function closeEditor() {
+  if (quickOrigin && rec && rec.__quickOwner === quickOrigin) {
+    toast(rec.state === 'inactive' ? 'لحظة، التسجيل بيتحفظ' : 'أنهِ التسجيل واحفظه أو الغيه قبل ما ترجع');
+    return;
+  }
+  if (quickMediaPending.has(quickOrigin)) { toast('لحظة، المرفق بيتحفظ'); return; }
+  const returnTo = ed.entry === quickOrigin ? quickReturn : null;
+  if (ed.entry === quickOrigin && quickTitleFlush) quickTitleFlush();
+  if (quickDraft && ed.entry === quickDraft) {
+    quickTextInput({target:$('#edText')});
+    if (quickDraft) {
+      clearTimeout(ed.saveT);
+      ed.id = null;
+      ed.entry = null;
+      $('#edText').replaceChildren();
+      $('#edFlow').replaceChildren();
+    }
+  }
+  quickDraft = quickOrigin = quickReturn = quickTitleFlush = null;
   try { if (window.__kifCommitCap) window.__kifCommitCap(); } catch (e) {}
   flushSave();
   try { if (ed.entry) { ed.entry.plain = entryPlain(ed.entry) || ed.entry.plain; entryTitle(ed.entry); } } catch (e) {}
   try { if (typeof renderEntries === 'function') renderEntries(); } catch (e) {}
-  $('#editor').classList.remove('on');
+  try{ const _tp=document.getElementById('kTpl'); if(_tp){_tp.hidden=true;_tp.replaceChildren();} }catch(e){}
+  $('#editor').classList.remove('on', 'is-blank-sheet');
   $('#editor').setAttribute('aria-hidden', 'true');
   document.body.style.overflow = '';
   pen.on = false; syncPenUI();
   ed.id = null; ed.entry = null;
   renderEntries();
   renderHome();
+  if (returnTo && returnTo.isConnected) returnTo.focus({preventScroll:true});
+  else if (returnTo) $('#newEntry').focus({preventScroll:true});
 }
 
 function scheduleSave() { clearTimeout(ed.saveT); ed.saveT = setTimeout(flushSave, 450); }
@@ -574,6 +688,7 @@ function removeBtn(idx, label, onDone) {
 }
 
 function pickPageBlock() {
+  const target = quickMediaTarget();
   const inp = document.createElement('input');
   inp.type = 'file';
   inp.accept = 'image/*,application/pdf,.txt,.doc,.docx';
@@ -585,6 +700,7 @@ function pickPageBlock() {
     if (!f) return;
     const id = uid();
     const kind = /^image\//.test(f.type) ? 'photo' : 'file';
+    const release = holdQuickMedia(target);
     try {
       await putBlob('emedia:' + id, new Blob([f], { type: f.type || 'application/octet-stream' }));
     } catch (err) {
@@ -592,11 +708,13 @@ function pickPageBlock() {
       if (bar) { bar.querySelector('.sw-txt').textContent = 'مش قادر أحفط الصفحة دي — المساحة على الجهاز اتملّت.'; bar.classList.add('on'); }
       toast('الصفحة ماتحفظتش');
       return;
-    }
+    } finally { release(); }
+    if (!quickMediaAllowed(target, 'emedia:' + id)) return;
     undoPush('إضافة صفحة');
     const bl = entryBlocks(ed.entry);
     bl.push({ t: 'page', key: 'emedia:' + id, kind: kind, name: f.name || '', mime: f.type || '', size: f.size });
     bl.push({ t: 'text', v: '' });
+    registerQuickEntry();
     ed.entry.updated = Date.now();
     saveNow();
     renderFlow();
@@ -801,12 +919,15 @@ function recBegin() {
     return;
   }
   if (!window.MediaRecorder) { toast('التسجيل مش مدعوم على الجهاز ده.'); return; }
+  const target = quickMediaTarget();
   recAskMic({ audio: true }).then(function (stream) {
+    if (!quickMediaAllowed(target)) { stream.getTracks().forEach(t => t.stop()); return; }
     let mime = '';
     if (MediaRecorder.isTypeSupported('audio/webm')) mime = 'audio/webm';
     else if (MediaRecorder.isTypeSupported('audio/mp4')) mime = 'audio/mp4';
     recStream = stream;
     rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    if (target) rec.__quickOwner = target;
     recChunks = []; recDiscard = false;
     rec.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
     rec.onstop = recFinish;
@@ -846,15 +967,18 @@ function recFinish() {
   const dur = (rec && rec.__dur) || recSecs();
   const mime = (rec && rec.mimeType) || 'audio/webm';
   const blob = new Blob(recChunks, { type: mime });
-  const wasDiscard = recDiscard;
+  const wasDiscard = recDiscard, target = (rec && rec.__quickOwner) || null;
   rec = null; recMode = 'idle'; recStart = 0; recPauseTotal = 0; recPauseAt = 0; recDiscard = false;
   recChunks = [];
-  if (wasDiscard) return;
+  if (wasDiscard || !quickMediaAllowed(target)) return;
   if (!ed.entry) { toast('مفيش خاطرة مفتوحة'); return; }
   if (blob.size < 900) { toast('التسجيل قصير جدًا'); return; }
   const recId = uid();
-  putBlob('audio:' + ed.entry.id + ':' + recId, blob).then(function () {
+  const key = 'audio:' + ed.entry.id + ':' + recId, release = holdQuickMedia(target);
+  putBlob(key, blob).then(function () {
+    if (!quickMediaAllowed(target, key)) return;
     undoPush('تسجيل صوتي');
+    registerQuickEntry();
     ed.entry.audio = true;
     const bl = entryBlocks(ed.entry) || (ed.entry.blocks = [{ t: 'text', v: '' }]);
     bl.push({ t: 'voice', rec: recId, dur: dur });
@@ -865,7 +989,7 @@ function recFinish() {
     renderAudio(ed.entry);
     closeSheet();
     noteSaved('التسجيل بقى مع الخاطرة', true);
-  }).catch(function () { toast('مش عارف أحفظ التسجيل'); });
+  }).catch(function () { toast('مش عارف أحفظ التسجيل'); }).finally(release);
 }
 function openRecSheet() {
   if (!ed.entry) return;
@@ -1023,6 +1147,7 @@ function inlineImgSheet(im) {
 }
 
 function insertInlineImage() {
+  const target = quickMediaTarget();
   var host = document.activeElement;
   if (!host || !host.classList || !(host.classList.contains('eb-text') || host.id === 'edText')) {
     host = document.querySelector('#edText');
@@ -1042,7 +1167,9 @@ function insertInlineImage() {
     inp.remove();
     if (!f) return;
     var key = 'emedia:' + uid();
+    const release = holdQuickMedia(target);
     putBlob(key, new Blob([f], { type: f.type || 'image/jpeg' })).then(function () {
+      if (!quickMediaAllowed(target, key)) return;
       var img = document.createElement('img');
       img.className = 'eb-inline';
       img.setAttribute('data-key', key);
@@ -1066,7 +1193,7 @@ function insertInlineImage() {
       toast('الصورة نزلت جوّه الكلام. دوس عليها تغيّر حجمها.');
     }).catch(function () {
       toast('مش عارف أحفظ الصورة — المساحة اتملّت');
-    });
+    }).finally(release);
   });
   inp.click();
 }
@@ -2246,15 +2373,18 @@ function printEntry(entry) {
     var dur = (rec && rec.__dur) || recSecs();
     var mime = (rec && rec.mimeType) || 'audio/webm';
     var blob = new Blob(recChunks, { type: mime });
-    var wasDiscard = recDiscard;
+    const wasDiscard = recDiscard, target = (rec && rec.__quickOwner) || null;
     rec = null; recMode = 'idle'; recStart = 0; recPauseTotal = 0; recPauseAt = 0; recDiscard = false;
     recChunks = [];
-    if (wasDiscard) return;
+    if (wasDiscard || !quickMediaAllowed(target)) return;
     if (!ed.entry) { toast('مفيش خاطرة مفتوحة'); return; }
     if (blob.size < 900) { toast('التسجيل قصير جدًا'); return; }
     var recId = uid();
-    putBlob('audio:' + ed.entry.id + ':' + recId, blob).then(function () {
+    const key = 'audio:' + ed.entry.id + ':' + recId, release = holdQuickMedia(target);
+    putBlob(key, blob).then(function () {
+      if (!quickMediaAllowed(target, key)) return;
       undoPush('تسجيل صوتي');
+      registerQuickEntry();
       ed.entry.audio = true;
       var bl = entryBlocks(ed.entry) || (ed.entry.blocks = [{ t: 'text', v: '' }]);
       var at = -1;
@@ -2267,7 +2397,7 @@ function printEntry(entry) {
       renderFlow();
       renderAudio(ed.entry);
       noteSaved('التسجيل بقى مع الخاطرة', true);
-    }).catch(function () { toast('مش عارف أحفظ التسجيل'); });
+    }).catch(function () { toast('مش عارف أحفظ التسجيل'); }).finally(release);
   };
 
   /* زر المايك في شريط الأدوات: بيحط المربع الصغير جوه الخاطرة */
@@ -2365,6 +2495,7 @@ function printEntry(entry) {
   }
 
   function insertImage(pos) {
+    const target = quickMediaTarget();
     var list = bl();
     if (!list) { try { newEntry(); } catch (e) { toast('افتح خاطرة الأول'); } return; }
     var inp = document.createElement('input');
@@ -2378,13 +2509,16 @@ function printEntry(entry) {
       if (!f) return;
       if (!/^image\//.test(f.type || '')) { toast('ده مش ملف صورة'); return; }
       var id = uid();
+      const release = holdQuickMedia(target);
       putBlob('emedia:' + id, new Blob([f], { type: f.type || 'image/jpeg' })).then(function () {
+        if (!quickMediaAllowed(target, 'emedia:' + id)) return;
         undoPush('إضافة صورة');
         var l2 = bl();
         if (!l2) return;
         l2.splice(pos, 0,
           { t: 'page', key: 'emedia:' + id, kind: 'photo', name: f.name || '', mime: f.type || '', size: f.size },
           { t: 'text', v: '' });
+        registerQuickEntry();
         ed.entry.updated = Date.now();
         saveNow();
         renderFlow();
@@ -2392,7 +2526,7 @@ function printEntry(entry) {
         var t = texts[pos - 1] || texts[texts.length - 1];
         if (t && t.focus) t.focus();
         noteSaved('الصورة اتضافت', true);
-      }).catch(function () { toast('الصورة ماتحفظتش'); });
+      }).catch(function () { toast('الصورة ماتحفظتش'); }).finally(release);
     });
     inp.click();
   }
@@ -2544,6 +2678,7 @@ function vidReadDur(blob, cb) {
 }
 
 function insertVideo(pos) {
+  const target = quickMediaTarget();
   var list = (typeof ed !== 'undefined' && ed && ed.entry) ? entryBlocks(ed.entry) : null;
   if (!list) { try { newEntry(); } catch (e) { toast('افتح خاطرة الأول'); } return; }
   var inp = document.createElement('input');
@@ -2563,14 +2698,18 @@ function insertVideo(pos) {
     var id = uid();
     var key = 'emedia:' + id;
     var blob = new Blob([f], { type: f.type || 'video/mp4' });
+    const release = holdQuickMedia(target);
     putBlob(key, blob).then(function () {
       vidReadDur(blob, function (dur) {
+        release();
+        if (!quickMediaAllowed(target, key)) return;
         var l2 = (typeof ed !== 'undefined' && ed && ed.entry) ? entryBlocks(ed.entry) : null;
         if (!l2) return;
         undoPush('إضافة فيديو');
         var blk = { t: 'page', key: key, kind: 'video', name: f.name || '', mime: f.type || 'video/mp4', size: f.size, w: 78, al: 'center' };
         if (dur) blk.dur = dur;
         l2.splice(pos, 0, blk, { t: 'text', v: '' });
+        registerQuickEntry();
         ed.entry.updated = Date.now();
         saveNow();
         renderFlow();
@@ -2579,7 +2718,7 @@ function insertVideo(pos) {
         if (t && t.focus) t.focus();
         noteSaved('الفيديو اتضاف', true);
       });
-    }).catch(function () {
+    }).catch(function () { release();
       var bar = document.getElementById('saveWarn');
       if (bar) {
         bar.querySelector('.sw-txt').textContent = 'مش قادر أحفظ الفيديو — المساحة على الجهاز اتملّت.';
@@ -2916,7 +3055,13 @@ function renderNoteFolders(all) {
 
 function kBindEditor(){
   // اكتب
-  $('#newEntry').addEventListener('click', newEntry);
+  $('#newEntry').addEventListener('click', openQuickEntry);
+  $('#editor').addEventListener('input', quickTextInput, true);
+  $('#editor').addEventListener('compositionend', e => {
+    if (!quickDraft) return;
+    quickTextInput(e);
+    if (!quickDraft) scheduleSave();
+  });
   $('#edBack').addEventListener('click', closeEditor);
   $('#edDelete').addEventListener('click', () => {
     if (!ed.entry) return;
@@ -2934,13 +3079,13 @@ function kBindEditor(){
     if (ed.entry) { ed.entry.font = $('#edFont').value; save(); }
   });
   $('#edPageBtn').addEventListener('click', () => pageSheet(id => applyPage(id)));
-  $('#edText').addEventListener('input', () => { scheduleSave(); if (cv && !pen.on) sizeInk(false); });
+  $('#edText').addEventListener('input', () => { if (!quickDraft) scheduleSave(); if (cv && !pen.on) sizeInk(false); try{ kTplRender(); }catch(e){} });
   $('#edText').addEventListener('paste', e => {
     e.preventDefault();
     const txt = (e.clipboardData || window.clipboardData).getData('text/plain') || '';
     const html = txt.split(/\n{2,}/).map(p => '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>').join('');
     document.execCommand('insertHTML', false, html);
-    scheduleSave();
+    if (!quickDraft) scheduleSave();
   });
   $$('[data-cmd]').forEach(b => b.addEventListener('click', () => {
     const cmd = b.dataset.cmd;
@@ -2961,7 +3106,7 @@ function kBindEditor(){
       const inQ = node && node.tagName === 'BLOCKQUOTE';
       document.execCommand('formatBlock', false, inQ ? '<p>' : '<blockquote>');
     }
-    scheduleSave();
+    if (!quickDraft) scheduleSave();
   }));
 
   // القلم
@@ -3425,13 +3570,113 @@ function kbImportPrompt(file,h){
 function renderHome(){ renderEntries(); }
 function renderSettings(){}
 function corpusBusy(on){ document.body.classList.toggle('k-pdf-busy',on); }
+/* ===== بحث: مطابقة متساهلة مع التشكيل وفروق الهمزات (للبحث بس) ===== */
+const K_FOLD={'آ':'ا','أ':'ا','إ':'ا','ٱ':'ا','ى':'ي','ة':'ه','ؤ':'و','ئ':'ي'};
+function kFoldChar(c){
+  let d=c.normalize('NFD').replace(/[\u0640\u064b-\u065f\u0670\u06d6-\u06ed]/g,'');
+  let o='';for(const ch of d){o+=K_FOLD[ch]||ch;}
+  return o.toLowerCase();
+}
+function kFoldMap(str){
+  const src=String(str||''); let t=''; const idx=[];
+  for(let i=0;i<src.length;i++){const f=kFoldChar(src[i]);for(let j=0;j<f.length;j++){t+=f[j];idx.push(i);}}
+  return {t,idx};
+}
+function kFold(str){ return kFoldMap(str).t; }
+function kHasImage(e){
+  try{ const bl=entryBlocks(e)||[]; return bl.some(b=>b.t==='text'&&/<img[^>]+(eb-inline|data-key=)/i.test(b.v||'')); }catch(x){ return false; }
+}
+function kHasVoice(e){
+  try{ const bl=entryBlocks(e)||[]; return !!(e.audio||(bl||[]).some(b=>b.t==='voice')); }catch(x){ return !!e.audio; }
+}
+function kSnippet(text, q, before, after){
+  const m=kFoldMap(text); const at=m.t.indexOf(q);
+  if(at<0) return '';
+  const s0=at, s1=at+q.length-1;
+  const oStart=m.idx[s0], oEnd=m.idx[s1]+1;
+  const from=Math.max(0,oStart-(before||26)), to=Math.min(text.length,oEnd+(after||52));
+  const head=(from>0?'…':'')+esc(text.slice(from,oStart));
+  const hit=esc(text.slice(oStart,oEnd));
+  const tail=esc(text.slice(oEnd,to))+(to<text.length?'…':'');
+  return head+'<mark>'+hit+'</mark>'+tail;
+}
 function kFind(){
-  openSheet(sheetHead('بحث في الخواطر','دوّر في العنوان أو الكلام أو اسم المجلد.')+'<input id="kQuery" class="sheet-ta k-find" type="search" dir="auto" placeholder="اكتب كلمة…" aria-label="بحث"><div id="kResults"></div>',sh=>{
-    const inp=$('#kQuery',sh), box=$('#kResults',sh);
-    const norm=s=>String(s||'').normalize('NFKD').replace(/[\u0640\u064b-\u065f]/g,'').toLowerCase();
-    function paint(){const q=norm(inp.value).trim();box.replaceChildren();if(!q)return;const rows=S.entries.filter(e=>norm([e.title,entryBlocks(e)?entryPlain(e):e.plain||plainOf(e.html),noteFolder(e.folderId)?.name].join(' ')).includes(q));
-      rows.forEach(e=>{const row=el('button','set-row nf-move-row');row.type='button';const t=el('bdi','sr-l');t.textContent=titleOf(e);const l=el('span','sr-r');l.textContent=noteFolder(e.folderId)?.name||'الخواطر العامة';row.append(t,l);row.onclick=()=>{closeSheet();switchNoteFolder(e.folderId);openEditor(e.id);};box.append(row);}); if(!rows.length)box.append(el('div','area-note','مفيش خواطر بالكلمة دي.'));}
-    inp.oninput=paint; inp.focus();
+  const F={folder:null, tag:'', img:false, voice:false, arch:false};
+  openSheet(sheetHead('بحث في الخواطر','دوّر في العنوان أو الكلام أو اسم المجلد.')+
+    '<input id="kQuery" class="sheet-ta k-find" type="search" dir="auto" placeholder="اكتب كلمة…" aria-label="بحث">'+
+    '<div class="k-filters chips" id="kFilters"></div><div id="kFilterList"></div><div id="kResults"></div>',sh=>{
+    const inp=$('#kQuery',sh), box=$('#kResults',sh), fbar=$('#kFilters',sh), flist=$('#kFilterList',sh);
+    function tags(){const c={};S.entries.forEach(e=>kTagsOf(e).forEach(t=>{c[t]=(c[t]||0)+1;}));return Object.keys(c).sort((a,b)=>c[b]-c[a]);}
+    function paintFilters(){
+      const f=noteFolders().find(x=>x.id===F.folder);
+      fbar.innerHTML=
+        '<button class="chip'+(F.folder?' on':'')+'" data-f="folder" type="button">'+(f?esc(f.name):'المجلد')+'</button>'+
+        '<button class="chip'+(F.tag?' on':'')+'" data-f="tag" type="button">'+(F.tag?'#'+esc(F.tag):'#الوسم')+'</button>'+
+        '<button class="chip'+(F.img?' on':'')+'" data-f="img" type="button">فيها صورة</button>'+
+        '<button class="chip'+(F.voice?' on':'')+'" data-f="voice" type="button">فيها تسجيل</button>'+
+        '<button class="chip'+(F.arch?' on':'')+'" data-f="arch" type="button">الأرشيف</button>';
+      fbar.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
+        const k=b.dataset.f;
+        if(k==='img'||k==='voice'||k==='arch'){F[k]=!F[k];flist.replaceChildren();paintFilters();paint();return;}
+        if(k==='folder'){
+          const rows=[{id:'',name:'كل المجلدات'},{id:'__none',name:'الخواطر العامة'}].concat(noteFolders().map(x=>({id:x.id,name:x.name})));
+          flist.innerHTML='';rows.forEach(r=>{const b2=el('button','set-row');b2.type='button';const t=el('span','sr-l');t.textContent=r.name;b2.append(t);
+            if((F.folder||'')===(r.id==='__none'?'':r.id)||(r.id==='__none'&&F.folder==='__none'))b2.append(el('span','sr-r','الحالي'));
+            b2.onclick=()=>{F.folder=(r.id==='')?null:(r.id==='__none'?'__none':r.id);flist.replaceChildren();paintFilters();paint();};flist.append(b2);});
+          return;
+        }
+        if(k==='tag'){
+          const list=tags();flist.innerHTML='';
+          if(!list.length){flist.append(el('div','area-note','مفيش وسوم (#) في الخواطر لسه.'));return;}
+          const wrap=el('div','chips');
+          const all=el('button','chip'+(F.tag?'':' on'));all.type='button';all.textContent='كل الوسوم';
+          all.onclick=()=>{F.tag='';flist.replaceChildren();paintFilters();paint();};wrap.append(all);
+          list.forEach(t=>{const b2=el('button','chip'+(F.tag===t?' on':''));b2.type='button';b2.textContent='#'+t;
+            b2.onclick=()=>{F.tag=(F.tag===t)?'':t;flist.replaceChildren();paintFilters();paint();};wrap.append(b2);});
+          flist.append(wrap);return;
+        }
+      });
+    }
+    function paint(){
+      const q=kFold(inp.value).trim(); box.replaceChildren();
+      let rows=S.entries.filter(e=>{
+        if(!F.arch && e.archived) return false;
+        if(F.arch && !e.archived) return false;
+        if(e.trashed) return false;
+        if(F.folder==='__none'){ if(e.folderId&&noteFolder(e.folderId)) return false; }
+        else if(F.folder){ if(e.folderId!==F.folder) return false; }
+        if(F.tag && kTagsOf(e).indexOf(F.tag)<0) return false;
+        if(F.img && !kHasImage(e)) return false;
+        if(F.voice && !kHasVoice(e)) return false;
+        return true;
+      });
+      if(q){
+        rows=rows.map(e=>{
+          const body=entryBlocks(e)?entryPlain(e):(e.plain||plainOf(e.html));
+          const t=kFold(titleOf(e)), fn=kFold(noteFolder(e.folderId)?.name||'');
+          const bm=kFoldMap(body||'');
+          let snip='';
+          if(t.indexOf(q)>=0) snip=kSnippet(titleOf(e),q,18,44);
+          else if(bm.t.indexOf(q)>=0) snip=kSnippet(body,q,26,52);
+          else if(fn.indexOf(q)>=0) snip=esc('في مجلد: '+(noteFolder(e.folderId)?.name||''));
+          else return null;
+          return {e,snip};
+        }).filter(Boolean);
+      } else rows=rows.map(e=>({e,snip:''}));
+      rows.sort((a,b)=>(b.e.updated||0)-(a.e.updated||0));
+      rows.forEach(({e,snip})=>{
+        const row=el('button','set-row nf-move-row');row.type='button';
+        const wrap=el('span','sr-l');const b=el('bdi');b.textContent=titleOf(e);wrap.append(b);
+        if(snip){const sm=el('span','k-snip');sm.innerHTML=snip;wrap.append(sm);}
+        const l=el('span','sr-r');l.textContent=noteFolder(e.folderId)?.name||'الخواطر العامة';
+        row.append(wrap,l);
+        row.onclick=()=>{closeSheet();switchNoteFolder(e.folderId);openEditor(e.id);};
+        box.append(row);
+      });
+      if(!rows.length)box.append(el('div','area-note',(q||F.folder||F.tag||F.img||F.voice||F.arch)?'مفيش خواطر مطابقة.':'اكتب كلمة…'));
+    }
+    paintFilters();paint();
+    inp.oninput=paint;inp.focus();
   });
 }
 function kData(v){
@@ -3554,12 +3799,11 @@ function kPickBackup(){
   };inp.click();
 }
 function kSettings(){
-  openSheet(sheetHead('إعدادات السوانح','خواطرك ومرفقاتك على جهازك.')+'<button class="set-row" id="kExport" type="button"><span class="sr-l">' + (kv.header?'صدّر نسخة مشفّرة':'صدّر نسخة') + '</span><span class="sr-r">من غير فيديوهات</span></button><div class="area-note k-settings-line" id="kNoVideoNote">النسخة دي مش فيها الفيديوهات. لو مسحت التطبيق أو نقلت لجهاز تاني، الفيديوهات مش هترجع معاها. النص والصور والصوت والرسم بينزلوا كلهم.</div><button class="set-row" id="kExportFull" type="button"><span class="sr-l">نسخة بالفيديوهات كمان</span></button><div class="area-note k-settings-line">بتشمل الفيديوهات، فالملف ممكن يبقى كبير جدًا وممكن التصدير يهنج لو الفيديوهات كتير.</div>' + (kv.header?'<button class="set-row" id="kExportPlain" type="button">صدّر نسخة من غير تشفير</button>':'') + '<button class="set-row" id="kImport" type="button">استورد نسخة خواطر</button><div class="area-note k-settings-line">استورد نسخة صدّرتها من السوانح. الاستيراد بيضيف الخواطر والمجلدات من غير ما يمسح الموجود.</div><div class="nf-label">السمة</div><div class="k-themes" id="kThemes"></div><button class="set-row" id="kBgRow" type="button">خلفية التطبيق</button><button class="set-row" id="kListRow" type="button">شكل القايمة</button><button class="set-row" id="kArchRow" type="button">الأرشيف</button><button class="set-row" id="kTrashRow" type="button">السلة</button><button class="set-row" id="kReminder" type="button">تذكير الكتابة</button><button class="set-row" id="kvSettings" type="button">حماية السوانح</button><div class="nf-label">الحساب والمزامنة</div><div id="syncBox"></div><button class="set-row" id="kAbout" type="button">حول السوانح</button>',sh=>{
+  openSheet(sheetHead('إعدادات السوانح','خواطرك ومرفقاتك على جهازك.')+'<button class="set-row" id="kExport" type="button"><span class="sr-l">' + (kv.header?'صدّر نسخة مشفّرة':'صدّر نسخة') + '</span><span class="sr-r">من غير فيديوهات</span></button><div class="area-note k-settings-line" id="kNoVideoNote">النسخة دي مش فيها الفيديوهات. لو مسحت التطبيق أو نقلت لجهاز تاني، الفيديوهات مش هترجع معاها. النص والصور والصوت والرسم بينزلوا كلهم.</div><button class="set-row" id="kExportFull" type="button"><span class="sr-l">نسخة بالفيديوهات كمان</span></button><div class="area-note k-settings-line">بتشمل الفيديوهات، فالملف ممكن يبقى كبير جدًا وممكن التصدير يهنج لو الفيديوهات كتير.</div>' + (kv.header?'<button class="set-row" id="kExportPlain" type="button">صدّر نسخة من غير تشفير</button>':'') + '<button class="set-row" id="kImport" type="button">استورد نسخة خواطر</button><div class="area-note k-settings-line">استورد نسخة صدّرتها من السوانح. الاستيراد بيضيف الخواطر والمجلدات من غير ما يمسح الموجود.</div><div class="nf-label">السمة</div><div class="k-themes" id="kThemes"></div><button class="set-row" id="kBgRow" type="button">خلفية التطبيق</button><button class="set-row" id="kListRow" type="button">شكل القايمة</button><button class="set-row" id="kArchRow" type="button">الأرشيف</button><button class="set-row" id="kTrashRow" type="button">السلة</button><button class="set-row" id="kReminder" type="button">تذكير الكتابة</button><button class="set-row" id="kvSettings" type="button">حماية السوانح</button><button class="set-row" id="kAbout" type="button">حول السوانح</button>',sh=>{
     $('#kExport',sh).onclick=()=>kExport();$('#kExportFull',sh).onclick=()=>confirmSheet('هتنزل النسخة الخفيفة الأول؟','الأولى خفيفة من غير فيديوهات — دي اللي بتضمن إن الكلام والصور والصوت يرجعوا. بعدها نسألك لو عايز نسخة بالفيديوهات كمان، وممكن تبقى كبيرة جدًا أو التصدير يهنج.','نزّل النسخة الخفيفة',()=>kExportVideoStep());$('#kImport',sh).onclick=kPickBackup;
     if(kv.header)$('#kExportPlain',sh).onclick=()=>confirmSheet('تنزّل نسخة من غير تشفير؟','الملف هيبقى فيه النص والصور والصوت والرسم من غير رمز، والفيديوهات مش هتنزل فيه. خليه في مكان آمن.','نزّل نسخة من غير تشفير',()=>kExport(true));
     $('#kvSettings',sh).onclick=kvSettings;
     const rb=$('#kReminder',sh);if(rb)rb.onclick=kRemSheet;
-    try{ if(window.SawanihSync) SawanihSync.mount($('#syncBox',sh)); }catch(e){}
     $('#kAbout',sh).onclick=()=>openSheet(sheetHead('حول السوانح','دفتر للخواطر')+'<section class="about-block"><div>اعداد وتطوير العبد الفقير إلى الله<br>غفر الله له ولوالديه ورحمهم ..</div></section><button class="chip" id="kAboutBack" type="button">رجوع</button>',a=>{$('#kAboutBack',a).onclick=kSettings;});
     try{kThemeGrid($('#kThemes',sh));}catch(e){}
     const bgRow=$('#kBgRow',sh);if(bgRow)bgRow.onclick=()=>{try{kBgSheet();}catch(e){}};
@@ -3943,9 +4187,9 @@ function kBoot(unlocked){
     }).catch(function(){});
     try{if(sessionStorage.getItem('sawanih-updated')){sessionStorage.removeItem('sawanih-updated');setTimeout(function(){try{toast('تم التحديث');}catch(e){}},1500);}}catch(e){}
   })();navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.type==='konnasha-open')kOpenNote(d.id);else if(d.type==='konnasha-new'){try{closeSheet();newEntry();}catch(x){}}});}
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){flushSave();saveNow();}else{kDateLine();kRemTick();kPinsPaint();kTick().catch(()=>{});}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){quickVisibilityInput();flushSave();saveNow();}else{kDateLine();kRemTick();kPinsPaint();kTick().catch(()=>{});}});
   setInterval(()=>{kDateLine();kRemTick();kTick().catch(()=>{});},12000);
-  window.addEventListener('beforeunload',flushSave);
+  window.addEventListener('beforeunload',()=>{quickVisibilityInput();flushSave();});
   if(location.hash.indexOf('new=1')>=0){
     const qs=new URLSearchParams(location.hash.replace(/^#/,''));
     const shared=qs.get('shared')==='1', pre=qs.get('t')||'';
@@ -4380,6 +4624,7 @@ function kWidgetLatest(){
 }
 function kWidgetCurrent(){
   try{
+    if (ed.entry && ed.entry === quickDraft) return;
     if(typeof ed!=='undefined'&&ed&&ed.entry)kWidgetPush(ed.entry.id,titleOf(ed.entry));
     else kWidgetLatest();
   }catch(x){}
@@ -4642,15 +4887,6 @@ function kFocusToggle(){
   kFocusListeners(true);
   try{kSideApply();}catch(e){}
 }
-function kQuickAdd(){
-  const top=document.querySelector('#s-write .top');
-  if(!top||document.getElementById('kNewTop'))return;
-  const b=el('button','icon-btn','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="21" height="21"><path d="M12 5v14M5 12h14"></path></svg>');
-  b.id='kNewTop';b.type='button';b.setAttribute('aria-label','خاطرة جديدة');b.title='خاطرة جديدة';
-  b.onclick=()=>{try{newEntry();}catch(e){}};
-  const gear=top.querySelector('[data-open-settings]');
-  if(gear&&gear.parentElement===top)top.insertBefore(b,gear);else top.appendChild(b);
-}
 /* ---------- رسم إضافي: لون، كلمات، أزرار ---------- */
 function kWordCount(e){
   let t='';try{t=(entryPlain(e)||entryText(e)||'');}catch(x){}
@@ -4753,8 +4989,10 @@ async function kInsertMediaTo(entryId,blob,kind,name){
     if(!blob||!blob.size){toast('الملف فاضي');return false;}
     const entry=(entryId&&S.entries.find(x=>x.id===entryId))||(ed&&ed.entry);
     if(!entry){toast('افتح خاطرة الأول');return false;}
-    const key='emedia:'+uid();
-    await putBlob(key,blob);
+    const target = entry === quickOrigin ? entry : null;
+    const key='emedia:'+uid(), release=holdQuickMedia(target);
+    try { await putBlob(key,blob); } finally { release(); }
+    if (!quickMediaAllowed(target, key)) return false;
     const list=entryBlocks(entry);
     if(!list){toast('مش قادر أضيف للخاطرة دي');return false;}
     try{undoPush(kind==='photo'?'إضافة صورة':'إضافة فيديو');}catch(e){}
@@ -4762,6 +5000,7 @@ async function kInsertMediaTo(entryId,blob,kind,name){
       ? {t:'page',key,kind:'photo',name:name||'',mime:blob.type||'image/jpeg',size:blob.size}
       : {t:'page',key,kind:'video',name:name||'',mime:blob.type||'video/mp4',size:blob.size,w:78,al:'center'};
     list.push(blk,{t:'text',v:''});
+    registerQuickEntry(entry);
     entry.updated=Date.now();
     saveNow();
     if(ed&&ed.entry&&ed.entry.id===entry.id){renderFlow();}
@@ -5229,7 +5468,6 @@ setTimeout(kBrowserBanner,2500);
     const f=el('button','chip','قراءة');f.id='kFocusBtn';f.type='button';f.onclick=kFocusToggle;
     ed.parentElement.appendChild(f);
   }
-  kQuickAdd();
   kLookChip();
   try{
     const sc=document.querySelector('.ed-scroll');
@@ -5240,7 +5478,7 @@ setTimeout(kBrowserBanner,2500);
   kFocusExit(false);
   try{
     const edEl=document.querySelector('#editor');
-    if(edEl&&window.MutationObserver)new MutationObserver(()=>{kFocusGuard();kQuickAdd();if(!kEditorOpen())kMediaClearAll();}).observe(edEl,{attributes:true,attributeFilter:['class','style']});
+    if(edEl&&window.MutationObserver)new MutationObserver(()=>{kFocusGuard();if(!kEditorOpen())kMediaClearAll();}).observe(edEl,{attributes:true,attributeFilter:['class','style']});
     document.addEventListener('click',e=>{
       if(!document.body.classList.contains('k-focus'))return;
       const t=e.target;
@@ -6555,7 +6793,7 @@ function onUp(e) {
   if (!drawing) return;
   drawing = false; lastP = null;
   if (ctx) ctx.globalCompositeOperation = 'source-over';
-  if (inkCur) { inkPush({ t: 'add', s: inkCur, i: Math.max(0, inkStrokes.indexOf(inkCur)) }); inkCur = null; }
+  if (inkCur) { registerQuickEntry(); inkPush({ t: 'add', s: inkCur, i: Math.max(0, inkStrokes.indexOf(inkCur)) }); inkCur = null; }
   scheduleInk();
 }
 function syncPenUI() {
@@ -6634,7 +6872,7 @@ function applyPage(id) {
   wrap.className = 'page p-' + id;
   wrap.style.backgroundImage = (id === 'custom' && customBg) ? 'url("' + customBg + '")' : '';
   var en = ed.entry;
-  if (en) { en.page = id; save(); }
+  if (en) { en.page = id; if (en !== quickDraft) save(); }
   applyPaperColor((en && en.paperColor) || (S.settings && S.settings.paperColor) || 'auto');
   setTimeout(function () { sizeInk(true); }, 30);
 }
@@ -8514,23 +8752,52 @@ closeEditor = function () {
     });
   }
 
+  var toastAction = function (m, l, fn) { try { window.SawanihApp.toastAction(m, l, fn); } catch (e) { toast(m); } };
   function moveSheet(list) {
     var folders = noteFolders();
-    var rows = folders.map(function (f) {
-      return '<button class="set-row k-mv" data-f="' + esc(f.id) + '" type="button"><bdi class="sr-l">' + esc(f.name) + '</bdi><span class="sr-r">›</span></button>';
-    }).join('');
+    if (!folders.length) {
+      openSheet(sheetHead('مفيش مجلدات لسه', 'اعمل مجلد الأول وبعدين انقل الخواطر له.') +
+        '<div class="sheet-actions"><button class="btn ghost" type="button" id="kMvNo">تمام</button></div>', function (sh) {
+        sh.querySelector('#kMvNo').onclick = closeSheet;
+      });
+      return;
+    }
+    var rec = ((S.settings && S.settings.mvRecents) || []).filter(function (id) {
+      return folders.some(function (f) { return f.id === id; });
+    }).slice(0, 2);
+    var rest = folders.filter(function (f) { return rec.indexOf(f.id) < 0; });
+    function row(f, recent) {
+      return '<button class="set-row k-mv" data-f="' + esc(f.id) + '" type="button"><bdi class="sr-l">' + esc(f.name) + '</bdi>' +
+        (recent ? '<span class="sr-r k-mv-rec">آخر مجلد استخدمته</span>' : '<span class="sr-r">›</span>') + '</button>';
+    }
+    var recHtml = rec.map(function (id, i) { return row(folders.filter(function (f) { return f.id === id; })[0], i === 0); }).join('');
+    var restHtml = rest.map(function (f) { return row(f, false); }).join('');
     openSheet(sheetHead('انقل ' + ar(list.length) + ' لمجلد', 'اختار المجلد اللي تنقلهم له.') +
-      '<div class="k-mv-list">' + (rows || '<div class="area-note">مفيش مجلدات لسه.</div>') +
+      '<div class="k-mv-list">' + recHtml + (rec.length && rest.length ? '<div class="k-mv-sep"></div>' : '') + restHtml +
       '<button class="set-row k-mv" data-f="" type="button"><bdi class="sr-l">من غير مجلد</bdi><span class="sr-r">›</span></button></div>' +
       '<div class="sheet-actions"><button class="btn ghost" type="button" id="kMvNo">إلغاء</button></div>', function (sh) {
       sh.querySelector('#kMvNo').onclick = closeSheet;
       sh.querySelectorAll('.k-mv').forEach(function (b) {
         b.onclick = function () {
           var fid = b.getAttribute('data-f') || '';
-          list.forEach(function (e) { e.folderId = fid; });
-          saveNow(); renderEntries(); closeSheet();
-          toast(fid ? 'اتنقلوا للمجلد' : 'اتنقلوا للخواطر العامة');
-          exit();
+          var fname = fid ? (noteFolders().filter(function (f) { return f.id === fid; })[0] || {}).name : 'من غير مجلد';
+          var moving = list.filter(function (e) { return (e.folderId || '') !== fid; });
+          if (!moving.length) { closeSheet(); try { exit(); } catch (x) {} toast('كلهم في المكان ده أصلاً'); return; }
+          confirmSheet('تنقل ' + ar(moving.length) + ' خاطرة؟', 'هيتنقلوا لـ«' + (fname || 'من غير مجلد') + '». مش هيحصل نسخ للمرفقات، هي بس تتغيّر مكانها.', 'انقل', function () {
+            var undo = moving.map(function (e) { return { e: e, old: e.folderId }; });
+            moving.forEach(function (e) { if (fid) e.folderId = fid; else delete e.folderId; });
+            if (!saveNow()) { undo.forEach(function (u) { if (u.old) u.e.folderId = u.old; else delete u.e.folderId; }); return; }
+            if (fid) {
+              var rs = ((S.settings.mvRecents) || []).filter(function (id) { return id !== fid; });
+              S.settings.mvRecents = [fid].concat(rs).slice(0, 4); saveNow();
+            }
+            renderEntries(); closeSheet();
+            try { exit(); } catch (x) {}
+            toastAction('اتنقلوا ' + ar(moving.length) + ' لمجلد ' + (fid ? '«' + fname + '»' : 'من غير مجلد'), 'تراجع', function () {
+              undo.forEach(function (u) { if (u.old) u.e.folderId = u.old; else delete u.e.folderId; });
+              saveNow(); renderEntries(); toast('رجعت زي ما كانت');
+            });
+          });
         };
       });
     });
@@ -8745,7 +9012,7 @@ closeEditor = function () {
 })();
 
 
-/* ================= جسر المزامنة ================= */
+/* ================= جسر التطبيق (SawanihApp) ================= */
 try {
   window.SawanihApp = {
     snapshot: function () {

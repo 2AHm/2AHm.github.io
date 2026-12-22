@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" data-theme="day" class="kv-closed">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; media-src 'self' blob: data:; connect-src 'self' data: blob: https://*.googleapis.com https://*.firebaseapp.com wss://*.firebaseio.com; font-src 'self' data:; frame-src 'self' https://sawanih.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5">
 <meta name="theme-color" content="#F2EBDE">
@@ -2233,33 +2233,6 @@ body.k-selecting .lib-card .k-bell,body.k-selecting .lib-card .k-cardbtn{display
 .k-todo[data-done="1"] .k-todo-box::after{content:'';position:absolute;left:6px;top:2px;width:5px;height:10px;
   border:solid var(--paper);border-width:0 2px 2px 0;transform:rotate(42deg)}
 .k-todo-tx{flex:1;min-width:0;outline:none}
-/* الحساب والمزامنة */
-.sync-acc{display:flex;align-items:center;gap:10px;padding:8px 2px 10px}
-.sync-av{flex:none;width:38px;height:38px;border-radius:50%;overflow:hidden;background:var(--accent-soft);
-  display:grid;place-items:center;color:var(--accent-ink);font-size:16px;font-weight:600}
-.sync-av img{width:100%;height:100%;object-fit:cover;display:block}
-.sync-who{display:flex;flex-direction:column;min-width:0}
-.sync-who b{font-size:14px;color:var(--ink);font-weight:600}
-.sync-who i{font-size:12px;color:var(--ink3);font-style:normal;direction:ltr;text-align:start;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sync-note{font-size:12.5px;line-height:1.7;color:var(--ink3);padding:6px 2px 10px}
-.sync-st .sr-r{direction:ltr}
-/* دخول وحساب */
-.auth-form{display:flex;flex-direction:column;gap:4px;padding:6px 2px 4px}
-.auth-l{font-size:12.5px;color:var(--ink3);margin-top:8px}
-.auth-in{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid var(--line);border-radius:11px;
-  background:var(--paper);color:var(--ink);font-family:inherit;font-size:15px;outline:none}
-.auth-in:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-.auth-err{font-size:12px;color:#a4453a;min-height:15px;line-height:1.5}
-.auth-links{display:flex;flex-direction:column;gap:2px;margin-top:10px}
-.auth-link{background:none;border:0;padding:8px 2px;font-family:inherit;font-size:13px;color:var(--accent-ink);text-align:start;cursor:pointer}
-.auth-more{margin-top:6px;color:var(--ink3);font-size:12.5px}
-.auth-note{font-size:11.5px;color:var(--ink3);line-height:1.6;margin-top:6px}
-.verify-bar{display:flex;align-items:center;gap:8px;justify-content:space-between;
-  margin:6px 14px 4px;padding:8px 12px;border:1px solid var(--rule2);border-radius:11px;
-  background:var(--card);font-size:12.5px;color:var(--ink2)}
-.verify-bar[hidden]{display:none}
-.verify-bar button{background:none;border:0;font-family:inherit;font-size:12.5px;color:var(--accent-ink);font-weight:600;cursor:pointer;padding:4px}
 .k-todo[data-done="1"] .k-todo-tx{text-decoration:line-through;color:var(--ink3);opacity:.8}
 /* وحدة الصورة: الصورة وعنوانها حاجة واحدة */
 .kif-box{display:block;max-width:100%;box-sizing:border-box}
@@ -2303,7 +2276,24 @@ p > img.eb-inline[data-al="left"] ~ .eb-cap{float:left;clear:left;margin:0 14px 
 .ed-tools .tb.more-btn svg{width:15px;height:15px;transition:transform .18s ease}
 .ed-tools.more .tb.more-btn{background:var(--accent-soft,rgba(166,110,58,.12));border-color:transparent;color:var(--accent-ink)}
 .ed-tools.more .tb.more-btn svg{transform:rotate(180deg)}
-</style></head>
+</style><style>
+/* بحث: مقتطف وتمييز المطابقة */
+.k-snip{display:block; font-size:12px; color:var(--ink2); margin-top:3px; line-height:1.65; opacity:.9}
+.k-snip mark{background:var(--accent-soft); color:var(--accent-ink); border-radius:4px; padding:0 2px}
+.k-filters{margin:10px 0 4px}
+.k-filters .chip{font-size:12px; padding:6px 11px}
+#kFilterList:not(:empty){margin:6px 0 8px}
+/* قوالب الورقة الفاضية */
+.k-tpl{display:flex; flex-direction:column; align-items:flex-start; gap:9px; padding:12px 2px 16px}
+.k-tpl[hidden]{display:none}
+.k-tpl .k-tpl-l{font-size:11.5px; color:var(--ink3); letter-spacing:.2px}
+.k-tpl .k-tpl-row{display:flex; flex-wrap:wrap; gap:7px}
+.k-tpl .chip{font-size:12px; padding:6px 13px}
+/* نقل جماعي */
+.k-mv-sep{height:1px; background:var(--line); margin:6px 2px}
+.k-mv-rec{font-size:11px; color:var(--ink3)}
+</style>
+</head>
 <body><div id="kIntro" role="dialog" aria-modal="true" aria-label="مقدمة السوانح">
   <div class="ki-content">
     <img src="icon-192.png" alt="السوانح" width="88" height="88">
@@ -2322,7 +2312,6 @@ p > img.eb-inline[data-al="left"] ~ .eb-cap{float:left;clear:left;margin:0 14px 
         <div class="screen-sub" id="writeSub">ورقة تبدأ من سطر واحد</div>
       </div>
       <div class="k-top-actions">
-      <button class="icon-btn" id="kSearch" type="button" aria-label="بحث في الخواطر"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg></button>
       <button class="icon-btn" data-open-settings aria-label="الإعدادات">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="21" height="21">
           <circle cx="12" cy="12" r="3.2"></circle>
@@ -2334,6 +2323,13 @@ p > img.eb-inline[data-al="left"] ~ .eb-cap{float:left;clear:left;margin:0 14px 
     </header>
 
     <div class="k-tools" hidden></div>
+    <div class="journal-actions">
+      <button class="btn wide" id="newEntry" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
+        <span>خاطرة جديدة</span>
+      </button>
+      <button class="icon-btn" id="kSearch" type="button" aria-label="بحث في الخواطر" title="بحث في الخواطر"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg></button>
+    </div>
     <div class="nf-nav">
       <button class="chip" type="button" id="nfBack" hidden>‹ كل المجلدات</button>
       <button class="chip" type="button" id="nfOptions" hidden>إعدادات المجلد</button>
@@ -2341,10 +2337,6 @@ p > img.eb-inline[data-al="left"] ~ .eb-cap{float:left;clear:left;margin:0 14px 
     </div>
     <div id="nfGrid" class="nf-grid" aria-label="مجلدات الخواطر" hidden></div>
     <h2 id="nfGeneral">الخواطر العامة</h2>
-    <button class="btn wide" id="newEntry">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
-      <span>خاطرة جديدة</span>
-    </button>
 
     <div class="k-sortrow">
       <button class="k-sortbtn" id="kSortBtn" type="button" aria-haspopup="dialog">
@@ -2368,20 +2360,20 @@ p > img.eb-inline[data-al="left"] ~ .eb-cap{float:left;clear:left;margin:0 14px 
   </div>
 
   <div class="ed-titlebar">
-    <input class="ed-title" id="edTitle" type="text" dir="auto" maxlength="80" placeholder="عنوان الخاطرة" aria-label="عنوان الخاطرة">
+    <input class="ed-title" id="edTitle" type="text" dir="auto" maxlength="80" placeholder="العنوان (اختياري)" aria-label="عنوان الخاطرة (اختياري)">
   </div>
 
     <div class="ed-tools">
     <div class="tool-row tool-main">
       <button class="tb" data-cmd="h2" aria-label="عنوان"><span class="lbl" style="font-weight:700">H</span></button>
       <button class="tb" data-cmd="bold" aria-label="عريض"><span class="lbl" style="font-weight:800">B</span></button>
-      <button class="tb" data-cmd="ul">
+      <button class="tb" data-cmd="ul" aria-label="قائمة نقطية">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"></path><circle cx="4.5" cy="6" r="1"></circle><circle cx="4.5" cy="12" r="1"></circle><circle cx="4.5" cy="18" r="1"></circle></svg>
       </button>
       <button class="tb" id="kTodoBtn" aria-label="بند مهام" title="بند مهام">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="8" height="8" rx="2"></rect><path d="M5 8.6l1.7 1.8 3-3.6"></path><path d="M14 6.5h7M14 11.5h7M4 16h16M4 20h11"></path></svg>
       </button>
-      <button class="tb" data-cmd="quote">
+      <button class="tb" data-cmd="quote" aria-label="اقتباس">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7H6a2 2 0 0 0-2 2v3h4v5H5a3 3 0 0 1-3-3v-5a4 4 0 0 1 4-4h3zM20 7h-3a2 2 0 0 0-2 2v3h4v5h-3a3 3 0 0 1-3-3v-5a4 4 0 0 1 4-4h3z"></path></svg>
       </button>
       <button class="tb" id="edUndo" aria-label="تراجع" title="تراجع"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7H6a3 3 0 0 0 0 6h3"></path><path d="M6 13l3-3M6 13l3 3"></path><path d="M13 7h5a3 3 0 0 1 0 6h-3"></path></svg></button>
@@ -2429,7 +2421,8 @@ p > img.eb-inline[data-al="left"] ~ .eb-cap{float:left;clear:left;margin:0 14px 
     <div id="edAudio"></div>
     <div class="rec-hint hidden" id="recHint"></div>
     <div class="page p-notebook-old" id="pageWrap">
-      <div class="entry-text" id="edText" contenteditable="true" spellcheck="false" data-ph="اكتب هنا… سطر واحد يكفي للبداية"></div>
+      <div class="k-tpl" id="kTpl" hidden></div>
+      <div class="entry-text" id="edText" contenteditable="true" role="textbox" aria-label="متن الخاطرة" aria-multiline="true" dir="auto" spellcheck="false" data-ph="اكتب اللي في بالك…"></div>
       <div class="ed-flow" id="edFlow"></div>
       <canvas id="ink"></canvas>
     </div>
@@ -2448,10 +2441,10 @@ p > img.eb-inline[data-al="left"] ~ .eb-cap{float:left;clear:left;margin:0 14px 
 
 <div id="saveWarn"><span class="sw-txt"></span><button class="sw-btn" id="saveWarnExport">صدّر نسخة</button></div>
 <div id="autoNote"></div>
-<script defer src="vendor/firebase-app-compat.js"></script>
-<script defer src="vendor/firebase-auth-compat.js"></script>
-<script defer src="vendor/firebase-firestore-compat.js"></script>
-<script defer src="firebase-config.js"></script>
-<script defer src="firebase-sync.js"></script>
-<script defer src="sync.js"></script>
+
+
+
+
+
+
 <script defer src="app.js"></script></body></html>
