@@ -4,7 +4,7 @@
 /* ================= أدوات صغيرة ================= */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
-const APP_VER = '2.21';  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
+const APP_VER = '2.24';  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = n => String(n).replace(/[0-9]/g, d => AR[+d]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -7605,6 +7605,542 @@ closeEditor = function () {
   window.addEventListener('load', wireUndo);
   var _rf = renderFlow;
   renderFlow = function () { var o = _rf.apply(this, arguments); try { kUndoPaint(); } catch (e) {} return o; };
+})();
+
+
+/* ============================================================
+   تحكّم يدوي في صورة الكلام: اسحب تنقّلها، إصبعين تكبّرها،
+   ومقابض الأطراف للتعريض والتطويل. وشريط صغير للعنوان والحذف.
+   من غير أي شاشة خارجة، وشكل الصورة نفسه ما بيتغيّرش.
+   ============================================================ */
+(function () {
+  var sel = null;
+  var layer = null, bar = null, hs = [];
+  var ptrs = new Map();
+  var mode = '', drag = null, pinch = null, rs = null;
+
+  function edOn() {
+    var e = document.getElementById('editor');
+    if (!e || !e.classList.contains('on')) return false;
+    if (document.body.classList.contains('k-focus')) return false;
+    return true;
+  }
+  function sheetOpen() {
+    var w = document.getElementById('sheetWrap');
+    return !!(w && w.classList.contains('on'));
+  }
+  function hostOf(im) { return im.closest('#edText, .eb-text'); }
+  function blockOf(im, host) {
+    var b = im.closest('p,div,li,h2,blockquote') || im;
+    while (b && b.parentElement !== host) b = b.parentElement;
+    return (b && b.parentElement === host) ? b : null;
+  }
+  function save(host) {
+    try { if (host && host.dispatchEvent) host.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+    try { flushSave(); } catch (e) {}
+  }
+
+  /* ---------- الرجوع/الخطوات: كوميت واحد لكل إيماءة ---------- */
+  function pushSnap(label, snap) {
+    if (!snap) return;
+    try {
+      undoStack.push({ label: label, snap: snap });
+      if (undoStack.length > 12) undoStack.shift();
+      redoStack.length = 0;
+      kUndoPaint();
+    } catch (e) {}
+  }
+  var gSnap = null, gLabel = '';
+  function gestStart(label) {
+    if (gSnap !== null) return;
+    gLabel = label;
+    try { gSnap = JSON.stringify(S); } catch (e) { gSnap = null; }
+  }
+  function gestCommit() {
+    if (gSnap) pushSnap(gLabel, gSnap);
+    gSnap = null; gLabel = '';
+  }
+  function gestAbort() { gSnap = null; gLabel = ''; }
+
+  /* ---------- مكان الصورة: يمين / وسط / شمال ---------- */
+  var SIDES = ['right', 'center', 'left'];
+  var SIDE_LBL = { right: 'يمين', center: 'وسط', left: 'شمال' };
+  var alBtn = null;
+  function sideOf(im) {
+    var v = im.getAttribute('data-al');
+    return SIDES.indexOf(v) >= 0 ? v : 'right';
+  }
+  function setSide(im, side) {
+    if (SIDES.indexOf(side) < 0) side = 'right';
+    im.setAttribute('data-al', side);
+    paintSide();
+  }
+  function paintSide() {
+    if (!alBtn) return;
+    alBtn.textContent = sel ? SIDE_LBL[sideOf(sel)] : 'مكانها';
+    alBtn.setAttribute('aria-label', 'مكان الصورة: ' + (sel ? SIDE_LBL[sideOf(sel)] : ''));
+  }
+  function cycleSide(im) {
+    var cur = sideOf(im);
+    var next = SIDES[(SIDES.indexOf(cur) + 1) % SIDES.length];
+    try { undoPush('مكان الصورة'); } catch (e) {}
+    setSide(im, next);
+    try { alignCap(im); } catch (e) {}
+    save(hostOf(im));
+    track();
+    toast('مكانها: ' + SIDE_LBL[next]);
+  }
+  function sideFor(im, x) {
+    var host = hostOf(im);
+    if (!host) return 'right';
+    var r = host.getBoundingClientRect();
+    var t = (x - r.left) / Math.max(1, r.width);
+    return t < 0.34 ? 'left' : (t > 0.66 ? 'right' : 'center');
+  }
+
+  /* ---------- الواجهة العايمة ---------- */
+  function ensureUI() {
+    if (layer) return;
+    layer = el('div', 'kif-ui');
+    bar = el('div', 'kif-bar');
+    ['‹', '›'].forEach(function (g, i) {
+      var b = el('button', 'kif-b', g);
+      b.type = 'button';
+      b.setAttribute('aria-label', i ? 'حرّكها بعد' : 'حرّكها قبل');
+      b.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        if (!sel) return;
+        var ok = move(sel, i ? 1 : -1);
+        toast(ok ? (i ? 'اتنقلت بعد' : 'اتنقلت قبل') : (i ? 'مفيش مكان بعد كده' : 'مفيش مكان قبل كده'));
+        track();
+      });
+      bar.appendChild(b);
+    });
+    var cap = el('button', 'kif-b kif-cap-b', 'عنوان');
+    cap.type = 'button';
+    cap.setAttribute('aria-label', 'عنوان تحت الصورة');
+    cap.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (sel) toggleCaption(sel); });
+    bar.appendChild(cap);
+    alBtn = el('button', 'kif-b kif-al', 'يمين');
+    alBtn.type = 'button';
+    alBtn.setAttribute('aria-label', 'مكان الصورة');
+    alBtn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (sel) cycleSide(sel); });
+    bar.appendChild(alBtn);
+    var rot = el('button', 'kif-b', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M4 5v5h5"></path><path d="M20 19v-5h-5"></path><path d="M4 10a8 8 0 0 1 13.5-4.5L20 8"></path><path d="M20 14a8 8 0 0 1-13.5 4.5L4 16"></path></svg>');
+    rot.type = 'button';
+    rot.setAttribute('aria-label', 'لفّ الصورة ٩٠°');
+    rot.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (sel) rotate(sel); });
+    bar.appendChild(rot);
+    var del = el('button', 'kif-b kif-del', '✕');
+    del.type = 'button';
+    del.setAttribute('aria-label', 'حذف الصورة');
+    del.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (sel) removeImg(sel); });
+    bar.appendChild(del);
+    layer.appendChild(bar);
+    ['nw', 'ne', 'sw', 'se'].forEach(function (k) {
+      var h = el('div', 'kif-h kif-h-' + k);
+      h.setAttribute('data-k', k);
+      layer.appendChild(h);
+      hs.push(h);
+    });
+    document.body.appendChild(layer);
+    bar.addEventListener('pointerdown', function (e) { e.stopPropagation(); }, true);
+    hs.forEach(function (h) { h.addEventListener('pointerdown', onHandleDown); });
+  }
+  function hideUI() {
+    if (!layer) return;
+    bar.style.display = 'none';
+    hs.forEach(function (h) { h.style.display = 'none'; });
+  }
+  function select(im) {
+    if (!edOn()) return;
+    if (sel && sel !== im) sel.classList.remove('kif-sel');
+    sel = im;
+    try { im.classList.add('kif-sel'); } catch (e) {}
+    ensureUI();
+    paintSide();
+    track();
+  }
+  function deselect() {
+    try { commitCapUndo(); } catch (e) {}
+    if (sel) { try { sel.classList.remove('kif-sel'); } catch (e) {} }
+    sel = null;
+    hideUI();
+    paintSide();
+  }
+  /* الضغط على الصورة يختارها بدل ما يفتح شيتة قديمة */
+  try { inlineImgSheet = function (im) { select(im); }; } catch (e) {}
+  function track() {
+    if (!sel || !sel.isConnected || !edOn() || sheetOpen()) { hideUI(); return; }
+    var r = sel.getBoundingClientRect();
+    var vw = window.innerWidth, vh = window.innerHeight;
+    if (!r.width || !r.height || r.bottom < -40 || r.top > vh + 40) { hideUI(); return; }
+    bar.style.display = 'flex';
+    var bw = bar.offsetWidth || 190, bh = bar.offsetHeight || 32;
+    var left = Math.round(Math.min(vw - bw - 6, Math.max(6, r.left + r.width / 2 - bw / 2)));
+    var top = Math.round(r.top - bh - 8);
+    if (top < 6) top = Math.round(Math.min(vh - bh - 6, r.bottom + 8));
+    bar.style.left = left + 'px';
+    bar.style.top = top + 'px';
+    var boxes = { nw: [r.left, r.top], ne: [r.right, r.top], sw: [r.left, r.bottom], se: [r.right, r.bottom] };
+    hs.forEach(function (h) {
+      var k = h.getAttribute('data-k'), p = boxes[k];
+      h.style.display = 'block';
+      h.style.left = Math.round(p[0]) + 'px';
+      h.style.top = Math.round(p[1]) + 'px';
+    });
+  }
+  window.__kifTrack = track;
+
+  /* ---------- النقل بين الأماكن ---------- */
+  function move(im, dir) {
+    var host = hostOf(im); if (!host) return false;
+    var block = blockOf(im, host); if (!block) return false;
+    var sib = dir < 0 ? block.previousElementSibling : block.nextElementSibling;
+    if (!sib) return false;
+    try { undoPush('تحريك صورة'); } catch (e) {}
+    if (dir < 0) host.insertBefore(block, sib);
+    else host.insertBefore(sib, block);
+    save(host);
+    return true;
+  }
+  function reorderTo(im, y) {
+    var host = hostOf(im); if (!host) return;
+    var block = blockOf(im, host); if (!block) return;
+    var kids = Array.prototype.slice.call(host.children).filter(function (k) {
+      return k !== block && k.nodeType === 1 && k.offsetHeight > 0;
+    });
+    var target = null;
+    for (var i = 0; i < kids.length; i++) {
+      var r = kids[i].getBoundingClientRect();
+      if (y < r.top + r.height / 2) { target = kids[i]; break; }
+    }
+    if (target) { if (block.nextElementSibling !== target) host.insertBefore(block, target); }
+    else if (host.lastElementChild !== block) host.appendChild(block);
+  }
+
+  /* ---------- العنوان الاختياري ---------- */
+  function alignCap(im) {
+    var p = im && im.parentNode;
+    if (!p || !p.querySelector) return;
+    var cap = p.querySelector('.eb-cap');
+    if (!cap) return;
+    var ir = im.getBoundingClientRect(), pr = p.getBoundingClientRect();
+    if (!ir.width) return;
+    var cs = getComputedStyle(p);
+    var padEnd = parseFloat(cs.paddingInlineEnd || cs.paddingRight) || 0;
+    cap.style.width = Math.round(ir.width) + 'px';
+    cap.style.marginInlineStart = Math.max(0, Math.round(pr.right - padEnd - ir.right)) + 'px';
+  }
+  var capEdit = null;
+  function armCapUndo(cap) {
+    var snap = null;
+    try { snap = JSON.stringify(S); } catch (e) {}
+    capEdit = { cap: cap, snap: snap };
+  }
+  function commitCapUndo() {
+    if (!capEdit) return;
+    var e = capEdit;
+    capEdit = null;
+    if (!e.snap || !e.cap || !e.cap.isConnected) return;
+    var im = e.cap.parentNode && e.cap.parentNode.querySelector ? e.cap.parentNode.querySelector('img.eb-inline') : null;
+    if (!im || !im.isConnected) return;
+    var now = '';
+    try { now = JSON.stringify(S); } catch (x) {}
+    if (now && now !== e.snap) pushSnap('عنوان الصورة', e.snap);
+  }
+  document.addEventListener('selectionchange', function () {
+    if (!capEdit) return;
+    var s = window.getSelection();
+    var n = s && s.anchorNode;
+    if (n && capEdit.cap.contains(n)) return;
+    commitCapUndo();
+  });
+  function focusCap(cap) {
+    if (!cap.__undoArmed) { cap.__undoArmed = 1; }
+    armCapUndo(cap);
+    try {
+      var r = document.createRange();
+      r.selectNodeContents(cap);
+      r.collapse(false);
+      var s = window.getSelection();
+      s.removeAllRanges(); s.addRange(r);
+    } catch (e) {}
+  }
+  function toggleCaption(im) {
+    var p = im.parentNode; if (!p) return;
+    var cap = p.querySelector ? p.querySelector('.eb-cap') : null;
+    var host = hostOf(im);
+    if (cap) {
+      if (!(cap.textContent || '').trim()) {
+        cap.remove(); save(host); toast('اتشال العنوان');
+        return;
+      }
+      focusCap(cap); return;
+    }
+    cap = el('span', 'eb-cap');
+    cap.setAttribute('data-cap', '1');
+    cap.textContent = '';
+    p.insertBefore(cap, im.nextSibling);
+    focusCap(cap);
+    save(host);
+    toast('اكتب عنوان الصورة');
+  }
+
+  /* ---------- لفّ الصورة ---------- */
+  function rotate(im) {
+    try { undoPush('لفّ الصورة'); } catch (e) {}
+    var raw = im.getAttribute('data-crop');
+    var s;
+    try { s = raw ? JSON.parse(raw) : {}; } catch (e) { s = {}; }
+    var r = ((+s.r || 0) + 1) % 4;
+    var x = typeof s.x === 'number' ? s.x : .5, y = typeof s.y === 'number' ? s.y : .5;
+    var nx = 1 - y, ny = x;
+    var out = { r: r, a: s.a || 'free', z: s.z || 1, x: nx, y: ny };
+    im.setAttribute('data-crop', JSON.stringify(out));
+    var ar = +im.getAttribute('data-ar');
+    if (ar > 0) { im.setAttribute('data-ar', String(Math.round((1 / ar) * 1000) / 1000)); paintAr(im); }
+    im.__photoReady = false;
+    try { hydrateInline(hostOf(im) || document); } catch (e) {}
+    save(hostOf(im));
+  }
+  function removeImg(im) {
+    var host = hostOf(im);
+    var p = im.parentNode;
+    var cap = p && p.querySelector ? p.querySelector('.eb-cap') : null;
+    try { undoPush('حذف صورة'); } catch (e) {}
+    if (cap) cap.remove();
+    im.remove();
+    deselect();
+    save(host);
+    toast('اتشالت الصورة');
+  }
+
+  /* ---------- المقاس: عرض بالنسبة الميّة + نسبة الطول ---------- */
+  function paintAr(im) {
+    var ar = +im.getAttribute('data-ar');
+    if (ar > 0) {
+      im.style.aspectRatio = String(ar);
+      im.style.objectFit = 'cover';
+    } else {
+      im.style.aspectRatio = '';
+      im.style.objectFit = '';
+    }
+  }
+  function setW(im, w) {
+    w = Math.max(20, Math.min(100, w));
+    im.setAttribute('data-w', String(Math.round(w)));
+    im.style.width = Math.round(w) + '%';
+    return w;
+  }
+  function setAr(im, ar) {
+    ar = Math.max(0.3, Math.min(3.2, ar));
+    im.setAttribute('data-ar', String(Math.round(ar * 1000) / 1000));
+    paintAr(im);
+    return ar;
+  }
+
+  /* ---------- لمس الصورة: سحب للنقل + إصبعين للتكبير ---------- */
+  function onDown(e) {
+    if (!edOn() || sheetOpen()) return;
+    var im = e.target && e.target.closest ? e.target.closest('img.eb-inline') : null;
+    if (!im) { return; }
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    select(im);
+    gestAbort();
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 1) {
+      mode = 'drag';
+      drag = { y0: e.clientY, x0: e.clientX, moved: 0, t: Date.now() };
+    } else if (ptrs.size === 2) {
+      mode = 'pinch';
+      var a = Array.from(ptrs.values());
+      pinch = { d0: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1, w0: +(im.getAttribute('data-w') || 45) };
+      drag = null;
+    }
+    try { window.getSelection().removeAllRanges(); } catch (x) {}
+  }
+  function onMove(e) {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!sel) return;
+    if (mode === 'drag' && ptrs.size === 1 && drag) {
+      var dy = e.clientY - drag.y0;
+      drag.moved = Math.max(drag.moved, Math.abs(dy), Math.abs(e.clientX - drag.x0));
+      if (drag.moved > 10) {
+        e.preventDefault();
+        gestStart('تحريك صورة');
+        reorderTo(sel, e.clientY);
+        var side = sideFor(sel, e.clientX);
+        if (sideOf(sel) !== side) setSide(sel, side);
+        track();
+      }
+    } else if (mode === 'pinch' && ptrs.size === 2 && pinch) {
+      e.preventDefault();
+      var a = Array.from(ptrs.values());
+      var d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1;
+      gestStart('تكبير الصورة');
+      setW(sel, pinch.w0 * (d / pinch.d0));
+      track();
+    }
+  }
+  function onUp(e) {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.delete(e.pointerId);
+    if (ptrs.size === 0) {
+      if (sel && (mode === 'drag' || mode === 'pinch')) { try { alignCap(sel); } catch (x) {} save(hostOf(sel)); gestCommit(); }
+      else gestAbort();
+      mode = ''; drag = null; pinch = null;
+      track();
+    } else if (ptrs.size === 1) {
+      mode = 'drag';
+      var a = Array.from(ptrs.values())[0];
+      drag = { y0: a.y, moved: 99, t: Date.now() };
+      pinch = null;
+    }
+  }
+
+  /* ---------- مقابض الأطراف: تعريض وتطويل ---------- */
+  function onHandleDown(e) {
+    if (!sel) return;
+    e.preventDefault(); e.stopPropagation();
+    var h = e.currentTarget;
+    var k = h.getAttribute('data-k');
+    var r = sel.getBoundingClientRect();
+    var host = hostOf(sel);
+    var colW = host ? host.clientWidth : r.width;
+    var anchor = {
+      nw: { x: r.right, y: r.bottom }, ne: { x: r.left, y: r.bottom },
+      sw: { x: r.right, y: r.top }, se: { x: r.left, y: r.top }
+    }[k];
+    rs = { id: e.pointerId, k: k, ax: anchor.x, ay: anchor.y, colW: colW || 1 };
+    mode = 'resize';
+    gestAbort();
+    try { h.setPointerCapture(e.pointerId); } catch (x) {}
+  }
+  function onHandleMove(e) {
+    if (!rs || !sel || e.pointerId !== rs.id) return;
+    e.preventDefault();
+    var wpx = Math.max(40, Math.abs(e.clientX - rs.ax));
+    var hpx = Math.max(30, Math.abs(e.clientY - rs.ay));
+    gestStart('مقاس الصورة');
+    setW(sel, (wpx / rs.colW) * 100);
+    setAr(sel, hpx / wpx);
+    track();
+  }
+  function onHandleUp(e) {
+    if (!rs || e.pointerId !== rs.id) return;
+    rs = null; mode = '';
+    if (sel) { try { alignCap(sel); } catch (x) {} save(hostOf(sel)); }
+    gestCommit();
+    track();
+  }
+
+  /* ---------- التركيب ---------- */
+  document.addEventListener('pointerdown', onDown, true);
+  window.addEventListener('pointermove', onMove, { passive: false });
+  window.addEventListener('pointermove', onHandleMove, { passive: false });
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointerup', onHandleUp);
+  window.addEventListener('pointercancel', function (e) { onUp(e); onHandleUp(e); });
+  document.addEventListener('click', function (e) {
+    if (!edOn()) { deselect(); return; }
+    var t = e.target;
+    if (t && t.closest && (t.closest('img.eb-inline') || t.closest('.kif-ui'))) return;
+    deselect();
+  }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') deselect(); });
+
+  var sc = null;
+  function watchScroll() {
+    sc = document.querySelector('.ed-scroll');
+    if (sc) sc.addEventListener('scroll', function () { track(); }, { passive: true });
+  }
+  window.addEventListener('scroll', function () { track(); }, { passive: true });
+  window.addEventListener('resize', function () { track(); });
+  function sync() {
+    if (!edOn() || sheetOpen()) { deselect(); return; }
+    var ims = document.querySelectorAll('#edText img.eb-inline[data-ar]');
+    Array.prototype.forEach.call(ims, paintAr);
+    Array.prototype.forEach.call(document.querySelectorAll('#edText img.eb-inline'), alignCap);
+    if (sel && !sel.isConnected) deselect();
+    track();
+  }
+  function boot() {
+    watchScroll();
+    if (window.ResizeObserver) {
+      try { new ResizeObserver(function () { track(); }).observe(document.getElementById('pageWrap')); } catch (e) {}
+      try { new ResizeObserver(function () { track(); }).observe(document.querySelector('.ed-tools')); } catch (e) {}
+    }
+    var t = document.getElementById('edText');
+    if (t && window.MutationObserver) {
+      new MutationObserver(function () { setTimeout(sync, 60); }).observe(t, { childList: true, subtree: true });
+    }
+    var e = document.getElementById('editor');
+    if (e && window.MutationObserver) new MutationObserver(function () { setTimeout(sync, 60); }).observe(e, { attributes: true, attributeFilter: ['class'] });
+    if (document.body && window.MutationObserver) new MutationObserver(function () { setTimeout(sync, 60); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    var sw = document.getElementById('sheetWrap');
+    if (sw && window.MutationObserver) new MutationObserver(function () { setTimeout(sync, 80); }).observe(sw, { attributes: true, attributeFilter: ['class'] });
+    sync();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  window.addEventListener('load', function () { setTimeout(boot, 200); });
+
+  try {
+    var _un = undoNow;
+    undoNow = function () { commitCapUndo(); return _un.apply(this, arguments); };
+  } catch (e) {}
+  try {
+    var _rn = redoNow;
+    redoNow = function () { commitCapUndo(); return _rn.apply(this, arguments); };
+  } catch (e) {}
+  try {
+    var _ce = closeEditor;
+    closeEditor = function () { commitCapUndo(); return _ce.apply(this, arguments); };
+  } catch (e) {}
+
+  /* ---------- إضافة صورة: كوميت واحد ---------- */
+  function armInsertUndo(label) {
+    var host = document.getElementById('edText');
+    if (!host || !window.MutationObserver) return;
+    var snap = null;
+    try { snap = JSON.stringify(S); } catch (e) { return; }
+    if (!snap) return;
+    var mo = new MutationObserver(function (muts) {
+      var added = false;
+      muts.forEach(function (m) {
+        Array.prototype.forEach.call(m.addedNodes || [], function (n) {
+          if (n.nodeType !== 1) return;
+          if ((n.matches && n.matches('img.eb-inline')) || (n.querySelector && n.querySelector('img.eb-inline'))) added = true;
+        });
+      });
+      if (!added) return;
+      try { mo.disconnect(); } catch (e) {}
+      pushSnap(label, snap);
+    });
+    try { mo.observe(host, { childList: true, subtree: true }); } catch (e) { return; }
+    setTimeout(function () { try { mo.disconnect(); } catch (e) {} }, 600000);
+  }
+  try {
+    var _iis = insertInlineImage;
+    insertInlineImage = function () { armInsertUndo('إضافة صورة'); return _iis.apply(this, arguments); };
+  } catch (e) {}
+  try {
+    var _kasi = kAttachSharedImages;
+    kAttachSharedImages = function () { armInsertUndo('إضافة صورة'); return _kasi.apply(this, arguments); };
+  } catch (e) {}
+
+  /* العنوان الجاي من نسخة قديمة: نطبّق النسبة عليه */
+  var _hi = hydrateInline;
+  hydrateInline = function (root) {
+    var out = _hi.apply(this, arguments);
+    try {
+      (root || document).querySelectorAll('img.eb-inline[data-ar]').forEach(paintAr);
+    } catch (e) {}
+    return out;
+  };
 })();
 
 })();
