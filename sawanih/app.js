@@ -4,7 +4,7 @@
 /* ================= أدوات صغيرة ================= */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
-const APP_VER = '3.0';
+const APP_VER = '3.1';
 try{window.APP_VER = APP_VER;}catch(e){}  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = n => String(n).replace(/[0-9]/g, d => AR[+d]);
@@ -190,6 +190,18 @@ function snippetOf(entry) {
   return rest.length > 190 ? rest.slice(0, 190).trim() + '…' : rest;
 }
 
+function kVisibleCount(){
+  try{
+    let list=S.entries.filter(e=>!e.trashed&&!e.archived);
+    if(typeof kTag!=='undefined'&&kTag){
+      if(kTag==='__task') list=list.filter(e=>e.task);
+      else list=list.filter(e=>kTagsOf(e).indexOf(kTag)>=0);
+    }
+    const known=new Set((S.noteFolders||[]).map(f=>f.id));
+    const active=typeof writeFolderId!=='undefined'?writeFolderId:'';
+    return list.filter(e=>active?e.folderId===active:!known.has(e.folderId)).length;
+  }catch(e){ return -1; }
+}
 function renderEntries() {
   const list = $('#entriesList');
   list.innerHTML = '';
@@ -214,27 +226,44 @@ function renderEntries() {
     list.appendChild(e);
     return;
   }
-  entries.forEach(en => {
-    const card = el('div', 'lib-card ec-card');
-    card.setAttribute('role', 'button');
-    card.tabIndex = 0;
-    card.dataset.id = en.id;
-    const meta = [];
-    const blocks = entryBlocks(en) || [];
-    if (en.audio || blocks.some(b => b && b.t === 'voice')) meta.push('تسجيل صوتي');
-    if (blocks.some(b => b && b.kind === 'video')) meta.push('فيديو');
-    if (blocks.some(b => b && (b.kind === 'photo' || (b.t === 'text' && /<img[\s>]/i.test(b.v || ''))))) meta.push('صورة');
-    if (en.hasInk) meta.push('بخطك');
-    const preview = snippetOf(en);
-    card.innerHTML =
-      '<div class="lib-num">' + esc(fmtDate(en.updated)) + '</div>' +
-      '<div class="lib-t" dir="auto">' + esc(titleOf(en)) + '</div>' +
-      (preview ? '<div class="ec-snip" dir="auto">' + esc(preview) + '</div>' : '') +
-      (meta.length ? '<div class="lib-meta">' + meta.map(m => '<span>' + esc(m) + '</span>').join('<i></i>') + '</div>' : '');
-    card.addEventListener('click', () => openEditor(en.id));
-    card.addEventListener('keydown', ev => { if (ev.target === card && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); openEditor(en.id); } });
-    list.appendChild(card);
-  });
+  const total=entries.length, CHUNK=20;
+  const seq=++renderSeq;
+  let i=0;
+  const frag=document.createDocumentFragment();
+  function chunk(){
+    if(seq!==renderSeq) return;           /* رسم أحدث لغى ده */
+    const end=Math.min(i+CHUNK,total);
+    for(;i<end;i++) frag.appendChild(entryCard(entries[i]));
+    list.appendChild(frag);
+    if(i<total) scheduleIdle(chunk);
+  }
+  chunk();
+}
+let renderSeq=0;
+function scheduleIdle(fn){
+  try{ if(window.requestIdleCallback) requestIdleCallback(fn,{timeout:140}); else setTimeout(fn,16); }
+  catch(e){ setTimeout(fn,16); }
+}
+function entryCard(en){
+  const card = el('div', 'lib-card ec-card');
+  card.setAttribute('role', 'button');
+  card.tabIndex = 0;
+  card.dataset.id = en.id;
+  const meta = [];
+  const blocks = entryBlocks(en) || [];
+  if (en.audio || blocks.some(b => b && b.t === 'voice')) meta.push('تسجيل صوتي');
+  if (blocks.some(b => b && b.kind === 'video')) meta.push('فيديو');
+  if (blocks.some(b => b && (b.kind === 'photo' || (b.t === 'text' && /<img[\s>]/i.test(b.v || ''))))) meta.push('صورة');
+  if (en.hasInk) meta.push('بخطك');
+  const preview = snippetOf(en);
+  card.innerHTML =
+    '<div class="lib-num">' + esc(fmtDate(en.updated)) + '</div>' +
+    '<div class="lib-t" dir="auto">' + esc(titleOf(en)) + '</div>' +
+    (preview ? '<div class="ec-snip" dir="auto">' + esc(preview) + '</div>' : '') +
+    (meta.length ? '<div class="lib-meta">' + meta.map(m => '<span>' + esc(m) + '</span>').join('<i></i>') + '</div>' : '');
+  card.addEventListener('click', () => openEditor(en.id));
+  card.addEventListener('keydown', ev => { if (ev.target === card && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); openEditor(en.id); } });
+  return card;
 }
 
 /* ================= IndexedDB للصور والتسجيلات ================= */
@@ -1115,6 +1144,7 @@ function hydrateInline(root) {
     im.__photoReady = true;
     im.removeAttribute('data-src');
     im.removeAttribute('src');
+    try{ im.loading='lazy'; im.decoding='async'; }catch(e){}
     getBlob(im.getAttribute('data-key')).then(async function (blob) {
       if (!blob || !im.isConnected) return;
       const crop = im.getAttribute('data-crop');
@@ -4225,13 +4255,26 @@ kvRun();
 
 /* ================= وسوم (#) ================= */
 let kTag='';
+const _kTagCache=new Map();
 function kTagsOf(e){
+  const ck=(e&&e.id||'')+'|'+(e&&e.updated||0)+'|'+(e&&e.plain?e.plain.length:0);
+  const hit=_kTagCache.get(ck); if(hit) return hit;
   let t='';try{t=(entryPlain(e)||'')+' '+(entryText(e)||'');}catch(x){}
   const out=[],re=/#([\p{L}\p{N}_]{1,24})/gu;let m;
   while((m=re.exec(t))){const g=m[1].trim();if(g&&out.indexOf(g)<0)out.push(g);}
+  if(_kTagCache.size>1500)_kTagCache.clear();
+  _kTagCache.set(ck,out);
   return out;
 }
+let _kTagPending=0;
 function kTagBar(){
+  if(_kTagPending) return;
+  _kTagPending=1;
+  const run=()=>{_kTagPending=0;try{kTagBarNow();}catch(e){}};
+  try{ if(window.requestIdleCallback) requestIdleCallback(run,{timeout:200}); else setTimeout(run,40); }catch(e){ setTimeout(run,40); }
+}
+function kTagBarNow(){
+  if(typeof S==='undefined'||!S||!Array.isArray(S.entries))return;
   const tools=document.querySelector('.k-tools');if(!tools)return;
   let host=document.getElementById('kTagBar');
   if(!host){host=el('div','k-tagbar');host.id='kTagBar';tools.parentNode.insertBefore(host,tools.nextSibling);}
@@ -4654,8 +4697,17 @@ renderEntries=function(){
 (function(){
   const _b=kBoot;
   kBoot=function(u){_b(u);try{kExtraPaint();kTagBar();}catch(x){}};
-  setTimeout(function(){try{renderEntries();}catch(x){}},700);
-  setTimeout(function(){try{renderEntries();}catch(x){}},1800);
+  function kBootRepaint(){
+    try{
+      const list=document.getElementById('entriesList'); if(!list) return;
+      const shown=list.querySelectorAll('.lib-card').length;
+      const want=kVisibleCount();
+      if(shown>0 || want<=0) return;   /* القايمة اترسمت فعلاً أو مفيش حاجة تُرسم */
+      renderEntries();
+    }catch(x){}
+  }
+  setTimeout(kBootRepaint,700);
+  setTimeout(kBootRepaint,1800);
 })();
 (function kFeaturesBoot(){
   const tools=document.querySelector('.k-tools');
