@@ -61,13 +61,11 @@
   /* ---------------- الدمج ---------------- */
   function itemTs(x) { return +(x && (x.updatedAt || x.updated || x.created)) || 0; }
   function bodyOf(x) { try { return JSON.stringify([x.title || '', x.plain || '', x.blocks || null, x.task || null, x.folderId || '', !!x.archived, !!x.trashed, !!x.pin, !!x.titleAuto, x.paperColor || '', x.page || '', x.font || '', +x.fs || 0]); } catch (e) { return ''; } }
-  function differs(a, b) { return bodyOf(a) !== bodyOf(b); }
   function hash32(str) {
     var h = 5381;
     for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
     return (h >>> 0).toString(36);
   }
-  function copyId(id, ts) { return 'cf' + hash32(id + '|' + ts); }
   function sig(x) { try { return JSON.stringify(x); } catch (e) { return ''; } }
   function stable(o) {
     if (Array.isArray(o)) return o.map(stable);
@@ -87,14 +85,88 @@
     Object.keys(s || {}).forEach(function (k) { if (!DEV_SETTINGS[k]) o[k] = s[k]; });
     return o;
   }
-  function makeCopy(loser, cid, origId) {
-    var c = JSON.parse(JSON.stringify(loser));
-    c.id = cid;
-    c.conflictOf = origId;
-    c.title = String(loser.title || 'خاطرة') + ' (نسخة تانية)';
-    c.updatedAt = nowMs();
-    c.updated = c.updatedAt;
-    return c;
+  /* بصمة المحتوى اللي بنعرف بيها إن خاطرتين نفس الحاجة:
+     العنوان + النص + صور الخاطرة. مش بنقارن الشكل الداخلي (blocks) عشان
+     التنسيق بيتغيّر شكله من جهاز لجهاز من غير ما المحتوى يتغير. */
+  function noteText(x) {
+    var t = String((x && x.plain) || '');
+    if (!t && x && x.blocks) {
+      for (var i = 0; i < x.blocks.length; i++) {
+        var b = x.blocks[i];
+        if (b && b.t === 'text' && b.v) t += ' ' + String(b.v).replace(/<[^>]*>/g, ' ');
+      }
+    }
+    return t.replace(/\s+/g, ' ').trim();
+  }
+  function contentSig(x) {
+    var keys = imageKeys([x]).sort().join(',');
+    return String((x && x.title) || '').trim() + '\u0001' + noteText(x) + '\u0001' + keys;
+  }
+  function isEmptyNote(x) { return !noteText(x) && !imageKeys([x]).length; }
+  /* مين يفضل من النسختين: الأصل مش نسخة تعارض، وبعدين اللي عليه علامات/مجلد، وبعدين الأحدث */
+  function keepScore(x) {
+    var sc = 0;
+    if (!/^cf/.test(String(x.id || ''))) sc += 100;
+    if (x.folderId) sc += 20;
+    if (x.archived) sc += 10;
+    if (x.pin) sc += 10;
+    if (x.trashed) sc += 5;
+    if (x.task) sc += 3;
+    return sc;
+  }
+  function mergeMeta(keep, drop) {
+    if (drop.archived) keep.archived = true;
+    if (drop.trashed) keep.trashed = true;
+    if (drop.pin) keep.pin = true;
+    if (!keep.folderId && drop.folderId) keep.folderId = drop.folderId;
+    if (!keep.task && drop.task) keep.task = drop.task;
+    if (!keep.paperColor && drop.paperColor) keep.paperColor = drop.paperColor;
+    if (itemTs(drop) > itemTs(keep)) { keep.updated = itemTs(drop); keep.updatedAt = keep.updated; }
+    return keep;
+  }
+  /* دمج الخواطر المتطابقة في واحدة. مش بنلمس أي خاطرة نصها مختلف. */
+  function stripCopyLabel(n) {
+    var t = String((n && n.title) || '');
+    if (/\(نسخة تانية\)\s*$/.test(t)) {
+      n.title = t.replace(/\s*\(نسخة تانية\)\s*$/, '').trim();
+      if (n.conflictOf) delete n.conflictOf;
+      return true;
+    }
+    if (n && n.conflictOf) { delete n.conflictOf; return true; }
+    return false;
+  }
+  function dedupeNotes(list, tomb) {
+    (list || []).forEach(function (n) { if (n && n.id) stripCopyLabel(n); });
+    var groups = {}, order = [];
+    (list || []).forEach(function (n) {
+      if (!n || !n.id) return;
+      var k = contentSig(n);
+      if (!groups[k]) { groups[k] = []; order.push(k); }
+      groups[k].push(n);
+    });
+    var out = [], removed = [], merged = 0;
+    order.forEach(function (k) {
+      var g = groups[k];
+      if (g.length === 1) { out.push(g[0]); return; }
+      /* اختار الأصل: أعلى سكور، ولو التعادل الأحدث */
+      var keep = g[0];
+      g.forEach(function (n) {
+        if (keepScore(n) > keepScore(keep) || (keepScore(n) === keepScore(keep) && itemTs(n) > itemTs(keep))) keep = n;
+      });
+      g.forEach(function (n) {
+        if (n === keep) return;
+        mergeMeta(keep, n);
+        if (!tomb[n.id] || tomb[n.id] < nowMs()) tomb[n.id] = nowMs();
+        removed.push(n.id);
+        merged++;
+      });
+      out.push(keep);
+    });
+    /* رجّع ترتيب القايمة الأصلي */
+    var pos = {};
+    (list || []).forEach(function (n, i) { if (n && n.id) pos[n.id] = i; });
+    out.sort(function (a, b) { return (pos[a.id] || 0) - (pos[b.id] || 0); });
+    return { items: out, removed: removed, merged: merged };
   }
 
   function mergeList(localArr, remoteArr, tomb, base) {
@@ -111,7 +183,9 @@
         var b = base[id];
         var bh = (typeof b === 'string') ? b : (b && b.h);
         var bt = (b && typeof b === 'object') ? (+b.t || 0) : 0;
-        if (hl === hr) { w = l; }              /* نفس المحتوى: مش مهم مين أحدث */
+        if (hl === hr) { w = mergeMeta(l, r); } /* نفس المحتوى: بناخد علامات الاتنين */
+        /* نفس النص بالظبط وعلامات مختلفة (أرشفة/تثبيت/مجلد): خاطرة واحدة بعلامات الاتنين */
+        else if (contentSig(l) === contentSig(r)) { w = mergeMeta(l, r); }
         else if (typeof bh === 'string') {
           /* بصمة المحتوى هي اللي بتقول مين عدّل، مش الوقت — عشان ساعة الجهاز
              أو تحديث وقت التعديل من غير تعديل ما يخلّيش نسخة قديمة تكسب */
@@ -122,23 +196,13 @@
           else if (rc && !lc && bt && tr < bt) w = l;
           else if (rc && !lc) w = r;
           else if (lc && rc) {
+            /* تعارض حقيقي: الأحدث بوقت التعديل بيكسب، والقديم بيتمسح.
+               مفيش نسخ «(نسخة تانية)» خالص. */
             w = tr > tl ? r : l;
-            var loser = tr > tl ? l : r;
-            conflicts++;
-            var cid = copyId(id, itemTs(loser));
-            if (!L[cid] && !R[cid]) { out.push(makeCopy(loser, cid, id)); copies++; }
           } else w = l;
         } else {
-          /* قاعدة قديمة (وقت التعديل) — نفس السلوك السابق */
-          if (tl !== tr) {
-            w = tr > tl ? r : l;
-            var loser2 = tr > tl ? l : r;
-            if (b != null && tl !== b && tr !== b && differs(loser2, w)) {
-              conflicts++;
-              var cid2 = copyId(id, itemTs(loser2));
-              if (!L[cid2] && !R[cid2]) { out.push(makeCopy(loser2, cid2, id)); copies++; }
-            }
-          } else w = l;
+          /* مفيش قاعدة معروفة (شكل قديم أو أول مزامنة): الأحدث بيكسب، ومفيش نسخ خالص */
+          w = tr > tl ? r : l;
         }
       } else w = l || r;
       if (!w) return;
@@ -178,6 +242,15 @@
     });
     var notes = mergeList(local.entries, remote.notes, tomb, base);
     var folders = mergeList(local.folders, remote.folders, tomb, base);
+    /* بعد الدمج: أي خاطرتين محتواهم متطابق بالحرف بيتجمعوا في واحدة.
+       أي نص مختلف بيفضل زي ما هو — مفيش نص بيضيع. */
+    var preDedupe = notes.items.slice();
+    var dd = dedupeNotes(preDedupe, tomb);
+    var dedupePack = null;
+    if (dd.removed.length) {
+      notes = { items: dd.items, removed: notes.removed.concat(dd.removed), conflicts: notes.conflicts, copies: notes.copies };
+      dedupePack = { at: nowMs(), kind: 'dedupe', entries: preDedupe, folders: folders.items, removed: dd.removed };
+    }
     var fnext = {};
     folders.items.forEach(function (f) { fnext[f.id] = folderSig(f); });
     wr(K.fbase, fnext);
@@ -232,6 +305,7 @@
       conflicts: notes.conflicts + folders.conflicts,
       copies: notes.copies + folders.copies,
       tomb: tomb, base: baseNext,
+      dedupeBackup: dedupePack, merged: dd.merged || 0,
       prefs: prefs, localPrefs: localPrefs, stamped: stamped
     };
   }
@@ -282,6 +356,23 @@
     all.list = all.list.slice(0, 3);
     wr(K.backup, all);
     return pack;
+  }
+  function pushBackupPack(pack) {
+    if (!pack) return;
+    var all = rd(K.backup, null);
+    if (!all || !all.list) all = { list: [] };
+    all.list.unshift(pack);
+    all.list = all.list.slice(0, 3);
+    wr(K.backup, all);
+  }
+  function restoreDedupe() {
+    var all = rd(K.backup, null);
+    var pack = all && all.list && all.list.filter(function (p) { return p && p.kind === 'dedupe'; })[0];
+    if (!pack) return false;
+    var A = app();
+    if (!A || !A.apply) return false;
+    A.apply({ entries: pack.entries, folders: pack.folders || [] });
+    return true;
   }
   function backupJson() {
     var all = rd(K.backup, null);
@@ -386,7 +477,17 @@
       lastPushAt = payload.at;
       return Promise.resolve(tp.push(payload)).then(function () { return m; });
     }).then(function (m) {
-      applyMerged(m);
+      if (m.dedupeBackup) { try { pushBackupPack(m.dedupeBackup); } catch (e) {} }
+      try { applyMerged(m); }
+      catch (e) {
+        /* لو حصل أي خطأ في التطبيق، نرجّع الحالة زي ما كانت قبل الدمج */
+        try {
+          var A0 = app();
+          if (A0 && A0.apply && m.dedupeBackup) A0.apply({ entries: m.dedupeBackup.entries, folders: m.dedupeBackup.folders });
+        } catch (x) {}
+        st.busy = false; paint();
+        return { ok: false, reason: 'apply-failed' };
+      }
       wr(K.tomb, m.tomb || {});
       wr(K.base, m.base || {});
       wr(K.last, nowMs());
@@ -1002,7 +1103,7 @@
     syncNow: syncNow, statusSheet: statusSheet, backupNow: backupNow, downloadBackup: downloadBackup,
     enqueue: enqueue, queueLen: queueLen, authSheet: authSheet, resendVerify: resendVerify,
     syncImages: syncImages, pullImages: pullImages, setImagesOn: setImagesOn,
-    undoDelete: undoDelete, pendingDeletes: pendingDeleteIds, imageState: function () { return { on: imagesOn(), busy: IMG.busy, total: IMG.total, done: IMG.done, failed: IMG.failed, msg: IMG.msg }; },
+    undoDelete: undoDelete, restoreDedupe: restoreDedupe, dedupe: function () { return dedupeNotes(snapshotEntries() || [], rd(K.tomb, {}) || {}); }, pendingDeletes: pendingDeleteIds, imageState: function () { return { on: imagesOn(), busy: IMG.busy, total: IMG.total, done: IMG.done, failed: IMG.failed, msg: IMG.msg }; },
     configured: configured, state: function () { return { user: st.user, online: st.online, busy: st.busy, dirty: !!st.dirty, queue: queueLen(), last: rd(K.last, 0), meta: rd(K.meta, {}) }; },
     /* للاختبار */
     _merge: function (l, r) { return mergeAll(l, r); },
