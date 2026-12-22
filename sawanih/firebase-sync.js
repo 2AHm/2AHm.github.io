@@ -11,6 +11,20 @@
   var lastErr = '';
   var inited = false;
   var authWaiters = [];
+  var NET_TIMEOUT = 12000;
+  /* سقف زمني لأي عملية شبكة: مفيش عملية تفضل معلقة للأبد على شبكة الموبايل */
+  function T(p, ms, tag) {
+    return new Promise(function (res, rej) {
+      var done = false;
+      var t = setTimeout(function () {
+        if (done) return; done = true;
+        var e = new Error('timeout'); e.code = 'timeout'; e.tag = tag || '';
+        rej(e);
+      }, ms || NET_TIMEOUT);
+      Promise.resolve(p).then(function (v) { if (done) return; done = true; clearTimeout(t); res(v); },
+        function (e) { if (done) return; done = true; clearTimeout(t); rej(e); });
+    });
+  }
 
   function mapUser(u) {
     if (!u) return null;
@@ -27,6 +41,9 @@
       app = (window.firebase.apps && window.firebase.apps.length) ? window.firebase.app() : window.firebase.initializeApp(CFG);
       auth = window.firebase.auth();
       db = window.firebase.firestore();
+      /* شبكات الموبايل بتسيب قناة الـWebChannel معلقة. Auto-detect بيحوّل
+         لـlong-polling لو القناة ما اشتغلتش، فالمزامنة ما تتعلقش. */
+      try { db.settings({ experimentalAutoDetectLongPolling: true, ignoreUndefinedProperties: true }); } catch (e) {}
       try {
         db.enablePersistence({ synchronizeTabs: true }).catch(function () {});
       } catch (e) {}
@@ -68,7 +85,7 @@
     if (!init()) return Promise.reject(new Error(lastErr || 'sdk'));
     var provider = new window.firebase.auth.GoogleAuthProvider();
     try { provider.setCustomParameters({ prompt: 'select_account' }); } catch (e) {}
-    return auth.signInWithPopup(provider).then(function (res) {
+    return T(auth.signInWithPopup(provider), 60000, 'popup').then(function (res) {
       uid = res.user.uid;
       return mapUser(res.user);
     }).catch(function (e) {
@@ -95,34 +112,34 @@
   /* ---------- إيميل وباسورد ---------- */
   function emailSignUp(email, password) {
     if (!init()) return Promise.reject(new Error(lastErr || 'sdk'));
-    return auth.createUserWithEmailAndPassword(email, password).then(function (res) {
+    return T(auth.createUserWithEmailAndPassword(email, password), NET_TIMEOUT, 'signup').then(function (res) {
       uid = res.user.uid;
       var out = mapUser(res.user);
-      return res.user.sendEmailVerification().catch(function () {}).then(function () { return out; });
+      return T(res.user.sendEmailVerification(), NET_TIMEOUT, 'verify').catch(function () {}).then(function () { return out; });
     });
   }
   function emailSignIn(email, password) {
     if (!init()) return Promise.reject(new Error(lastErr || 'sdk'));
-    return auth.signInWithEmailAndPassword(email, password).then(function (res) {
+    return T(auth.signInWithEmailAndPassword(email, password), NET_TIMEOUT, 'signin').then(function (res) {
       uid = res.user.uid;
       return mapUser(res.user);
     });
   }
   function resetPassword(email) {
     if (!init()) return Promise.reject(new Error(lastErr || 'sdk'));
-    return auth.sendPasswordResetEmail(email);
+    return T(auth.sendPasswordResetEmail(email), NET_TIMEOUT, 'reset');
   }
   function resendVerify() {
     if (!init()) return Promise.reject(new Error(lastErr || 'sdk'));
     var u = auth.currentUser;
     if (!u) return Promise.reject(new Error('signed-out'));
-    return u.sendEmailVerification();
+    return T(u.sendEmailVerification(), NET_TIMEOUT, 'verify');
   }
   function reloadUser() {
     if (!init()) return Promise.reject(new Error(lastErr || 'sdk'));
     var u = auth.currentUser;
     if (!u) return Promise.reject(new Error('signed-out'));
-    return u.reload().then(function () { return mapUser(auth.currentUser); });
+    return T(u.reload(), NET_TIMEOUT, 'reload').then(function () { return mapUser(auth.currentUser); });
   }
 
   /* ---------- الصور ---------- */
@@ -130,18 +147,18 @@
   function imgCol() { return root().collection('images'); }
   function putImage(id, pack) {
     try { userOrThrow(); } catch (e) { return Promise.reject(e); }
-    return imgCol().doc(safeId(id)).set({
+    return T(imgCol().doc(safeId(id)).set({
       id: String(id), data: pack.data, mime: pack.mime || 'image/jpeg',
       w: pack.w || 0, h: pack.h || 0, size: pack.size || 0, at: Date.now()
-    });
+    }), NET_TIMEOUT, 'imgput');
   }
   function getImage(id) {
     try { userOrThrow(); } catch (e) { return Promise.reject(e); }
-    return imgCol().doc(safeId(id)).get().then(function (d) { return d.exists ? d.data() : null; });
+    return T(imgCol().doc(safeId(id)).get(), NET_TIMEOUT, 'imgget').then(function (d) { return d.exists ? d.data() : null; });
   }
   function listImages() {
     try { userOrThrow(); } catch (e) { return Promise.reject(e); }
-    return imgCol().get().then(function (snap) {
+    return T(imgCol().get(), NET_TIMEOUT, 'imglist').then(function (snap) {
       var out = [];
       snap.forEach(function (d) { var v = d.data() || {}; out.push(v.id || d.id); });
       return out;
@@ -149,7 +166,7 @@
   }
   function delImage(id) {
     try { userOrThrow(); } catch (e) { return Promise.reject(e); }
-    return imgCol().doc(safeId(id)).delete();
+    return T(imgCol().doc(safeId(id)).delete(), NET_TIMEOUT, 'imgdel');
   }
 
   /* متابعة حيّة: أي كتابة من جهاز تاني بتوصل هنا على طول */
@@ -169,7 +186,7 @@
 
   function metaAt() {
     try { userOrThrow(); } catch (e) { return Promise.reject(e); }
-    return root().collection('meta').doc('state').get().then(function (d) {
+    return T(root().collection('meta').doc('state').get(), NET_TIMEOUT, 'metaat').then(function (d) {
       return (d && d.exists) ? ((d.data() || {}).at || 0) : 0;
     });
   }
@@ -187,14 +204,14 @@
     var col = root().collection('khawatir');
     /* قراءة من السيرفر مباشرة: الكاش المحلي ممكن يرجّع نسخة قديمة بعد رجوع النت،
        وساعتها الجهاز يفتكر إنه أحدث واحد ويمسح تعديل الجهاز التاني */
-    return col.get({ source: 'server' }).catch(function () { return col.get(); }).then(function (snap) {
+    return T(col.get({ source: 'server' }).catch(function () { return col.get(); }), NET_TIMEOUT, 'pull').then(function (snap) {
       var notes = [];
       snap.forEach(function (d) {
         var v = d.data() || {};
         v.id = v.id || d.id;
         notes.push(v);
       });
-      return root().collection('meta').doc('state').get({ source: 'server' }).catch(function () { return root().collection('meta').doc('state').get(); }).then(function (ms) {
+      return T(root().collection('meta').doc('state').get({ source: 'server' }).catch(function () { return root().collection('meta').doc('state').get(); }), NET_TIMEOUT, 'meta').then(function (ms) {
         var st = (ms && ms.exists) ? (ms.data() || {}) : {};
         return {
           notes: notes, folders: st.folders || [], tomb: st.tomb || {}, at: st.at || 0,
@@ -205,43 +222,85 @@
     });
   }
 
-  function push(p) {
-    var u;
-    try { u = userOrThrow(); } catch (e) { return Promise.reject(e); }
-    var col = root().collection('khawatir');
-    var docs = (p.notes || []).slice();
-    var chunks = [];
-    while (docs.length) chunks.push(docs.splice(0, 400));
-    var chain = Promise.resolve();
-    chunks.forEach(function (part) {
-      chain = chain.then(function () {
-        var batch = db.batch();
-        part.forEach(function (n) { batch.set(col.doc(String(n.id)), n, { merge: true }); });
-        return batch.commit();
+  function noteTs(n) { return +((n && (n.updated || n.updatedAt || n.created)) || 0); }
+
+  /* كتابة خاطرة واحدة داخل transaction: بنقرا نسخة السحابة الأول.
+     لو السحابة أحدث من اللي معانا → بنرفض الكتابة (نسخة قديمة متأخرة ما تمسحش الأحدث). */
+  function putGuarded(col, n) {
+    var ref = col.doc(String(n.id));
+    return db.runTransaction(function (tx) {
+      return tx.get(ref).then(function (snap) {
+        var cur = (snap && snap.exists) ? (snap.data() || {}) : null;
+        if (cur && noteTs(cur) > noteTs(n)) return { skipped: 1 };
+        tx.set(ref, n, { merge: true });
+        return { wrote: 1 };
       });
     });
-    var dead = Object.keys(p.tomb || {});
-    for (var i = 0; i < dead.length; i += 400) {
-      (function (part) {
-        chain = chain.then(function () {
-          var batch = db.batch();
-          part.forEach(function (id) { batch.delete(col.doc(String(id))); });
-          return batch.commit();
-        });
-      })(dead.slice(i, i + 400));
-    }
-    return chain.then(function () {
-      var metaDoc = {
-        folders: p.folders || [], tomb: p.tomb || {}, at: p.at || Date.now(), by: p.by || ''
-      };
-      if (p.settings) { metaDoc.settings = p.settings; metaDoc.settingsAt = p.settingsAt || Date.now(); }
-      if (p.pins) { metaDoc.pins = p.pins; metaDoc.pinsAt = p.pinsAt || Date.now(); }
-      return root().collection('meta').doc('state').set(metaDoc, { merge: true });
+  }
+  /* حذف داخل transaction: لو الخاطرة في السحابة أحدث من وقت الحذف، بنرفض الحذف */
+  function delGuarded(col, id, at) {
+    var ref = col.doc(String(id));
+    return db.runTransaction(function (tx) {
+      return tx.get(ref).then(function (snap) {
+        if (!snap || !snap.exists) return { gone: 1 };
+        var cur = snap.data() || {};
+        if (noteTs(cur) > (+at || 0)) return { kept: 1 };
+        tx.delete(ref);
+        return { deleted: 1 };
+      });
+    });
+  }
+  function setMetaGuarded(metaDoc, at) {
+    var ref = root().collection('meta').doc('state');
+    return db.runTransaction(function (tx) {
+      return tx.get(ref).then(function (snap) {
+        var cur = (snap && snap.exists) ? (snap.data() || {}) : {};
+        if ((+cur.at || 0) > (+at || 0)) return { skipped: 1 };
+        tx.set(ref, metaDoc, { merge: true });
+        return { wrote: 1 };
+      });
     });
   }
 
+  /* طابور كتابة واحد: مفيش كتابة تبدأ قبل ما اللي قبلها تحسم فعليًا
+     (حتى لو الواجهة حرّرت نفسها بعد مهلة) */
+  var pushChain = Promise.resolve();
+  var pushSeq = 0;
+  function push(p) {
+    try { userOrThrow(); } catch (e) { return Promise.reject(e); }
+    var col = root().collection('khawatir');
+    var myAt = +p.at || Date.now();
+    var raw = pushChain.then(function () {
+      var chain = Promise.resolve(), stats = { wrote: 0, skipped: 0, deleted: 0, kept: 0 };
+      (p.notes || []).forEach(function (n) {
+        chain = chain.then(function () {
+          return putGuarded(col, n).then(function (r) { stats.wrote += r.wrote || 0; stats.skipped += r.skipped || 0; });
+        });
+      });
+      Object.keys(p.tomb || {}).forEach(function (id) {
+        chain = chain.then(function () {
+          return delGuarded(col, id, p.tomb[id]).then(function (r) { stats.deleted += r.deleted || 0; stats.kept += r.kept || 0; });
+        });
+      });
+      return chain.then(function () {
+        var metaDoc = { folders: p.folders || [], tomb: p.tomb || {}, at: myAt, by: p.by || '' };
+        if (p.settings) { metaDoc.settings = p.settings; metaDoc.settingsAt = p.settingsAt || myAt; }
+        if (p.pins) { metaDoc.pins = p.pins; metaDoc.pinsAt = p.pinsAt || myAt; }
+        return setMetaGuarded(metaDoc, myAt).then(function () { return stats; });
+      });
+    });
+    /* الطابور بيستنى الحسم الحقيقي، لكن اللي بينادي عليه بياخد مهلة */
+    pushChain = raw.catch(function () {});
+    pushSeq++;
+    return T(raw, NET_TIMEOUT * 3, 'push').then(function (st) {
+      lastPushStats = st || null;
+      return st;
+    });
+  }
+  var lastPushStats = null;
+
   window.SawanihFirebase = {
-    signIn: signIn, signOut: signOut, pull: pull, push: push, listen: listen, metaAt: metaAt,
+    signIn: signIn, signOut: signOut, pull: pull, push: push, listen: listen, metaAt: metaAt, pushStats: function () { return lastPushStats; },
     putImage: putImage, getImage: getImage, listImages: listImages, delImage: delImage,
     emailSignUp: emailSignUp, emailSignIn: emailSignIn, resetPassword: resetPassword,
     resendVerify: resendVerify, reloadUser: reloadUser,

@@ -391,6 +391,19 @@
 
   /* ---------------- المزامنة ---------------- */
   var syncT = null, lastSyncAt = 0, lastPushAt = 0, lastRemoteAt = 0;
+  var NET_TIMEOUT = 12000;   /* سقف أي عملية شبكة: ١٢ ثانية وبعدها بنلغيها */
+  function withTimeout(p, ms, tag) {
+    return new Promise(function (res, rej) {
+      var done = false;
+      var t = setTimeout(function () {
+        if (done) return; done = true;
+        var e = new Error('timeout'); e.code = 'timeout'; e.tag = tag || '';
+        rej(e);
+      }, ms || NET_TIMEOUT);
+      Promise.resolve(p).then(function (v) { if (done) return; done = true; clearTimeout(t); res(v); },
+        function (e) { if (done) return; done = true; clearTimeout(t); rej(e); });
+    });
+  }
   function scheduleSync(ms) {
     if (!st.user && !OPT.mock) return;
     if (syncT) clearTimeout(syncT);
@@ -438,6 +451,14 @@
     }
     if (st.poll) clearInterval(st.poll);
     st.poll = setInterval(function () {
+      /* حماية: مفيش مزامنة تفضل معلقة أكتر من السقف */
+      if (st.busy && st.busySince && nowMs() - st.busySince > NET_TIMEOUT + 2000) {
+        st.gen = (st.gen || 0) + 1;      /* أي نتيجة جاية من المحاولة القديمة تتلغى */
+        st.busy = false; st.busySince = 0; st.slow = true;
+        paint();
+        scheduleSync(4000);
+        return;
+      }
       if (document.visibilityState && document.visibilityState !== 'visible') return;
       if (!st.user && !OPT.mock) return;
       /* تعديل محلي لسه ما طلعش (اتأجل في وقت مزامنة) → اطلع بيه */
@@ -456,11 +477,13 @@
     if (!st.user && !OPT.mock) return Promise.resolve({ ok: false, reason: 'signed-out' });
     var a = app();
     if (!a) return Promise.resolve({ ok: false, reason: 'no-app' });
-    st.busy = true; paint();
+    st.busy = true; st.busySince = nowMs(); paint();
+    var myGen = (st.gen = (st.gen || 0) + 1);
     var first = !rd(K.last, 0);
     if (first) backupNow('auto');
     var snap = a.snapshot();
-    return Promise.resolve(tp.pull()).then(function (remote) {
+    return withTimeout(tp.pull(), NET_TIMEOUT, 'pull').then(function (remote) {
+      if (myGen !== st.gen) return null;
       lastRemoteAt = Math.max(lastRemoteAt, +(remote && remote.at) || 0);
       var m = mergeAll(snap, remote);
       var pushTomb = {};
@@ -475,8 +498,9 @@
          ده اللي بيمنع الجهازين يفضلوا يبعتوا لبعض في لفة مالهاش آخر */
       if (remoteSig(remote) === mergedSig(m, pushTomb) && (remote && remote.at)) { m.skippedPush = true; return m; }
       lastPushAt = payload.at;
-      return Promise.resolve(tp.push(payload)).then(function () { return m; });
+      return withTimeout(tp.push(payload), NET_TIMEOUT, 'push').then(function () { return m; });
     }).then(function (m) {
+      if (!m) return { ok: false, reason: 'stale' };
       if (m.dedupeBackup) { try { pushBackupPack(m.dedupeBackup); } catch (e) {} }
       try { applyMerged(m); }
       catch (e) {
@@ -501,7 +525,7 @@
         totalSyncs: (prevMeta.totalSyncs || 0) + 1
       });
       clearQueue();
-      st.busy = false; st.retry = 0; st.dirty = false; lastSyncAt = nowMs(); st.quietUntil = nowMs() + 1500; paint();
+      st.busy = false; st.busySince = 0; st.retry = 0; st.slow = false; st.dirty = false; lastSyncAt = nowMs(); st.quietUntil = nowMs() + 1500; paint();
       try { startLive(); } catch (e) {}
       if (st.again) { st.again = false; scheduleSync(400); }
       try {
@@ -510,8 +534,9 @@
       } catch (e) {}
       return { ok: true, notes: m.notes.length, folders: m.folders.length, removed: m.removed.length, conflicts: m.conflicts, copies: m.copies || 0 };
     }).catch(function (e) {
-      st.busy = false; paint();
+      st.busy = false; st.busySince = 0; paint();
       var why2 = String((e && (e.code || e.message)) || e);
+      if (why2 === 'timeout') st.slow = true;
       /* فشل مؤقت: بنعيد لوحدنا في الخلفية، ومفيش أي رسالة للمستخدم */
       if (why2 !== 'signed-out' && why2 !== 'not-configured') {
         st.retry = (st.retry || 0) + 1;
@@ -597,7 +622,7 @@
     }
     box.innerHTML = head + acc +
       '<button class="set-row" id="syncNowRow" type="button"><span class="sr-l">حدّث دلوقتي</span><span class="sr-r">' + (st.busy ? 'بيحدّث…' : (last ? ('آخر تحديث ' + fmtWhen(last)) : 'لسه ما اتحدّثش')) + '</span></button>' +
-      '<button class="set-row" id="syncStateRow" type="button"><span class="sr-l">المزامنة</span><span class="sr-r">' + (!st.online ? 'مفيش نت' : (st.busy ? 'بيحدّث…' : (q ? (arNum(q) + ' لسه بترفع') : (st.dirty ? 'لسه بيترفع' : '‹')))) + '</span></button>' +
+      '<button class="set-row" id="syncStateRow" type="button"><span class="sr-l">المزامنة</span><span class="sr-r">' + (!st.online ? 'مفيش نت' : (st.busy ? 'بيحدّث…' : (st.slow ? 'بطيء — بنحاول' : (q ? (arNum(q) + ' لسه بترفع') : (st.dirty ? 'لسه بيترفع' : '‹'))))) + '</span></button>' +
       '<button class="set-row" id="syncImgRow" type="button"><span class="sr-l">الصور</span><span class="sr-r">' +
         (imagesOn() ? (IMG.busy ? ('بيترفع ' + arNum(IMG.done) + '/' + arNum(IMG.total)) : (IMG.total ? (arNum(IMG.done) + '/' + arNum(IMG.total) + ' متزامنة') : 'مفيش صور')) : 'مقفولة') +
       '</span></button>' +
@@ -635,6 +660,7 @@
     if (!st.user && !OPT.mock) stateLine = 'مش داخل بحساب — كل حاجة على الجهاز ده بس';
     else if (!st.online) stateLine = 'مفيش نت — هنرفع أول ما يرجع';
     else if (st.busy) stateLine = 'بيحدّث دلوقتي…';
+    else if (st.slow) stateLine = 'الشبكة بطيئة — بنحاول تاني لوحدنا';
     else if (busy) stateLine = 'فيه ' + arNum(busy) + ' حاجة لسه بترفع';
     else if (st.dirty) stateLine = 'فيه تغيير لسه ما اترفعش — هيطلع لوحده';
     else stateLine = 'كل حاجة مرفوعة';
@@ -1104,7 +1130,7 @@
     enqueue: enqueue, queueLen: queueLen, authSheet: authSheet, resendVerify: resendVerify,
     syncImages: syncImages, pullImages: pullImages, setImagesOn: setImagesOn,
     undoDelete: undoDelete, restoreDedupe: restoreDedupe, dedupe: function () { return dedupeNotes(snapshotEntries() || [], rd(K.tomb, {}) || {}); }, pendingDeletes: pendingDeleteIds, imageState: function () { return { on: imagesOn(), busy: IMG.busy, total: IMG.total, done: IMG.done, failed: IMG.failed, msg: IMG.msg }; },
-    configured: configured, state: function () { return { user: st.user, online: st.online, busy: st.busy, dirty: !!st.dirty, queue: queueLen(), last: rd(K.last, 0), meta: rd(K.meta, {}) }; },
+    configured: configured, state: function () { return { user: st.user, online: st.online, busy: st.busy, busySince: st.busySince || 0, slow: !!st.slow, dirty: !!st.dirty, queue: queueLen(), last: rd(K.last, 0), meta: rd(K.meta, {}) }; },
     /* للاختبار */
     _merge: function (l, r) { return mergeAll(l, r); },
     _reset: function () { [K.queue, K.last, K.backup, K.tomb, K.meta, K.user, K.cloud, K.base, K.fbase, K.pbase, K.imgs, K.del].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} }); }
