@@ -4,7 +4,7 @@
 /* ================= أدوات صغيرة ================= */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
-const APP_VER = '2.24';  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
+const APP_VER = '2.25';  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = n => String(n).replace(/[0-9]/g, d => AR[+d]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -7630,6 +7630,27 @@ closeEditor = function () {
     return !!(w && w.classList.contains('on'));
   }
   function hostOf(im) { return im.closest('#edText, .eb-text'); }
+  function inBox(im) {
+    var p = im && im.parentNode;
+    return (p && p.classList && p.classList.contains('kif-box')) ? p : null;
+  }
+  function ensureBox(im) {
+    var box = inBox(im);
+    if (box) return box;
+    var p = im && im.parentNode;
+    if (!p) return null;
+    box = el('span', 'kif-box');
+    var w = +(im.getAttribute('data-w') || 45) || 45;
+    w = Math.round(w);
+    box.setAttribute('data-w', String(w));
+    box.style.width = w + '%';
+    box.setAttribute('data-al', sideOf(im));
+    p.insertBefore(box, im);
+    box.appendChild(im);
+    var cap = p.querySelector ? p.querySelector('.eb-cap') : null;
+    if (cap && cap.parentNode === p) box.appendChild(cap);
+    return box;
+  }
   function blockOf(im, host) {
     var b = im.closest('p,div,li,h2,blockquote') || im;
     while (b && b.parentElement !== host) b = b.parentElement;
@@ -7667,12 +7688,15 @@ closeEditor = function () {
   var SIDE_LBL = { right: 'يمين', center: 'وسط', left: 'شمال' };
   var alBtn = null;
   function sideOf(im) {
-    var v = im.getAttribute('data-al');
+    var box = inBox(im);
+    var v = box ? box.getAttribute('data-al') : im.getAttribute('data-al');
     return SIDES.indexOf(v) >= 0 ? v : 'right';
   }
   function setSide(im, side) {
     if (SIDES.indexOf(side) < 0) side = 'right';
-    im.setAttribute('data-al', side);
+    var box = ensureBox(im);
+    if (box) box.setAttribute('data-al', side);
+    else im.setAttribute('data-al', side);
     paintSide();
   }
   function paintSide() {
@@ -7821,6 +7845,7 @@ closeEditor = function () {
 
   /* ---------- العنوان الاختياري ---------- */
   function alignCap(im) {
+    if (inBox(im)) return;
     var p = im && im.parentNode;
     if (!p || !p.querySelector) return;
     var cap = p.querySelector('.eb-cap');
@@ -7829,20 +7854,30 @@ closeEditor = function () {
     if (!ir.width) return;
     var cs = getComputedStyle(p);
     var padEnd = parseFloat(cs.paddingInlineEnd || cs.paddingRight) || 0;
+    var al = im.getAttribute('data-al');
+    var floated = (al === 'left' || al === 'right');
     cap.style.width = Math.round(ir.width) + 'px';
-    cap.style.marginInlineStart = Math.max(0, Math.round(pr.right - padEnd - ir.right)) + 'px';
+    cap.style.marginInlineStart = floated ? '0px' : Math.max(0, Math.round(pr.right - padEnd - ir.right)) + 'px';
   }
   var capEdit = null;
-  function armCapUndo(cap) {
-    var snap = null;
-    try { snap = JSON.stringify(S); } catch (e) {}
+  function armCapUndo(cap, snapIn) {
+    var snap = snapIn || null;
+    if (!snap) { try { snap = JSON.stringify(S); } catch (e) {} }
     capEdit = { cap: cap, snap: snap };
   }
   function commitCapUndo() {
     if (!capEdit) return;
     var e = capEdit;
     capEdit = null;
-    if (!e.snap || !e.cap || !e.cap.isConnected) return;
+    if (!e.cap || !e.cap.isConnected) return;
+    try { e.cap.classList.remove('eb-cap-edit'); } catch (x) {}
+    if (!(e.cap.textContent || '').trim()) {
+      var p0 = e.cap.parentNode;
+      try { e.cap.remove(); } catch (x) {}
+      try { if (p0) save(p0); } catch (x) {}
+      return;
+    }
+    if (!e.snap) return;
     var im = e.cap.parentNode && e.cap.parentNode.querySelector ? e.cap.parentNode.querySelector('img.eb-inline') : null;
     if (!im || !im.isConnected) return;
     var now = '';
@@ -7856,9 +7891,10 @@ closeEditor = function () {
     if (n && capEdit.cap.contains(n)) return;
     commitCapUndo();
   });
-  function focusCap(cap) {
+  function focusCap(cap, snapIn) {
     if (!cap.__undoArmed) { cap.__undoArmed = 1; }
-    armCapUndo(cap);
+    armCapUndo(cap, snapIn);
+    try { cap.classList.add('eb-cap-edit'); } catch (e) {}
     try {
       var r = document.createRange();
       r.selectNodeContents(cap);
@@ -7869,8 +7905,9 @@ closeEditor = function () {
   }
   function toggleCaption(im) {
     var p = im.parentNode; if (!p) return;
-    var cap = p.querySelector ? p.querySelector('.eb-cap') : null;
+    var box = ensureBox(im);
     var host = hostOf(im);
+    var cap = box ? box.querySelector('.eb-cap') : (p.querySelector ? p.querySelector('.eb-cap') : null);
     if (cap) {
       if (!(cap.textContent || '').trim()) {
         cap.remove(); save(host); toast('اتشال العنوان');
@@ -7878,12 +7915,14 @@ closeEditor = function () {
       }
       focusCap(cap); return;
     }
-    cap = el('span', 'eb-cap');
+    var snap0 = null;
+    try { snap0 = JSON.stringify(S); } catch (e) {}
+    cap = el('span', 'eb-cap eb-cap-edit');
     cap.setAttribute('data-cap', '1');
     cap.textContent = '';
-    p.insertBefore(cap, im.nextSibling);
-    focusCap(cap);
+    if (box) box.appendChild(cap); else p.insertBefore(cap, im.nextSibling);
     save(host);
+    setTimeout(function () { try { focusCap(cap, snap0); } catch (e) {} }, 40);
     toast('اكتب عنوان الصورة');
   }
 
@@ -7906,11 +7945,12 @@ closeEditor = function () {
   }
   function removeImg(im) {
     var host = hostOf(im);
+    var box = inBox(im);
     var p = im.parentNode;
     var cap = p && p.querySelector ? p.querySelector('.eb-cap') : null;
     try { undoPush('حذف صورة'); } catch (e) {}
     if (cap) cap.remove();
-    im.remove();
+    if (box) box.remove(); else im.remove();
     deselect();
     save(host);
     toast('اتشالت الصورة');
@@ -7929,8 +7969,11 @@ closeEditor = function () {
   }
   function setW(im, w) {
     w = Math.max(20, Math.min(100, w));
-    im.setAttribute('data-w', String(Math.round(w)));
-    im.style.width = Math.round(w) + '%';
+    w = Math.round(w);
+    im.setAttribute('data-w', String(w));
+    var box = inBox(im);
+    if (box) { box.style.width = w + '%'; box.setAttribute('data-w', String(w)); }
+    else im.style.width = w + '%';
     return w;
   }
   function setAr(im, ar) {
@@ -8062,6 +8105,12 @@ closeEditor = function () {
   window.addEventListener('resize', function () { track(); });
   function sync() {
     if (!edOn() || sheetOpen()) { deselect(); return; }
+    Array.prototype.forEach.call(document.querySelectorAll('#edText img.eb-inline'), function (im) {
+      if (inBox(im)) return;
+      var p = im.parentNode;
+      var cap = p && p.querySelector ? p.querySelector('.eb-cap') : null;
+      if (im.getAttribute('data-al') || cap) { try { ensureBox(im); } catch (e) {} }
+    });
     var ims = document.querySelectorAll('#edText img.eb-inline[data-ar]');
     Array.prototype.forEach.call(ims, paintAr);
     Array.prototype.forEach.call(document.querySelectorAll('#edText img.eb-inline'), alignCap);

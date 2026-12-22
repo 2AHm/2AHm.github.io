@@ -2202,14 +2202,27 @@ body.kmf-fsopen{overflow:hidden}
   -webkit-touch-callout:none}
 .kif-h::before{content:'';position:absolute;inset:-11px;border-radius:50%}
 #edText img.eb-inline.kif-sel{outline:1.5px solid var(--accent);outline-offset:2px}
-/* مكان الصورة: يمين / وسط / شمال — النص بيلف حواليها */
-img.eb-inline[data-al="right"]{float:right;display:inline-block;margin:6px 0 10px 14px}
-img.eb-inline[data-al="left"]{float:left;display:inline-block;margin:6px 14px 10px 0}
-img.eb-inline[data-al="center"]{display:block;float:none;margin:8px auto}
+/* وحدة الصورة: الصورة وعنوانها حاجة واحدة */
+.kif-box{display:block;max-width:100%;box-sizing:border-box}
+.kif-box > img.eb-inline{display:block;width:100%!important;max-width:100%;margin:0}
+.kif-box > .eb-cap{display:block;width:100%;margin:5px 0 0;padding:0;text-align:center;
+  font-size:.78em;color:var(--ink3);line-height:1.5;white-space:pre-wrap;outline:none}
+.kif-box > .eb-cap:empty{margin:0;padding:0;height:0;min-height:0;line-height:0;overflow:hidden}
+.kif-box > .eb-cap.eb-cap-edit:empty{height:auto;min-height:1.5em;line-height:1.5;overflow:visible;margin:5px 0 0}
+.kif-box[data-al="right"]{float:right;margin:6px 0 10px 14px}
+.kif-box[data-al="left"]{float:left;margin:6px 14px 10px 0}
+.kif-box[data-al="center"]{float:none;margin:8px auto}
+/* صور قديمة من غير وحدة (لسه ما اتلمستش) */
+p > img.eb-inline[data-al="right"]{float:right;display:inline-block;margin:6px 0 10px 14px}
+p > img.eb-inline[data-al="left"]{float:left;display:inline-block;margin:6px 14px 10px 0}
+p > img.eb-inline[data-al="center"]{display:block;float:none;margin:8px auto}
 .kif-b.kif-al{font-size:11px;padding:0 8px;min-width:38px}
 /* عنوان تحت الصورة (اختياري) */
-.eb-cap{display:block;clear:both;text-align:center;font-size:.78em;color:var(--ink3);line-height:1.5;
+.eb-cap{display:block;text-align:center;font-size:.78em;color:var(--ink3);line-height:1.5;
   margin:-2px 0 8px;padding:0 6px;white-space:pre-wrap;outline:none}
+/* العنوان بيلزق تحت الصورة ويلف معاها، والنص بيلف جنب الاتنين */
+p > img.eb-inline[data-al="right"] ~ .eb-cap{float:right;clear:right;margin:0 0 10px 14px;padding:0}
+p > img.eb-inline[data-al="left"] ~ .eb-cap{float:left;clear:left;margin:0 14px 10px 0;padding:0}
 .eb-cap:empty::before{content:'اكتب عنوان الصورة…';opacity:.55}
 /* شريط الأدوات: أقل حاجة ممكنة */
 .ed-tools{padding:2px 0 0}
