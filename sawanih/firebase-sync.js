@@ -172,7 +172,11 @@
       });
       return root().collection('meta').doc('state').get().then(function (ms) {
         var st = (ms && ms.exists) ? (ms.data() || {}) : {};
-        return { notes: notes, folders: st.folders || [], tomb: st.tomb || {}, at: st.at || 0 };
+        return {
+          notes: notes, folders: st.folders || [], tomb: st.tomb || {}, at: st.at || 0,
+          settings: st.settings || null, settingsAt: st.settingsAt || 0,
+          pins: st.pins || null, pinsAt: st.pinsAt || 0
+        };
       });
     });
   }
@@ -203,9 +207,12 @@
       })(dead.slice(i, i + 400));
     }
     return chain.then(function () {
-      return root().collection('meta').doc('state').set({
+      var metaDoc = {
         folders: p.folders || [], tomb: p.tomb || {}, at: p.at || Date.now(), by: p.by || ''
-      }, { merge: true });
+      };
+      if (p.settings) { metaDoc.settings = p.settings; metaDoc.settingsAt = p.settingsAt || Date.now(); }
+      if (p.pins) { metaDoc.pins = p.pins; metaDoc.pinsAt = p.pinsAt || Date.now(); }
+      return root().collection('meta').doc('state').set(metaDoc, { merge: true });
     });
   }
 

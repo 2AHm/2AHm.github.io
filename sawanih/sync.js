@@ -17,7 +17,10 @@
     user: 'sawanih.sync.user',
     cloud: 'sawanih.sync.cloud',
     base: 'sawanih.sync.base',
-    imgs: 'sawanih.sync.imgs'
+    imgs: 'sawanih.sync.imgs',
+    del: 'sawanih.sync.delImgs',
+    fbase: 'sawanih.sync.fbase',
+    pbase: 'sawanih.sync.pbase'
   };
 
   var st = { user: null, online: (typeof navigator === 'undefined') ? true : navigator.onLine !== false, busy: false };
@@ -65,6 +68,16 @@
     return (h >>> 0).toString(36);
   }
   function copyId(id, ts) { return 'cf' + hash32(id + '|' + ts); }
+  function sig(x) { try { return JSON.stringify(x); } catch (e) { return ''; } }
+  /* المجلد مالوش وقت من التطبيق، فبنقارن شكله (اسم/لون/شكل) باللي شافه الجهاز آخر مرة */
+  function folderSig(f) { return [f.name || '', f.color == null ? '' : f.color, f.shape || ''].join('|'); }
+  /* حاجات خاصة بالجهاز نفسه ومش بتنفع تتزامن (صورة الخلفية من جهازك) */
+  var DEV_SETTINGS = { bg: 1 };
+  function cleanSettings(s) {
+    var o = {};
+    Object.keys(s || {}).forEach(function (k) { if (!DEV_SETTINGS[k]) o[k] = s[k]; });
+    return o;
+  }
   function makeCopy(loser, cid, origId) {
     var c = JSON.parse(JSON.stringify(loser));
     c.id = cid;
@@ -85,18 +98,34 @@
       var l = L[id], r = R[id], w = null;
       if (l && r) {
         var tl = itemTs(l), tr = itemTs(r);
-        if (tl !== tr) {
-          w = tr > tl ? r : l;
-          var loser = tr > tl ? l : r;
-          var b = base[id] || 0;
-          /* تعارض حقيقي = الاتنين اتعدلوا من آخر مزامنة، مش مجرد نسخة قديمة */
-          var bothChanged = (tl !== b && tr !== b);
-          if (bothChanged && differs(loser, w)) {
+        var hl = hash32(bodyOf(l)), hr = hash32(bodyOf(r));
+        var b = base[id];
+        if (hl === hr) { w = l; }              /* نفس المحتوى: مش مهم مين أحدث */
+        else if (typeof b === 'string') {
+          /* بصمة المحتوى هي اللي بتقول مين عدّل، مش الوقت — عشان ساعة الجهاز
+             أو تحديث وقت التعديل من غير تعديل ما يخلّيش نسخة قديمة تكسب */
+          var lc = hl !== b, rc = hr !== b;
+          if (lc && !rc) w = l;
+          else if (rc && !lc) w = r;
+          else if (lc && rc) {
+            w = tr > tl ? r : l;
+            var loser = tr > tl ? l : r;
             conflicts++;
             var cid = copyId(id, itemTs(loser));
             if (!L[cid] && !R[cid]) { out.push(makeCopy(loser, cid, id)); copies++; }
-          }
-        } else w = l;
+          } else w = l;
+        } else {
+          /* قاعدة قديمة (وقت التعديل) — نفس السلوك السابق */
+          if (tl !== tr) {
+            w = tr > tl ? r : l;
+            var loser2 = tr > tl ? l : r;
+            if (b != null && tl !== b && tr !== b && differs(loser2, w)) {
+              conflicts++;
+              var cid2 = copyId(id, itemTs(loser2));
+              if (!L[cid2] && !R[cid2]) { out.push(makeCopy(loser2, cid2, id)); copies++; }
+            }
+          } else w = l;
+        }
       } else w = l || r;
       if (!w) return;
       var t = +(tomb[id] || 0);
@@ -119,21 +148,77 @@
       (local.entries || []).forEach(function (e) { curIds[e.id] = 1; });
       prev.notes.forEach(function (id) { if (!curIds[id]) tomb[id] = Math.max(tomb[id] || 0, nowMs()); });
     }
+    if (prev && prev.folders && prev.folders.length && local.folders) {
+      var curF = {};
+      local.folders.forEach(function (f) { if (f && f.id) curF[f.id] = 1; });
+      prev.folders.forEach(function (id) { if (!curF[id]) tomb[id] = Math.max(tomb[id] || 0, nowMs()); });
+    }
 
     var base = rd(K.base, {}) || {};
+    /* المجلدات: مالهاش updatedAt من التطبيق، فبنختمها لما الاسم يتغير */
+    var fb = rd(K.fbase, {}) || {};
+    var stamped = false;
+    (local.folders || []).forEach(function (f) {
+      if (!f || !f.id) return;
+      if (Object.prototype.hasOwnProperty.call(fb, f.id) && fb[f.id] !== folderSig(f)) { f.updatedAt = nowMs(); stamped = true; }
+    });
     var notes = mergeList(local.entries, remote.notes, tomb, base);
     var folders = mergeList(local.folders, remote.folders, tomb, base);
+    var fnext = {};
+    folders.items.forEach(function (f) { fnext[f.id] = folderSig(f); });
+    wr(K.fbase, fnext);
+    /* الإعدادات والتفضيلات: تغيير الجهاز بيكسب، وإلا تغيير السحابة بينزل */
+    var pb = rd(K.pbase, {}) || {};
+    var baseS = (pb.settings && typeof pb.settings === 'object') ? pb.settings : null;
+    var baseP = Array.isArray(pb.pins) ? pb.pins : null;
+    var ls = cleanSettings(local.settings);
+    var rs = remote.settings ? cleanSettings(remote.settings) : null;
+    var lp = local.pins || [], rp = Array.isArray(remote.pins) ? remote.pins : null;
+    /* الإعدادات: دمج ثلاثة اتجاهات — كل مفتاح بيتحسب لوحده عشان تغيير الثيم على جهاز
+       ما يضيعش تغيير حجم الخط على جهاز تاني */
+    var eff;
+    if (!rs) eff = ls;
+    else if (!baseS) eff = Object.assign({}, rs);   /* أول مرة على الجهاز: السحابة تكسب */
+    else {
+      eff = {};
+      var keys = {};
+      Object.keys(ls).forEach(function (k) { keys[k] = 1; });
+      Object.keys(rs).forEach(function (k) { keys[k] = 1; });
+      Object.keys(keys).forEach(function (k) {
+        var l = sig(ls[k]), r = sig(rs[k]), b = sig(baseS[k]);
+        var lc = l !== b, rc = r !== b;
+        if (lc && !rc) eff[k] = ls[k];
+        else if (rc && !lc) eff[k] = rs[k];
+        else if (lc && rc) eff[k] = ls[k];   /* الاتنين اتغيروا: الجهاز اللي بيزامن دلوقتي */
+        else eff[k] = rs[k];
+      });
+    }
+    /* المفضلة (pins): مصفوفة كاملة، الأحدث بيكسب */
+    var effP;
+    if (!rp) effP = lp;
+    else if (!baseP) effP = rp;
+    else {
+      var lEq = sig(lp) === sig(baseP), rEq = sig(rp) === sig(baseP);
+      effP = (rEq && !lEq) ? lp : rp;
+    }
+    var prefs = { settings: eff, settingsAt: +(remote.settingsAt || 0), pins: effP, pinsAt: +(remote.pinsAt || 0) };
+    if (sig(eff) !== sig(rs)) prefs.settingsAt = nowMs();
+    if (sig(effP) !== sig(rp)) prefs.pinsAt = nowMs();
+    /* null = طبّق اللي جاي من السحابة على التطبيق */
+    var localPrefs = { settings: sig(eff) === sig(ls) ? ls : null, pins: sig(effP) === sig(lp) ? lp : null };
+    wr(K.pbase, { settings: eff, pins: effP });
     var alive = {};
     notes.items.concat(folders.items).forEach(function (x) { alive[x.id] = 1; });
     Object.keys(tomb).forEach(function (id) { if (alive[id]) delete tomb[id]; });
     var baseNext = {};
-    notes.items.concat(folders.items).forEach(function (x) { baseNext[x.id] = itemTs(x); });
+    notes.items.concat(folders.items).forEach(function (x) { baseNext[x.id] = hash32(bodyOf(x)); });
     return {
       notes: notes.items, folders: folders.items,
       removed: notes.removed.concat(folders.removed),
       conflicts: notes.conflicts + folders.conflicts,
       copies: notes.copies + folders.copies,
-      tomb: tomb, base: baseNext
+      tomb: tomb, base: baseNext,
+      prefs: prefs, localPrefs: localPrefs, stamped: stamped
     };
   }
 
@@ -151,8 +236,12 @@
     var seen = {};
     entries.forEach(function (e) { seen[e.id] = 1; });
     (snap.entries || []).forEach(function (e) { if (!seen[e.id] && !gone[e.id]) entries.push(e); });
-    a.apply({ entries: entries, folders: folders });
+    var patch = { entries: entries, folders: folders };
+    if (m.localPrefs && m.localPrefs.settings === null && m.prefs && m.prefs.settings) patch.settings = m.prefs.settings;
+    if (m.localPrefs && m.localPrefs.pins === null && m.prefs && m.prefs.pins) patch.pins = m.prefs.pins;
+    a.apply(patch);
     st.applying = false;
+    try { lastEntries = snapshotEntries(); } catch (e) {}
     wr(K.meta + '.ids', { notes: entries.map(function (e) { return e.id; }), folders: folders.map(function (f) { return f.id; }) });
   }
 
@@ -211,8 +300,12 @@
     var snap = a.snapshot();
     return Promise.resolve(tp.pull()).then(function (remote) {
       var m = mergeAll(snap, remote);
+      var pushTomb = {};
+      Object.keys(m.tomb || {}).forEach(function (id) { if (!DEL[id]) pushTomb[id] = m.tomb[id]; });
       var payload = {
-        notes: m.notes, folders: m.folders, tomb: m.tomb,
+        notes: m.notes, folders: m.folders, tomb: pushTomb,
+        settings: m.prefs.settings, settingsAt: m.prefs.settingsAt,
+        pins: m.prefs.pins, pinsAt: m.prefs.pinsAt,
         by: (st.user && st.user.email) || '', at: nowMs()
       };
       return Promise.resolve(tp.push(payload)).then(function () { return m; });
@@ -233,6 +326,7 @@
       clearQueue();
       st.busy = false; paint();
       try {
+        cleanupImages(tp, m.notes).catch(function () {});
         pullImages().then(function () { return syncImages(); }).catch(function () {});
       } catch (e) {}
       return { ok: true, notes: m.notes.length, folders: m.folders.length, removed: m.removed.length, conflicts: m.conflicts, copies: m.copies || 0 };
@@ -376,6 +470,108 @@
     if (!box) return;
     box.setAttribute('id', 'syncBox');
     paint();
+  }
+
+  /* ---------------- الحذف: تراجع قصير + تنظيف الصور ---------------- */
+  var DEL = {};   /* id -> {entry, timer} */
+  var lastEntries = null;
+  function noteKeys(note) { return imageKeys([note]); }
+  function snapshotEntries() {
+    var a = app();
+    if (!a) return null;
+    try { return a.snapshot().entries || []; } catch (e) { return null; }
+  }
+  function trackRemovals() {
+    if (st.applying) return;
+    var cur = snapshotEntries();
+    if (!cur) return;
+    var curIds = {};
+    cur.forEach(function (e) { curIds[e.id] = 1; });
+    if (lastEntries) {
+      lastEntries.forEach(function (e) {
+        if (!curIds[e.id] && !DEL[e.id]) startPending(e);
+      });
+    }
+    lastEntries = cur;
+  }
+  function startPending(entry) {
+    if (!entry || !entry.id) return;
+    var id = entry.id;
+    /* علّم عليه كتم محلي على طول عشان أي مزامنة في النص ما ترجّعوش */
+    var tomb = rd(K.tomb, {}) || {};
+    tomb[id] = nowMs();
+    wr(K.tomb, tomb);
+    var keys = noteKeys(entry);
+    var cand = rd(K.del, {}) || {};
+    keys.forEach(function (k) { cand[k] = 1; });
+    wr(K.del, cand);
+    DEL[id] = { entry: entry, at: nowMs(), timer: setTimeout(function () { commitDelete(id); }, 7000) };
+    var A = app();
+    if (A && A.toastAction) {
+      A.toastAction('اتمسحت خاطرة', 'تراجع', function () { undoDelete(id); });
+    }
+    paint();
+  }
+  function undoDelete(id) {
+    var d = DEL[id];
+    if (!d) return;
+    clearTimeout(d.timer);
+    delete DEL[id];
+    var tomb = rd(K.tomb, {}) || {};
+    delete tomb[id];
+    wr(K.tomb, tomb);
+    var cand = rd(K.del, {}) || {};
+    noteKeys(d.entry).forEach(function (k) { delete cand[k]; });
+    wr(K.del, cand);
+    var a = app();
+    if (a && a.apply) {
+      var snap = a.snapshot();
+      var entries = (snap.entries || []).slice();
+      if (!entries.some(function (e) { return e.id === id; })) entries.push(d.entry);
+      a.apply({ entries: entries });
+    }
+    lastEntries = snapshotEntries();
+    var A = app();
+    if (A && A.toast) A.toast('رجعت الخاطرة');
+    paint();
+  }
+  function commitDelete(id) {
+    var d = DEL[id];
+    if (!d) return;
+    clearTimeout(d.timer);
+    delete DEL[id];
+    var tomb = rd(K.tomb, {}) || {};
+    tomb[id] = nowMs();
+    wr(K.tomb, tomb);
+    lastEntries = snapshotEntries();
+    paint();
+    if (st.user || OPT.mock) syncNow({});
+  }
+  function pendingDeleteIds() { return Object.keys(DEL); }
+
+  /* تنظيف صور الخواطر الممسوحة اللي مفيش خاطرة تانية بتشاور عليها */
+  function cleanupImages(tp, liveNotes) {
+    var cand = rd(K.del, {}) || {};
+    var keys = Object.keys(cand);
+    if (!keys.length) return Promise.resolve(0);
+    var live = {};
+    imageKeys(liveNotes).forEach(function (k) { live[k] = 1; });
+    var todo = keys.filter(function (k) { return !live[k]; });
+    if (!todo.length) { wr(K.del, {}); return Promise.resolve(0); }
+    var chain = Promise.resolve(), n = 0;
+    todo.forEach(function (k) {
+      chain = chain.then(function () {
+        return Promise.resolve(tp.delImage ? tp.delImage(k) : null).then(function () {
+          delete cand[k];
+          var done = rd(K.imgs, {}) || {};
+          delete done[k];
+          wr(K.imgs, done);
+          wr(K.del, cand);
+          n++;
+        }).catch(function () {});
+      });
+    });
+    return chain.then(function () { return n; });
   }
 
   /* ---------------- الصور: ضغط ورفع تدريجي على Firestore ---------------- */
@@ -670,9 +866,11 @@
         if (st.applying) return;
         var id = (ev && ev.detail && ev.detail.id) || '*';
         enqueue(id);
+        try { trackRemovals(); } catch (e) {}
         paint();
       });
     }
+    lastEntries = snapshotEntries();
     /* مزامنة تلقائية عند الفتح لو الحساب مسجل */
     if (OPT.auto !== false && st.user && st.online && transport()) setTimeout(function () { syncNow({}); }, 2500);
     paint();
@@ -682,11 +880,12 @@
     init: init, mount: mount, paint: paint, signIn: signIn, signOut: signOut, adoptUser: adoptUser,
     syncNow: syncNow, statusSheet: statusSheet, backupNow: backupNow, downloadBackup: downloadBackup,
     enqueue: enqueue, queueLen: queueLen, authSheet: authSheet, resendVerify: resendVerify,
-    syncImages: syncImages, pullImages: pullImages, setImagesOn: setImagesOn, imageState: function () { return { on: imagesOn(), busy: IMG.busy, total: IMG.total, done: IMG.done, failed: IMG.failed, msg: IMG.msg }; },
+    syncImages: syncImages, pullImages: pullImages, setImagesOn: setImagesOn,
+    undoDelete: undoDelete, pendingDeletes: pendingDeleteIds, imageState: function () { return { on: imagesOn(), busy: IMG.busy, total: IMG.total, done: IMG.done, failed: IMG.failed, msg: IMG.msg }; },
     configured: configured, state: function () { return { user: st.user, online: st.online, busy: st.busy, last: rd(K.last, 0), meta: rd(K.meta, {}) }; },
     /* للاختبار */
     _merge: function (l, r) { return mergeAll(l, r); },
-    _reset: function () { [K.queue, K.last, K.backup, K.tomb, K.meta, K.user, K.cloud, K.base].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} }); }
+    _reset: function () { [K.queue, K.last, K.backup, K.tomb, K.meta, K.user, K.cloud, K.base, K.fbase, K.pbase, K.imgs, K.del].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} }); }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

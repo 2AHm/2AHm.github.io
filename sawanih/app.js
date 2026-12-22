@@ -4,7 +4,7 @@
 /* ================= أدوات صغيرة ================= */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
-const APP_VER = '2.32';  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
+const APP_VER = '2.33';  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = n => String(n).replace(/[0-9]/g, d => AR[+d]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -8750,17 +8750,31 @@ try {
     snapshot: function () {
       return {
         entries: JSON.parse(JSON.stringify(S.entries || [])),
-        folders: JSON.parse(JSON.stringify(S.noteFolders || []))
+        folders: JSON.parse(JSON.stringify(S.noteFolders || [])),
+        settings: JSON.parse(JSON.stringify(S.settings || {})),
+        pins: JSON.parse(JSON.stringify(S.pins || []))
       };
     },
     apply: function (d) {
       if (!d) return false;
-      var before = JSON.stringify([S.entries, S.noteFolders]);
+      var before = JSON.stringify([S.entries, S.noteFolders, S.settings, S.pins]);
       if (d.entries) S.entries = d.entries;
       if (d.folders) S.noteFolders = d.folders;
-      var after = JSON.stringify([S.entries, S.noteFolders]);
+      if (d.settings) S.settings = Object.assign({}, S.settings || {}, d.settings);
+      if (d.pins) S.pins = d.pins;
+      var after = JSON.stringify([S.entries, S.noteFolders, S.settings, S.pins]);
       if (before === after) return false;
       try { saveNow(); } catch (e) {}
+      try {
+        if (d.settings) {
+          if (S.settings && S.settings.theme) document.documentElement.dataset.theme = S.settings.theme;
+          try { applyEntryFont(); } catch (e) {}
+          try { applyPage((ed.entry && ed.entry.page) || S.settings.pageStyle); } catch (e) {}
+          try { if (typeof kApplyBg === 'function') kApplyBg(); } catch (e) {}
+          try { if (typeof kApplyView === 'function') kApplyView(); } catch (e) {}
+          try { if (typeof kThemeGrid === 'function' && document.getElementById('kThemes')) kThemeGrid(document.getElementById('kThemes')); } catch (e) {}
+        }
+      } catch (e) {}
       try { renderEntries(); } catch (e) {}
       return true;
     },
@@ -8768,6 +8782,24 @@ try {
     putBlob: function (k, v) { try { return putBlob(k, v); } catch (e) { return Promise.resolve(); } },
     hydrate: function () { try { hydrateInline(document); renderEntries(); } catch (e) {} },
     toast: function (m) { try { toast(m); } catch (e) {} },
+    toastAction: function (msg, label, fn) {
+      try {
+        var n = document.getElementById('autoNote');
+        if (!n) { toast(msg); return; }
+        n.innerHTML = '<span class="an-txt">' + esc(msg) + '</span>';
+        var b = el('button', 'an-undo', label || 'تراجع');
+        b.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          n.classList.remove('on');
+          clearTimeout(noteT);
+          try { fn(); } catch (x) {}
+        });
+        n.appendChild(b);
+        n.classList.add('on');
+        clearTimeout(noteT);
+        noteT = setTimeout(function () { n.classList.remove('on'); }, 5000);
+      } catch (e) { try { toast(msg); } catch (x) {} }
+    },
     openSheet: function (html, fn) { try { openSheet(html, fn); } catch (e) {} },
     sheetHead: function (a, b) { try { return sheetHead(a, b); } catch (e) { return ''; } },
     closeSheet: function () { try { closeSheet(); } catch (e) {} }
