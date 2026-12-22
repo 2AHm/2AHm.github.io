@@ -452,7 +452,7 @@
     if (st.poll) clearInterval(st.poll);
     st.poll = setInterval(function () {
       /* حماية: مفيش مزامنة تفضل معلقة أكتر من السقف */
-      if (st.busy && st.busySince && nowMs() - st.busySince > NET_TIMEOUT + 2000) {
+      if (st.busy && st.busySince && nowMs() > (st.deadline || (st.busySince + NET_TIMEOUT + 2000))) {
         st.gen = (st.gen || 0) + 1;      /* أي نتيجة جاية من المحاولة القديمة تتلغى */
         st.busy = false; st.busySince = 0; st.slow = true;
         paint();
@@ -477,12 +477,16 @@
     if (!st.user && !OPT.mock) return Promise.resolve({ ok: false, reason: 'signed-out' });
     var a = app();
     if (!a) return Promise.resolve({ ok: false, reason: 'no-app' });
+    var firstRun = !rd(K.last, 0);
+    var tmo = firstRun ? 30000 : NET_TIMEOUT;
+    st.deadline = nowMs() + tmo + 2000;
     st.busy = true; st.busySince = nowMs(); paint();
     var myGen = (st.gen = (st.gen || 0) + 1);
+    st.attempts = (st.attempts || 0) + 1;
     var first = !rd(K.last, 0);
     if (first) backupNow('auto');
     var snap = a.snapshot();
-    return withTimeout(tp.pull(), NET_TIMEOUT, 'pull').then(function (remote) {
+    return withTimeout(tp.pull(), tmo, 'pull').then(function (remote) {
       if (myGen !== st.gen) return null;
       lastRemoteAt = Math.max(lastRemoteAt, +(remote && remote.at) || 0);
       var m = mergeAll(snap, remote);
@@ -498,7 +502,7 @@
          ده اللي بيمنع الجهازين يفضلوا يبعتوا لبعض في لفة مالهاش آخر */
       if (remoteSig(remote) === mergedSig(m, pushTomb) && (remote && remote.at)) { m.skippedPush = true; return m; }
       lastPushAt = payload.at;
-      return withTimeout(tp.push(payload), NET_TIMEOUT, 'push').then(function () { return m; });
+      return withTimeout(tp.push(payload), Math.max(NET_TIMEOUT, tmo), 'push').then(function () { return m; });
     }).then(function (m) {
       if (!m) return { ok: false, reason: 'stale' };
       if (m.dedupeBackup) { try { pushBackupPack(m.dedupeBackup); } catch (e) {} }
@@ -537,6 +541,8 @@
       st.busy = false; st.busySince = 0; paint();
       var why2 = String((e && (e.code || e.message)) || e);
       if (why2 === 'timeout') st.slow = true;
+      st.lastError = why2 + ((e && e.tag) ? ' · ' + e.tag : '');
+      st.lastErrorAt = nowMs();
       /* فشل مؤقت: بنعيد لوحدنا في الخلفية، ومفيش أي رسالة للمستخدم */
       if (why2 !== 'signed-out' && why2 !== 'not-configured') {
         st.retry = (st.retry || 0) + 1;
@@ -591,6 +597,58 @@
       return (d.getDate()) + '/' + (d.getMonth() + 1) + ' · ' + h12 + ':' + (mm < 10 ? '0' + mm : mm) + ' ' + ap;
     } catch (e) { return ''; }
   }
+  function fmtAgo(ts) {
+    if (!ts) return 'لسه ما اتزامنش';
+    var d = nowMs() - ts;
+    if (d < 0) return fmtWhen(ts);
+    if (d < 45000) return 'دلوقتي';
+    var mins = Math.round(d / 60000);
+    if (mins < 60) return 'قبل ' + arNum(mins) + (mins === 1 ? ' دقيقة' : ' دقايق');
+    var hrs = Math.round(mins / 60);
+    if (hrs < 6) return 'قبل ' + arNum(hrs) + (hrs === 1 ? ' ساعة' : ' ساعات');
+    return fmtWhen(ts);
+  }
+  function imgInfo() {
+    var a = app(), n = 0, up = 0;
+    try {
+      var keys = imageKeys((a && a.snapshot ? a.snapshot().entries : []) || []);
+      var done = rd(K.imgs, {}) || {};
+      n = keys.length;
+      up = keys.filter(function (k) { return !!done[k]; }).length;
+    } catch (e) {}
+    return { n: n, up: up };
+  }
+  var appBuild = '';
+  function readBuild() {
+    try {
+      if (!window.caches || !caches.keys) return;
+      caches.keys().then(function (ks) {
+        var mine = (ks || []).filter(function (k) { return k.indexOf('sawanih-shell-') === 0; })[0];
+        if (mine) { appBuild = mine.replace('sawanih-shell-', '').slice(0, 7); paint(); }
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function verLine() {
+    var v = (window.APP_VER || '') || '';
+    return (v ? 'الإصدار ' + v : 'الإصدار —') + (appBuild ? ' · ' + appBuild : '');
+  }
+  function stateText() {
+    var q = queueLen(), pending = pendingDeleteIds().length, busy = q + pending;
+    if (!st.user && !OPT.mock) return 'مفيش حساب';
+    if (!st.online) return 'مفيش نت — هتتزامن أول ما يرجع';
+    if (st.busy) return 'بيحدّث…';
+    if (busy) return 'فيه ' + arNum(busy) + ' لسه بترفع';
+    if (st.dirty) return 'لسه بيترفع';
+    return 'متزامن';
+  }
+  function imgRowText() {
+    if (!imagesOn()) return 'مقفولة';
+    var inf = imgInfo();
+    if (IMG.busy) return 'بيترفع ' + arNum(inf.up) + ' من ' + arNum(inf.n);
+    if (!inf.n) return 'مفيش صور';
+    if (inf.up >= inf.n) return arNum(inf.n) + (inf.n === 1 ? ' صورة متزامنة' : ' صور متزامنة');
+    return arNum(inf.n - inf.up) + ' من ' + arNum(inf.n) + ' لسه بترفع';
+  }
   function paint() {
     try { paintVerify(); } catch (e) {}
     var box = document.getElementById('syncBox');
@@ -615,22 +673,19 @@
     if (st.user) {
       acc = '<div class="sync-acc">' +
         '<div class="sync-av">' + (st.user.picture ? '<img src="' + st.user.picture + '" alt="">' : '<span>' + String(st.user.name || st.user.email || '؟').trim().slice(0, 1) + '</span>') + '</div>' +
-        '<div class="sync-who"><b>' + (st.user.name || st.user.email || 'حساب') + '</b><i>' + (st.user.email || '') + (st.user.verified === false ? ' · الإيميل لسه ما اتأكدش' : '') + '</i></div>' +
+        '<div class="sync-who"><b>' + (st.user.name || st.user.email || 'حساب') + '</b><i>' + (st.user.email || '') + '' + '</i></div>' +
         '</div>';
     } else {
       acc = '<button class="set-row sync-in" id="syncIn" type="button"><span class="sr-l">دخول أو حساب جديد</span><span class="sr-r">‹</span></button>';
     }
     box.innerHTML = head + acc +
-      '<button class="set-row" id="syncNowRow" type="button"><span class="sr-l">حدّث دلوقتي</span><span class="sr-r">' + (st.busy ? 'بيحدّث…' : (last ? ('آخر تحديث ' + fmtWhen(last)) : 'لسه ما اتحدّثش')) + '</span></button>' +
-      '<button class="set-row" id="syncStateRow" type="button"><span class="sr-l">المزامنة</span><span class="sr-r">' + (!st.online ? 'مفيش نت' : (st.busy ? 'بيحدّث…' : (st.slow ? 'بطيء — بنحاول' : (q ? (arNum(q) + ' لسه بترفع') : (st.dirty ? 'لسه بيترفع' : '‹'))))) + '</span></button>' +
-      '<button class="set-row" id="syncImgRow" type="button"><span class="sr-l">الصور</span><span class="sr-r">' +
-        (imagesOn() ? (IMG.busy ? ('بيترفع ' + arNum(IMG.done) + '/' + arNum(IMG.total)) : (IMG.total ? (arNum(IMG.done) + '/' + arNum(IMG.total) + ' متزامنة') : 'مفيش صور')) : 'مقفولة') +
-      '</span></button>' +
+      '<button class="set-row" id="syncNowRow" type="button"><span class="sr-l">آخر تحديث</span><span class="sr-r">' + (st.busy ? 'بيحدّث…' : fmtAgo(last)) + '</span></button>' +
+      '<button class="set-row" id="syncStateRow" type="button"><span class="sr-l">المزامنة</span><span class="sr-r">' + stateText() + '</span></button>' +
+      '<button class="set-row" id="syncImgRow" type="button"><span class="sr-l">الصور</span><span class="sr-r">' + imgRowText() + '</span></button>' +
       '<button class="set-row" id="syncBackupRow" type="button"><span class="sr-l">نسخة احتياطية</span><span class="sr-r">تنزيل JSON</span></button>' +
-      (st.user && st.user.verified === false ? '<button class="set-row" id="syncVerifyRow" type="button"><span class="sr-l">أكد إيميلك</span><span class="sr-r">إعادة الإرسال</span></button>' : '') +
-      (st.user ? '<button class="set-row" id="syncOut" type="button"><span class="sr-l">خروج من الحساب</span><span class="sr-r">‹</span></button>' : '');
-    var vb = document.getElementById('syncVerifyRow');
-    if (vb) vb.onclick = function () { resendVerify(); };
+      (st.user ? '<button class="set-row" id="syncOut" type="button"><span class="sr-l">خروج من الحساب</span><span class="sr-r">‹</span></button>' : '') +
+      '<div class="set-row sync-st"><span class="sr-l">الإصدار</span><span class="sr-r">' + verLine() + '</span></div>' +
+      '<button class="set-row" id="syncCopyRow" type="button"><span class="sr-l">انسخ تفاصيل المزامنة</span><span class="sr-r">‹</span></button>';
     var b = document.getElementById('syncIn');
     if (b) b.onclick = function () { authSheet('in'); };
     var gBtn = document.getElementById('syncGoogle');
@@ -647,27 +702,53 @@
         if (A && A.toast) A.toast(IMG.msg ? IMG.msg : (r && r.uploaded ? ('اترفع ' + arNum(r.uploaded) + ' صورة') : 'كل الصور متزامنة'));
       });
     };
+    var cp = document.getElementById('syncCopyRow');
+    if (cp) cp.onclick = function () { copyDiag(); };
     var bk = document.getElementById('syncBackupRow');
     if (bk) bk.onclick = function () { downloadBackup(); };
     var o = document.getElementById('syncOut');
     if (o) o.onclick = function () { signOut(); };
     paintVerify();
   }
+  function diagText() {
+    var inf = imgInfo();
+    var d = {
+      app: (window.APP_VER || ''), build: appBuild,
+      online: st.online, busy: st.busy, slow: !!st.slow,
+      last: rd(K.last, 0) ? new Date(rd(K.last, 0)).toISOString() : '',
+      attempts: st.attempts || 0, lastError: st.lastError || '', lastErrorAt: st.lastErrorAt || 0,
+      retry: st.retry || 0, queue: queueLen(), pendingDel: pendingDeleteIds().length, dirty: !!st.dirty,
+      notes: (rd(K.meta, {}) || {}).counts || null, images: inf,
+      user: st.user ? (st.user.email || '') : '', uid: st.user ? st.user.uid : ''
+    };
+    return JSON.stringify(d);
+  }
+  function copyDiag() {
+    var txt = diagText();
+    var done = function () { var A = app(); if (A && A.toast) A.toast('اتنسخت تفاصيل المزامنة'); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(done).catch(function () { fallback(); }); return; }
+    } catch (e) {}
+    fallback();
+    function fallback() {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); ta.remove(); done();
+      } catch (e) { var A = app(); if (A && A.toast) A.toast(txt.slice(0, 120)); }
+    }
+  }
   function statusSheet() {
     var last = rd(K.last, 0), q = queueLen(), pending = pendingDeleteIds().length;
     var busy = q + pending;
-    var stateLine;
+    var stateLine = stateText();
     if (!st.user && !OPT.mock) stateLine = 'مش داخل بحساب — كل حاجة على الجهاز ده بس';
-    else if (!st.online) stateLine = 'مفيش نت — هنرفع أول ما يرجع';
-    else if (st.busy) stateLine = 'بيحدّث دلوقتي…';
-    else if (st.slow) stateLine = 'الشبكة بطيئة — بنحاول تاني لوحدنا';
-    else if (busy) stateLine = 'فيه ' + arNum(busy) + ' حاجة لسه بترفع';
-    else if (st.dirty) stateLine = 'فيه تغيير لسه ما اترفعش — هيطلع لوحده';
-    else stateLine = 'كل حاجة مرفوعة';
     var rows = [
-      ['آخر تحديث', last ? fmtWhen(last) : 'لسه ما اتحدّثش'],
+      ['آخر تحديث', fmtAgo(last)],
       ['الوضع', stateLine],
-      ['الحساب', st.user ? (st.user.email || '') : 'مفيش حساب']
+      ['الحساب', st.user ? (st.user.email || '') : 'مفيش حساب'],
+      ['الإصدار', verLine()]
     ];
     var html = rows.map(function (r) {
       return '<div class="set-row sync-st"><span class="sr-l">' + r[0] + '</span><span class="sr-r">' + r[1] + '</span></div>';
@@ -1117,6 +1198,8 @@
       window.addEventListener('pageshow', wake);
       /* شبكة أمان: كل دقيقة لو الشاشة مفتوحة */
       setInterval(function () { if (!document.visibilityState || document.visibilityState === 'visible') wake(); }, 60000);
+      setInterval(function () { if (!document.visibilityState || document.visibilityState === 'visible') paint(); }, 30000);
+      readBuild();
     }
     lastEntries = snapshotEntries();
     /* مزامنة تلقائية عند الفتح لو الحساب مسجل */
@@ -1129,7 +1212,7 @@
     syncNow: syncNow, statusSheet: statusSheet, backupNow: backupNow, downloadBackup: downloadBackup,
     enqueue: enqueue, queueLen: queueLen, authSheet: authSheet, resendVerify: resendVerify,
     syncImages: syncImages, pullImages: pullImages, setImagesOn: setImagesOn,
-    undoDelete: undoDelete, restoreDedupe: restoreDedupe, dedupe: function () { return dedupeNotes(snapshotEntries() || [], rd(K.tomb, {}) || {}); }, pendingDeletes: pendingDeleteIds, imageState: function () { return { on: imagesOn(), busy: IMG.busy, total: IMG.total, done: IMG.done, failed: IMG.failed, msg: IMG.msg }; },
+    undoDelete: undoDelete, diag: diagText, restoreDedupe: restoreDedupe, dedupe: function () { return dedupeNotes(snapshotEntries() || [], rd(K.tomb, {}) || {}); }, pendingDeletes: pendingDeleteIds, imageState: function () { return { on: imagesOn(), busy: IMG.busy, total: IMG.total, done: IMG.done, failed: IMG.failed, msg: IMG.msg }; },
     configured: configured, state: function () { return { user: st.user, online: st.online, busy: st.busy, busySince: st.busySince || 0, slow: !!st.slow, dirty: !!st.dirty, queue: queueLen(), last: rd(K.last, 0), meta: rd(K.meta, {}) }; },
     /* للاختبار */
     _merge: function (l, r) { return mergeAll(l, r); },

@@ -43,7 +43,10 @@
       db = window.firebase.firestore();
       /* شبكات الموبايل بتسيب قناة الـWebChannel معلقة. Auto-detect بيحوّل
          لـlong-polling لو القناة ما اشتغلتش، فالمزامنة ما تتعلقش. */
-      try { db.settings({ experimentalAutoDetectLongPolling: true, ignoreUndefinedProperties: true }); } catch (e) {}
+      /* long-polling إجباري: قناة الـstreaming على شبكات الموبايل بتفضل معلقة،
+         والتحويل التلقائي بياخد وقت أطول من المهلة فالمزامنة تفشل من أولها */
+      try { db.settings({ experimentalForceLongPolling: true, ignoreUndefinedProperties: true }); }
+      catch (e) { try { db.settings({ experimentalAutoDetectLongPolling: true }); } catch (e2) {} }
       try {
         db.enablePersistence({ synchronizeTabs: true }).catch(function () {});
       } catch (e) {}
@@ -204,7 +207,7 @@
     var col = root().collection('khawatir');
     /* قراءة من السيرفر مباشرة: الكاش المحلي ممكن يرجّع نسخة قديمة بعد رجوع النت،
        وساعتها الجهاز يفتكر إنه أحدث واحد ويمسح تعديل الجهاز التاني */
-    return T(col.get({ source: 'server' }).catch(function () { return col.get(); }), NET_TIMEOUT, 'pull').then(function (snap) {
+    return T(col.get({ source: 'server' }).catch(function () { return col.get(); }), NET_TIMEOUT * 2, 'pull').then(function (snap) {
       var notes = [];
       snap.forEach(function (d) {
         var v = d.data() || {};
