@@ -109,12 +109,17 @@
         var tl = itemTs(l), tr = itemTs(r);
         var hl = hash32(bodyOf(l)), hr = hash32(bodyOf(r));
         var b = base[id];
+        var bh = (typeof b === 'string') ? b : (b && b.h);
+        var bt = (b && typeof b === 'object') ? (+b.t || 0) : 0;
         if (hl === hr) { w = l; }              /* نفس المحتوى: مش مهم مين أحدث */
-        else if (typeof b === 'string') {
+        else if (typeof bh === 'string') {
           /* بصمة المحتوى هي اللي بتقول مين عدّل، مش الوقت — عشان ساعة الجهاز
              أو تحديث وقت التعديل من غير تعديل ما يخلّيش نسخة قديمة تكسب */
-          var lc = hl !== b, rc = hr !== b;
+          var lc = hl !== bh, rc = hr !== bh;
           if (lc && !rc) w = l;
+          /* السحابة رجّعت نسخة أقدم من اللي شفناها آخر مرة (جهاز تاني رفع نسخة قديمة)
+             → منخليهاش تمسح اللي عندنا، ونرفع نسختنا تاني */
+          else if (rc && !lc && bt && tr < bt) w = l;
           else if (rc && !lc) w = r;
           else if (lc && rc) {
             w = tr > tl ? r : l;
@@ -220,7 +225,7 @@
     notes.items.concat(folders.items).forEach(function (x) { alive[x.id] = 1; });
     Object.keys(tomb).forEach(function (id) { if (alive[id]) delete tomb[id]; });
     var baseNext = {};
-    notes.items.concat(folders.items).forEach(function (x) { baseNext[x.id] = hash32(bodyOf(x)); });
+    notes.items.concat(folders.items).forEach(function (x) { baseNext[x.id] = { h: hash32(bodyOf(x)), t: itemTs(x) }; });
     return {
       notes: notes.items, folders: folders.items,
       removed: notes.removed.concat(folders.removed),
@@ -473,7 +478,7 @@
     if (!OPT.mock && configured() && !window.SawanihFirebase) {
       head = '<div class="sync-note">مكتبة جوجل لسه ما اتحمّلتش. افتح التطبيق والنت شغال مرة واحدة.</div>';
     } else if (!OPT.mock && configured() && !st.user) {
-      head = '<div class="sync-note">ادخل بحساب جوجل عشان خواطرك تتزامن بين أجهزتك. من غير حساب، كل حاجة بتفضل على الجهاز ده زي ما هي.</div>';
+      head = '<div class="sync-note">ادخل بحسابك (إيميل وباسورد) عشان خواطرك تتزامن بين أجهزتك. من غير حساب، كل حاجة بتفضل على الجهاز ده زي ما هي.</div>';
     }
     if (OPT.mock) {
       head = '<div class="sync-note">وضع تجربة محلي: المزامنة بتشتغل على الجهاز نفسه عشان نتأكد إن الدمج شغال. مفيش أي اتصال بجوجل.</div>';
@@ -491,7 +496,7 @@
     }
     box.innerHTML = head + acc +
       '<button class="set-row" id="syncNowRow" type="button"><span class="sr-l">حدّث دلوقتي</span><span class="sr-r">' + (st.busy ? 'بيحدّث…' : (last ? ('آخر تحديث ' + fmtWhen(last)) : 'لسه ما اتحدّثش')) + '</span></button>' +
-      '<button class="set-row" id="syncStateRow" type="button"><span class="sr-l">المزامنة</span><span class="sr-r">' + (!st.online ? 'مفيش نت' : (st.busy ? 'بيحدّث…' : (q ? (arNum(q) + ' لسه بترفع') : '‹'))) + '</span></button>' +
+      '<button class="set-row" id="syncStateRow" type="button"><span class="sr-l">المزامنة</span><span class="sr-r">' + (!st.online ? 'مفيش نت' : (st.busy ? 'بيحدّث…' : (q ? (arNum(q) + ' لسه بترفع') : (st.dirty ? 'لسه بيترفع' : '‹')))) + '</span></button>' +
       '<button class="set-row" id="syncImgRow" type="button"><span class="sr-l">الصور</span><span class="sr-r">' +
         (imagesOn() ? (IMG.busy ? ('بيترفع ' + arNum(IMG.done) + '/' + arNum(IMG.total)) : (IMG.total ? (arNum(IMG.done) + '/' + arNum(IMG.total) + ' متزامنة') : 'مفيش صور')) : 'مقفولة') +
       '</span></button>' +
@@ -530,6 +535,7 @@
     else if (!st.online) stateLine = 'مفيش نت — هنرفع أول ما يرجع';
     else if (st.busy) stateLine = 'بيحدّث دلوقتي…';
     else if (busy) stateLine = 'فيه ' + arNum(busy) + ' حاجة لسه بترفع';
+    else if (st.dirty) stateLine = 'فيه تغيير لسه ما اترفعش — هيطلع لوحده';
     else stateLine = 'كل حاجة مرفوعة';
     var rows = [
       ['آخر تحديث', last ? fmtWhen(last) : 'لسه ما اتحدّثش'],
@@ -997,7 +1003,7 @@
     enqueue: enqueue, queueLen: queueLen, authSheet: authSheet, resendVerify: resendVerify,
     syncImages: syncImages, pullImages: pullImages, setImagesOn: setImagesOn,
     undoDelete: undoDelete, pendingDeletes: pendingDeleteIds, imageState: function () { return { on: imagesOn(), busy: IMG.busy, total: IMG.total, done: IMG.done, failed: IMG.failed, msg: IMG.msg }; },
-    configured: configured, state: function () { return { user: st.user, online: st.online, busy: st.busy, last: rd(K.last, 0), meta: rd(K.meta, {}) }; },
+    configured: configured, state: function () { return { user: st.user, online: st.online, busy: st.busy, dirty: !!st.dirty, queue: queueLen(), last: rd(K.last, 0), meta: rd(K.meta, {}) }; },
     /* للاختبار */
     _merge: function (l, r) { return mergeAll(l, r); },
     _reset: function () { [K.queue, K.last, K.backup, K.tomb, K.meta, K.user, K.cloud, K.base, K.fbase, K.pbase, K.imgs, K.del].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} }); }

@@ -185,14 +185,16 @@
     var u;
     try { u = userOrThrow(); } catch (e) { return Promise.reject(e); }
     var col = root().collection('khawatir');
-    return col.get().then(function (snap) {
+    /* قراءة من السيرفر مباشرة: الكاش المحلي ممكن يرجّع نسخة قديمة بعد رجوع النت،
+       وساعتها الجهاز يفتكر إنه أحدث واحد ويمسح تعديل الجهاز التاني */
+    return col.get({ source: 'server' }).catch(function () { return col.get(); }).then(function (snap) {
       var notes = [];
       snap.forEach(function (d) {
         var v = d.data() || {};
         v.id = v.id || d.id;
         notes.push(v);
       });
-      return root().collection('meta').doc('state').get().then(function (ms) {
+      return root().collection('meta').doc('state').get({ source: 'server' }).catch(function () { return root().collection('meta').doc('state').get(); }).then(function (ms) {
         var st = (ms && ms.exists) ? (ms.data() || {}) : {};
         return {
           notes: notes, folders: st.folders || [], tomb: st.tomb || {}, at: st.at || 0,
