@@ -4,7 +4,7 @@
 /* ================= أدوات صغيرة ================= */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
-const APP_VER = '2.27';  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
+const APP_VER = '2.32';  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = n => String(n).replace(/[0-9]/g, d => AR[+d]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -63,6 +63,7 @@ function saveNow() {
   try {
     localStorage.setItem(KEY, JSON.stringify(S));
     if (saveFail) { saveFail = false; var bar = $('#saveWarn'); if (bar) bar.classList.remove('on'); }
+    try { document.dispatchEvent(new CustomEvent('sawanih:changed', { detail: { id: (ed.entry && ed.entry.id) || '' } })); } catch (e) {}
     return true;
   } catch (e) {
     saveFail = true;
@@ -3552,11 +3553,12 @@ function kPickBackup(){
   };inp.click();
 }
 function kSettings(){
-  openSheet(sheetHead('إعدادات السوانح','خواطرك ومرفقاتك على جهازك.')+'<button class="set-row" id="kExport" type="button"><span class="sr-l">' + (kv.header?'صدّر نسخة مشفّرة':'صدّر نسخة') + '</span><span class="sr-r">من غير فيديوهات</span></button><div class="area-note k-settings-line" id="kNoVideoNote">النسخة دي مش فيها الفيديوهات. لو مسحت التطبيق أو نقلت لجهاز تاني، الفيديوهات مش هترجع معاها. النص والصور والصوت والرسم بينزلوا كلهم.</div><button class="set-row" id="kExportFull" type="button"><span class="sr-l">نسخة بالفيديوهات كمان</span></button><div class="area-note k-settings-line">بتشمل الفيديوهات، فالملف ممكن يبقى كبير جدًا وممكن التصدير يهنج لو الفيديوهات كتير.</div>' + (kv.header?'<button class="set-row" id="kExportPlain" type="button">صدّر نسخة من غير تشفير</button>':'') + '<button class="set-row" id="kImport" type="button">استورد نسخة خواطر</button><div class="area-note k-settings-line">استورد نسخة صدّرتها من السوانح. الاستيراد بيضيف الخواطر والمجلدات من غير ما يمسح الموجود.</div><div class="nf-label">السمة</div><div class="k-themes" id="kThemes"></div><button class="set-row" id="kBgRow" type="button">خلفية التطبيق</button><button class="set-row" id="kListRow" type="button">شكل القايمة</button><button class="set-row" id="kArchRow" type="button">الأرشيف</button><button class="set-row" id="kTrashRow" type="button">السلة</button><button class="set-row" id="kReminder" type="button">تذكير الكتابة</button><button class="set-row" id="kvSettings" type="button">حماية السوانح</button><button class="set-row" id="kAbout" type="button">حول السوانح</button>',sh=>{
+  openSheet(sheetHead('إعدادات السوانح','خواطرك ومرفقاتك على جهازك.')+'<button class="set-row" id="kExport" type="button"><span class="sr-l">' + (kv.header?'صدّر نسخة مشفّرة':'صدّر نسخة') + '</span><span class="sr-r">من غير فيديوهات</span></button><div class="area-note k-settings-line" id="kNoVideoNote">النسخة دي مش فيها الفيديوهات. لو مسحت التطبيق أو نقلت لجهاز تاني، الفيديوهات مش هترجع معاها. النص والصور والصوت والرسم بينزلوا كلهم.</div><button class="set-row" id="kExportFull" type="button"><span class="sr-l">نسخة بالفيديوهات كمان</span></button><div class="area-note k-settings-line">بتشمل الفيديوهات، فالملف ممكن يبقى كبير جدًا وممكن التصدير يهنج لو الفيديوهات كتير.</div>' + (kv.header?'<button class="set-row" id="kExportPlain" type="button">صدّر نسخة من غير تشفير</button>':'') + '<button class="set-row" id="kImport" type="button">استورد نسخة خواطر</button><div class="area-note k-settings-line">استورد نسخة صدّرتها من السوانح. الاستيراد بيضيف الخواطر والمجلدات من غير ما يمسح الموجود.</div><div class="nf-label">السمة</div><div class="k-themes" id="kThemes"></div><button class="set-row" id="kBgRow" type="button">خلفية التطبيق</button><button class="set-row" id="kListRow" type="button">شكل القايمة</button><button class="set-row" id="kArchRow" type="button">الأرشيف</button><button class="set-row" id="kTrashRow" type="button">السلة</button><button class="set-row" id="kReminder" type="button">تذكير الكتابة</button><button class="set-row" id="kvSettings" type="button">حماية السوانح</button><div class="nf-label">الحساب والمزامنة</div><div id="syncBox"></div><button class="set-row" id="kAbout" type="button">حول السوانح</button>',sh=>{
     $('#kExport',sh).onclick=()=>kExport();$('#kExportFull',sh).onclick=()=>confirmSheet('هتنزل النسخة الخفيفة الأول؟','الأولى خفيفة من غير فيديوهات — دي اللي بتضمن إن الكلام والصور والصوت يرجعوا. بعدها نسألك لو عايز نسخة بالفيديوهات كمان، وممكن تبقى كبيرة جدًا أو التصدير يهنج.','نزّل النسخة الخفيفة',()=>kExportVideoStep());$('#kImport',sh).onclick=kPickBackup;
     if(kv.header)$('#kExportPlain',sh).onclick=()=>confirmSheet('تنزّل نسخة من غير تشفير؟','الملف هيبقى فيه النص والصور والصوت والرسم من غير رمز، والفيديوهات مش هتنزل فيه. خليه في مكان آمن.','نزّل نسخة من غير تشفير',()=>kExport(true));
     $('#kvSettings',sh).onclick=kvSettings;
     const rb=$('#kReminder',sh);if(rb)rb.onclick=kRemSheet;
+    try{ if(window.SawanihSync) SawanihSync.mount($('#syncBox',sh)); }catch(e){}
     $('#kAbout',sh).onclick=()=>openSheet(sheetHead('حول السوانح','دفتر للخواطر')+'<section class="about-block"><div>اعداد وتطوير العبد الفقير إلى الله<br>غفر الله له ولوالديه ورحمهم ..</div></section><button class="chip" id="kAboutBack" type="button">رجوع</button>',a=>{$('#kAboutBack',a).onclick=kSettings;});
     try{kThemeGrid($('#kThemes',sh));}catch(e){}
     const bgRow=$('#kBgRow',sh);if(bgRow)bgRow.onclick=()=>{try{kBgSheet();}catch(e){}};
@@ -4017,82 +4019,221 @@ function kTaskTap(id){
   if(e.task)kTaskDone(id);else kTaskToggle(id);
 }
 
-/* ================= كارت مشاركة بتصميم السوانح ================= */
-function kLines(g,text,maxW){
-  const words=String(text||'').replace(/\s+/g,' ').trim().split(' ').filter(Boolean);
-  const lines=[];let line='';
-  for(const w of words){
-    const t=line?line+' '+w:w;
-    if(g.measureText(t).width>maxW&&line){lines.push(line);line=w;}else line=t;
-  }
-  if(line)lines.push(line);
-  return lines;
+/* ================= كارت مشاركة بتصميم السوانح — من نفس DOM الخاطرة ================= */
+const KC_W = 1080, KC_PAD = 92, KC_NOTE_W = 340;
+const KC_BODY_W = KC_W - KC_PAD * 2;
+const KC_SCALE = KC_BODY_W / KC_NOTE_W;
+const KC_FONT = 'KCF';
+
+function kcVars() {
+  const cs = getComputedStyle(document.documentElement);
+  const g = (n, fb) => { const v = (cs.getPropertyValue(n) || '').trim(); return v || fb; };
+  return {
+    paper: g('--paper', '#FAF4E7'), ink: g('--ink', '#4A3B2C'), ink2: g('--ink2', '#5E4F3C'),
+    ink3: g('--ink3', '#72634E'), rule: g('--rule', '#E4D7C0'), rule2: g('--rule2', '#DCC3A6'),
+    accent: g('--accent', '#5A6A4E'), accentInk: g('--accent-ink', '#4C5A42'), line: g('--line', '#E4D7C0')
+  };
 }
-function kCardCanvas(en){
-  const W=1080,H=1350,pad=92,inner=W-pad*2;
-  const c=document.createElement('canvas');c.width=W;c.height=H;
-  const g=c.getContext('2d');
-  g.fillStyle='#F2EBDE';g.fillRect(0,0,W,H);
-  g.direction='rtl';g.textAlign='right';
-  /* العنوان */
-  let y=pad+56;
-  g.fillStyle='#2E2A24';g.font='700 62px Amiri, serif';
-  const title=(en.title&&en.title.trim())||titleOf(en)||'';
-  let tl=kLines(g,title,inner);
-  if(tl.length>2)tl=tl.slice(0,2);
-  tl.forEach((l,i)=>{g.fillText(l,W-pad,y+i*78);});
-  y+=tl.length*78;
-  /* التاريخ */
-  g.fillStyle='rgba(46,42,36,.5)';g.font='400 27px Amiri, serif';
-  g.fillText(fmtDate(en.created)+' · '+WDAYS[new Date(en.created).getDay()],W-pad,y+6);
-  const bodyTop=y+72;
-  /* النص */
-  let txt='';try{txt=(entryPlain(en)||entryText(en)||'');}catch(x){}
-  g.fillStyle='#3A352D';g.font='400 37px Amiri, serif';
-  const LH=62, bodyBottom=H-pad-110;
-  const maxLines=Math.max(1,Math.floor((bodyBottom-bodyTop)/LH));
-  let lines=[];
-  String(txt).split('\n').forEach((par,i)=>{
-    if(!par.trim()){lines.push('');return;}
-    lines=lines.concat(kLines(g,par.trim(),inner));
-  });
-  let cut=false;
-  if(lines.length>maxLines){lines=lines.slice(0,maxLines);cut=true;}
-  if(cut&&lines.length)lines[lines.length-1]=lines[lines.length-1].replace(/\s*$/,'')+' …';
-  const rows=Math.max(1,Math.floor((bodyBottom-bodyTop)/LH));
-  /* سطور الورق على امتداد منطقة النص */
-  g.strokeStyle='rgba(120,110,90,.16)';g.lineWidth=2;
-  for(let i=1;i<=rows;i++){const ly=bodyTop+i*LH;g.beginPath();g.moveTo(pad,ly);g.lineTo(W-pad,ly);g.stroke();}
-  g.strokeStyle='rgba(170,90,80,.20)';g.lineWidth=2;
-  g.beginPath();g.moveTo(W-pad+26,bodyTop);g.lineTo(W-pad+26,bodyBottom);g.stroke();
-  /* النص على السطور */
-  g.fillStyle='#3A352D';g.font='400 37px Amiri, serif';
-  lines.forEach((l,i)=>{if(l)g.fillText(l,W-pad,bodyTop+i*LH+LH-16);});
-  /* الفوتر */
-  g.strokeStyle='rgba(120,110,90,.32)';g.lineWidth=2;
-  g.beginPath();g.moveTo(pad,H-pad-56);g.lineTo(W-pad,H-pad-56);g.stroke();
-  g.fillStyle='rgba(90,106,78,.62)';g.font='400 22px Amiri, serif';
-  g.fillText('خاطرة من السوانح',W-pad,H-pad-14);
-  return c;
+function kcB64(u8) {
+  let s = '';
+  const CH = 0x8000;
+  for (let i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+  return btoa(s);
 }
-async function kShareCard(id){
-  const en=S.entries.find(x=>x.id===id);if(!en)return;
-  toast('بنجهّز الكارت…');
-  try{await document.fonts.ready;}catch(x){}
-  try{
-    const c=kCardCanvas(en);
-    const blob=await new Promise(r=>c.toBlob(r,'image/png'));
-    if(!blob)throw new Error('no blob');
-    const name='konnasha-'+String(en.id).slice(-6)+'.png';
-    const file=new File([blob],name,{type:'image/png'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){
-      try{await navigator.share({files:[file],title:'كارت السوانح'});return;}catch(x){if(x&&x.name==='AbortError')return;}
+async function kcFontCss(families) {
+  const want = families.map(f => String(f).replace(/["']/g, '').trim().toLowerCase());
+  const seen = new Set(), out = [];
+  for (const sheet of Array.from(document.styleSheets)) {
+    let rules = null;
+    try { rules = sheet.cssRules; } catch (e) { continue; }
+    if (!rules) continue;
+    for (const r of Array.from(rules)) {
+      if (!r || !r.style || typeof r.style.getPropertyValue !== 'function') continue;
+      const fam = (r.style.getPropertyValue('font-family') || '').replace(/["']/g, '').trim().toLowerCase();
+      if (!fam || want.indexOf(fam) < 0) continue;
+      const src = r.style.getPropertyValue('src') || '';
+      const m = src.match(/url\(([^)]+)\)/);
+      if (!m) continue;
+      const url = m[1].replace(/["']/g, '').trim();
+      if (seen.has(url)) continue;
+      seen.add(url);
+      try {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const buf = await res.arrayBuffer();
+        const type = /\.woff2/.test(url) ? 'woff2' : (/\.ttf/.test(url) ? 'truetype' : 'woff');
+        out.push('@font-face{font-family:\'' + KC_FONT + '\';font-style:' + (r.style.getPropertyValue('font-style') || 'normal') +
+          ';font-weight:' + (r.style.getPropertyValue('font-weight') || '400') +
+          ';font-display:block;src:url(data:font/' + type + ';base64,' + kcB64(new Uint8Array(buf)) + ') format(\'' + type + '\');unicode-range:' +
+          (r.style.getPropertyValue('unicode-range') || 'U+0-10FFFF') + ';}');
+      } catch (e) {}
     }
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
-    document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(a.href),6000);
+  }
+  return out.join('\n');
+}
+function kcCardCss(t) {
+  return [
+    '.kc{width:' + KC_W + 'px;box-sizing:border-box;padding:' + KC_PAD + 'px;background:' + t.paper + ';color:' + t.ink + ';direction:rtl;font-family:\'' + KC_FONT + '\',serif;position:relative}',
+    '.kc-title{font-weight:700;font-size:64px;line-height:1.28;margin:0 0 10px;color:' + t.ink + '}',
+    '.kc-date{font-size:27px;line-height:1.4;color:' + t.ink3 + ';margin:0 0 30px}',
+    '.kc-bodywrap{width:' + KC_BODY_W + 'px;position:relative}',
+    '.kc-note{width:' + KC_NOTE_W + 'px;transform-origin:top right;transform:scale(' + KC_SCALE + ');font-size:18px;line-height:34px;color:' + t.ink + ';word-break:break-word;' +
+      'background-image:repeating-linear-gradient(to bottom, transparent 0 30px, ' + t.rule + ' 30px 31px, transparent 31px 34px);' +
+      'background-origin:content-box;background-repeat:repeat;padding:0}',
+    '.kc-note p{margin:0 0 2px}',
+    '.kc-note h2{font-size:21px;font-weight:700;line-height:1.7;margin:18px 0 6px}',
+    '.kc-note h3{font-size:19px;font-weight:700;line-height:1.7;margin:14px 0 6px}',
+    '.kc-note blockquote{margin:14px 0;padding:6px 16px 6px 0;border-right:2px solid ' + t.accent + ';color:' + t.ink2 + ';font-size:19px;line-height:1.9}',
+    '.kc-note ul,.kc-note ol{margin:10px 0;padding-inline-start:24px}',
+    '.kc-note li{margin:4px 0}',
+    '.kc-note b,.kc-note strong{font-weight:700}',
+    '.kc-note u{text-decoration:underline}',
+    '.kc-note s,.kc-note strike{text-decoration:line-through}',
+    '.kc-note img.eb-inline{max-width:100%}',
+    '.kc-note .kif-box{display:block;max-width:100%;box-sizing:border-box}',
+    '.kc-note .kif-box > img.eb-inline{display:block;width:100%!important;max-width:100%;margin:0}',
+    '.kc-note .kif-box > .eb-cap{display:block;width:100%;margin:5px 0 0;padding:0;text-align:center;font-size:.78em;color:' + t.ink3 + ';line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}',
+    '.kc-note .kif-box[data-al="right"]{float:right;margin:6px 0 10px 14px}',
+    '.kc-note .kif-box[data-al="left"]{float:left;margin:6px 14px 10px 0}',
+    '.kc-note .kif-box[data-al="center"]{float:none;margin:8px auto}',
+    '.kc-note .eb-cap{display:block;text-align:center;font-size:.78em;color:' + t.ink3 + ';line-height:1.5;margin:4px 0 10px}',
+    '.kc-note .k-todo{display:flex;align-items:flex-start;gap:9px;margin:6px 0}',
+    '.kc-note .k-todo-box{flex:none;width:20px;height:20px;margin-top:3px;border:1.6px solid ' + t.line + ';border-radius:6px;background:' + t.paper + ';position:relative;box-sizing:border-box}',
+    '.kc-note .k-todo[data-done="1"] .k-todo-box{background:' + t.accent + ';border-color:' + t.accent + '}',
+    '.kc-note .k-todo[data-done="1"] .k-todo-box::after{content:\'\';position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid ' + t.paper + ';border-width:0 2px 2px 0;transform:rotate(42deg)}',
+    '.kc-note .k-todo-tx{flex:1;min-width:0;outline:none}',
+    '.kc-note .k-todo[data-done="1"] .k-todo-tx{text-decoration:line-through;color:' + t.ink3 + ';opacity:.8}',
+    '.kc-foot{border-top:1px solid ' + t.rule2 + ';margin-top:40px;padding-top:16px;font-size:22px;line-height:1.5;color:' + t.accent + ';text-align:right}'
+  ].join('\n');
+}
+async function kcDataUrl(blob) {
+  return await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
+}
+function kcShot(el, w, h) {
+  const maxW = 900;
+  const k = w > maxW ? maxW / w : 1;
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(w * k));
+  cv.height = Math.max(1, Math.round(h * k));
+  cv.getContext('2d').drawImage(el, 0, 0, cv.width, cv.height);
+  return cv.toDataURL('image/jpeg', 0.87);
+}
+async function kcBlobData(blob) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const im = new Image();
+    await new Promise((res, rej) => { im.onload = res; im.onerror = rej; im.src = url; });
+    const w = im.naturalWidth || 0, h = im.naturalHeight || 0;
+    if (!w || !h) return '';
+    return kcShot(im, w, h);
+  } catch (e) { return ''; } finally { setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 8000); }
+}
+async function kcFixImages(root) {
+  const ims = Array.from(root.querySelectorAll('img'));
+  for (const im of ims) {
+    const src = im.getAttribute('src') || '';
+    const key = im.getAttribute('data-key');
+    try {
+      if (/^data:/.test(src)) continue;
+      if (key && typeof getBlob === 'function') {
+        const b = await getBlob(key);
+        if (b) { const d = await kcBlobData(b); if (d) { im.setAttribute('src', d); continue; } }
+      }
+      if (/^blob:/.test(src)) {
+        try { await im.decode(); } catch (e) {}
+        const w = im.naturalWidth || 0, h = im.naturalHeight || 0;
+        if (w && h) { im.setAttribute('src', kcShot(im, w, h)); continue; }
+      }
+      im.removeAttribute('src');
+    } catch (e) { im.removeAttribute('src'); }
+  }
+  Array.from(root.querySelectorAll('img')).forEach(im => { if (!im.getAttribute('src')) im.remove(); });
+}
+async function kcNoteHtml(en) {
+  try { if (ed.entry && ed.entry.id === en.id) flushSave(); } catch (e) {}
+  const host = document.getElementById('edText');
+  let html = '';
+  if (ed.entry && ed.entry.id === en.id && host) html = host.innerHTML;
+  else { const bl = entryBlocks(en) || []; html = (bl[0] && bl[0].v) || ''; }
+  return String(html).replace(/\ssrc="blob:[^"]*"/g, '');
+}
+async function kCardCanvas(en) {
+  try { await document.fonts.ready; } catch (e) {}
+  const t = kcVars();
+  const fams = ['Amiri'];
+  try {
+    const host = document.getElementById('edText');
+    const f = getComputedStyle(host || document.body).fontFamily || '';
+    const first = f.split(',')[0].replace(/["']/g, '').trim();
+    if (first) fams.push(first);
+  } catch (e) {}
+  const fontCss = await kcFontCss(fams);
+  const card = el('div', 'kc');
+  card.innerHTML = '<div class="kc-title"></div><div class="kc-date"></div><div class="kc-bodywrap"><div class="kc-note"></div></div><div class="kc-foot">خاطرة من السوانح</div>';
+  const title = (en.title && String(en.title).trim()) || titleOf(en) || 'خاطرة';
+  card.querySelector('.kc-title').textContent = title;
+  card.querySelector('.kc-date').textContent = fmtDate(en.created) + ' · ' + WDAYS[new Date(en.created).getDay()];
+  const note = card.querySelector('.kc-note');
+  note.innerHTML = await kcNoteHtml(en);
+  Array.from(note.querySelectorAll('.kif-sel')).forEach(x => x.classList.remove('kif-sel'));
+  Array.from(note.querySelectorAll('.eb-cap-edit')).forEach(x => x.classList.remove('eb-cap-edit'));
+  Array.from(note.querySelectorAll('[contenteditable]')).forEach(x => x.removeAttribute('contenteditable'));
+  Array.from(note.querySelectorAll('.kif-ui,.kif-bar,.eb-caret')).forEach(x => x.remove());
+  await kcFixImages(note);
+  const clear = document.createElement('div');
+  clear.setAttribute('style', 'clear:both;height:0;margin:0;padding:0');
+  note.appendChild(clear);
+
+  const stage = el('div', 'kc-stage');
+  stage.setAttribute('style', 'position:fixed;left:-20000px;top:0;width:' + KC_W + 'px;background:' + t.paper + ';pointer-events:none;z-index:-1');
+  const styleEl = document.createElement('style');
+  styleEl.textContent = fontCss + '\n' + kcCardCss(t);
+  stage.appendChild(styleEl);
+  stage.appendChild(card);
+  document.body.appendChild(stage);
+  try {
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const h = note.offsetHeight;
+    note.style.transform = 'scale(' + KC_SCALE + ')';
+    card.querySelector('.kc-bodywrap').style.height = Math.ceil(h * KC_SCALE) + 'px';
+    await new Promise(r => requestAnimationFrame(r));
+    const H = Math.ceil(card.getBoundingClientRect().height);
+    const xml = new XMLSerializer().serializeToString(card);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + (KC_W * 2) + '" height="' + (H * 2) + '" viewBox="0 0 ' + KC_W + ' ' + H + '">' +
+      '<foreignObject x="0" y="0" width="' + KC_W + '" height="' + H + '">' +
+      '<div xmlns="http://www.w3.org/1999/xhtml"><style>' + fontCss + '\n' + kcCardCss(t) + '</style>' + xml + '</div>' +
+      '</foreignObject></svg>';
+    const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('svg')); img.src = url; });
+    const cv = document.createElement('canvas');
+    cv.width = KC_W * 2; cv.height = H * 2;
+    const g = cv.getContext('2d');
+    g.fillStyle = t.paper; g.fillRect(0, 0, cv.width, cv.height);
+    g.drawImage(img, 0, 0, cv.width, cv.height);
+    return cv;
+  } finally {
+    try { stage.remove(); } catch (e) {}
+  }
+}
+try { window.__kCard = kCardCanvas; window.__kCardById = function (id) { var en = S.entries.find(function (x) { return x.id === id; }); return kCardCanvas(en); }; } catch (e) {}
+async function kShareCard(id) {
+  const en = S.entries.find(x => x.id === id); if (!en) return;
+  toast('بنجهّز الكارت…');
+  try {
+    const c = await kCardCanvas(en);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    if (!blob) throw new Error('no blob');
+    const name = 'konnasha-' + String(en.id).slice(-6) + '.png';
+    const file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'كارت السوانح' }); return; } catch (x) { if (x && x.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 6000);
     toast('الكارت اتنزّل');
-  }catch(e){toast('مش قادر أعمل الكارت');}
+  } catch (e) { toast('مش قادر أعمل الكارت'); }
 }
 
 /* ================= خواطر الأسبوع ================= */
@@ -8601,5 +8742,36 @@ closeEditor = function () {
   wire();
   window.addEventListener('load', wire);
 })();
+
+
+/* ================= جسر المزامنة ================= */
+try {
+  window.SawanihApp = {
+    snapshot: function () {
+      return {
+        entries: JSON.parse(JSON.stringify(S.entries || [])),
+        folders: JSON.parse(JSON.stringify(S.noteFolders || []))
+      };
+    },
+    apply: function (d) {
+      if (!d) return false;
+      var before = JSON.stringify([S.entries, S.noteFolders]);
+      if (d.entries) S.entries = d.entries;
+      if (d.folders) S.noteFolders = d.folders;
+      var after = JSON.stringify([S.entries, S.noteFolders]);
+      if (before === after) return false;
+      try { saveNow(); } catch (e) {}
+      try { renderEntries(); } catch (e) {}
+      return true;
+    },
+    getBlob: function (k) { try { return getBlob(k); } catch (e) { return Promise.resolve(null); } },
+    putBlob: function (k, v) { try { return putBlob(k, v); } catch (e) { return Promise.resolve(); } },
+    hydrate: function () { try { hydrateInline(document); renderEntries(); } catch (e) {} },
+    toast: function (m) { try { toast(m); } catch (e) {} },
+    openSheet: function (html, fn) { try { openSheet(html, fn); } catch (e) {} },
+    sheetHead: function (a, b) { try { return sheetHead(a, b); } catch (e) { return ''; } },
+    closeSheet: function () { try { closeSheet(); } catch (e) {} }
+  };
+} catch (e) {}
 
 })();

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" data-theme="day" class="kv-closed">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; media-src 'self' blob: data:; connect-src 'self' data: blob: https://*.googleapis.com https://*.firebaseapp.com wss://*.firebaseio.com; font-src 'self' data:; frame-src 'self' https://sawanih.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5">
 <meta name="theme-color" content="#F2EBDE">
@@ -2233,6 +2233,33 @@ body.k-selecting .lib-card .k-bell,body.k-selecting .lib-card .k-cardbtn{display
 .k-todo[data-done="1"] .k-todo-box::after{content:'';position:absolute;left:6px;top:2px;width:5px;height:10px;
   border:solid var(--paper);border-width:0 2px 2px 0;transform:rotate(42deg)}
 .k-todo-tx{flex:1;min-width:0;outline:none}
+/* الحساب والمزامنة */
+.sync-acc{display:flex;align-items:center;gap:10px;padding:8px 2px 10px}
+.sync-av{flex:none;width:38px;height:38px;border-radius:50%;overflow:hidden;background:var(--accent-soft);
+  display:grid;place-items:center;color:var(--accent-ink);font-size:16px;font-weight:600}
+.sync-av img{width:100%;height:100%;object-fit:cover;display:block}
+.sync-who{display:flex;flex-direction:column;min-width:0}
+.sync-who b{font-size:14px;color:var(--ink);font-weight:600}
+.sync-who i{font-size:12px;color:var(--ink3);font-style:normal;direction:ltr;text-align:start;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sync-note{font-size:12.5px;line-height:1.7;color:var(--ink3);padding:6px 2px 10px}
+.sync-st .sr-r{direction:ltr}
+/* دخول وحساب */
+.auth-form{display:flex;flex-direction:column;gap:4px;padding:6px 2px 4px}
+.auth-l{font-size:12.5px;color:var(--ink3);margin-top:8px}
+.auth-in{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid var(--line);border-radius:11px;
+  background:var(--paper);color:var(--ink);font-family:inherit;font-size:15px;outline:none}
+.auth-in:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.auth-err{font-size:12px;color:#a4453a;min-height:15px;line-height:1.5}
+.auth-links{display:flex;flex-direction:column;gap:2px;margin-top:10px}
+.auth-link{background:none;border:0;padding:8px 2px;font-family:inherit;font-size:13px;color:var(--accent-ink);text-align:start;cursor:pointer}
+.auth-more{margin-top:6px;color:var(--ink3);font-size:12.5px}
+.auth-note{font-size:11.5px;color:var(--ink3);line-height:1.6;margin-top:6px}
+.verify-bar{display:flex;align-items:center;gap:8px;justify-content:space-between;
+  margin:6px 14px 4px;padding:8px 12px;border:1px solid var(--rule2);border-radius:11px;
+  background:var(--card);font-size:12.5px;color:var(--ink2)}
+.verify-bar[hidden]{display:none}
+.verify-bar button{background:none;border:0;font-family:inherit;font-size:12.5px;color:var(--accent-ink);font-weight:600;cursor:pointer;padding:4px}
 .k-todo[data-done="1"] .k-todo-tx{text-decoration:line-through;color:var(--ink3);opacity:.8}
 /* وحدة الصورة: الصورة وعنوانها حاجة واحدة */
 .kif-box{display:block;max-width:100%;box-sizing:border-box}
@@ -2421,4 +2448,10 @@ p > img.eb-inline[data-al="left"] ~ .eb-cap{float:left;clear:left;margin:0 14px 
 
 <div id="saveWarn"><span class="sw-txt"></span><button class="sw-btn" id="saveWarnExport">صدّر نسخة</button></div>
 <div id="autoNote"></div>
+<script defer src="vendor/firebase-app-compat.js"></script>
+<script defer src="vendor/firebase-auth-compat.js"></script>
+<script defer src="vendor/firebase-firestore-compat.js"></script>
+<script defer src="firebase-config.js"></script>
+<script defer src="firebase-sync.js"></script>
+<script defer src="sync.js"></script>
 <script defer src="app.js"></script></body></html>
