@@ -152,6 +152,28 @@
     return imgCol().doc(safeId(id)).delete();
   }
 
+  /* متابعة حيّة: أي كتابة من جهاز تاني بتوصل هنا على طول */
+  var unsubMeta = null;
+  function listen(cb) {
+    if (!init()) return function () {};
+    var u = auth && auth.currentUser;
+    if (!u) return function () {};
+    uid = u.uid;
+    if (unsubMeta) { try { unsubMeta(); } catch (e) {} unsubMeta = null; }
+    unsubMeta = root().collection('meta').doc('state').onSnapshot(function (snap) {
+      var d = (snap && snap.exists) ? (snap.data() || {}) : {};
+      try { cb({ at: d.at || 0, by: d.by || '' }); } catch (e) {}
+    }, function () {});
+    return function () { try { if (unsubMeta) unsubMeta(); } catch (e) {} unsubMeta = null; };
+  }
+
+  function metaAt() {
+    try { userOrThrow(); } catch (e) { return Promise.reject(e); }
+    return root().collection('meta').doc('state').get().then(function (d) {
+      return (d && d.exists) ? ((d.data() || {}).at || 0) : 0;
+    });
+  }
+
   function signOut() {
     if (!init()) return Promise.resolve();
     return auth.signOut().then(function () { uid = ''; });
@@ -217,7 +239,7 @@
   }
 
   window.SawanihFirebase = {
-    signIn: signIn, signOut: signOut, pull: pull, push: push,
+    signIn: signIn, signOut: signOut, pull: pull, push: push, listen: listen, metaAt: metaAt,
     putImage: putImage, getImage: getImage, listImages: listImages, delImage: delImage,
     emailSignUp: emailSignUp, emailSignIn: emailSignIn, resetPassword: resetPassword,
     resendVerify: resendVerify, reloadUser: reloadUser,
