@@ -4,7 +4,7 @@
 /* ================= أدوات صغيرة ================= */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
-const APP_VER = '3.1';
+const APP_VER = '3.2';
 try{window.APP_VER = APP_VER;}catch(e){}  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = n => String(n).replace(/[0-9]/g, d => AR[+d]);
@@ -8050,7 +8050,7 @@ closeEditor = function () {
   var sel = null;
   var layer = null, bar = null, hs = [];
   var ptrs = new Map();
-  var mode = '', drag = null, pinch = null, rs = null;
+  var mode = '', drag = null, pinch = null, rs = null, lpTimer = null;
 
   function edOn() {
     var e = document.getElementById('editor');
@@ -8121,8 +8121,8 @@ closeEditor = function () {
   function gestAbort() { gSnap = null; gLabel = ''; }
 
   /* ---------- مكان الصورة: يمين / وسط / شمال ---------- */
-  var SIDES = ['right', 'center', 'left'];
-  var SIDE_LBL = { right: 'يمين', center: 'وسط', left: 'شمال' };
+  var SIDES = ['right', 'center', 'left', 'full'];
+  var SIDE_LBL = { right: 'يمين', center: 'وسط', left: 'شمال', full: 'بعرض الصفحة' };
   var alBtn = null;
   function sideOf(im) {
     var box = inBox(im);
@@ -8151,6 +8151,180 @@ closeEditor = function () {
     track();
     toast('مكانها: ' + SIDE_LBL[next]);
   }
+  /* ---------- شيت المحاذاة: يمين / وسط / شمال / بعرض الصفحة ---------- */
+  function kifAlignSheet(im) {
+    if (!im) return;
+    var cur = sideOf(im);
+    var rows = SIDES.map(function (k) {
+      return '<button class="set-row" data-al="' + k + '" type="button"><bdi class="sr-l">' + SIDE_LBL[k] + '</bdi>' +
+        (k === cur ? '<span class="sr-r">الحالي</span>' : '<span class="sr-r">›</span>') + '</button>';
+    }).join('');
+    openSheet(sheetHead('مكان الصورة', 'اختار مكانها في الصفحة.') + rows +
+      '<div class="sheet-actions"><button class="btn ghost" type="button" id="kAlNo">إلغاء</button></div>', function (sh) {
+      sh.querySelector('#kAlNo').onclick = closeSheet;
+      Array.prototype.forEach.call(sh.querySelectorAll('[data-al]'), function (b) {
+        b.onclick = function () {
+          var k = b.getAttribute('data-al');
+          if (k === sideOf(im)) { closeSheet(); return; }
+          try { undoPush('مكان الصورة'); } catch (e) {}
+          setSide(im, k);
+          try { alignCap(im); } catch (e) {}
+          save(hostOf(im));
+          track();
+          closeSheet();
+          toast('مكانها: ' + SIDE_LBL[k]);
+        };
+      });
+    });
+  }
+
+  /* ---------- عارض الحجم الكامل ---------- */
+  function kifOpenFull(im) {
+    if (!im) return;
+    var ov = el('div', 'kif-fs');
+    var stage = el('div', 'kif-fs-stage');
+    var x = el('button', 'kif-fsx', '×');
+    x.type = 'button';
+    var big = document.createElement('img');
+    big.className = 'kif-full-img';
+    big.alt = '';
+    stage.appendChild(big);
+    (async function () {
+      var key = im.getAttribute('data-key');
+      var blob = key ? await getBlob(key) : null;
+      if (!blob) { try { big.src = im.currentSrc || im.src || ''; } catch (e) {} return; }
+      var crop = im.getAttribute('data-crop');
+      if (crop) {
+        try {
+          var cv = document.createElement('canvas');
+          photoDraw(cv, await photoLoad(blob), photoEditState(crop), 1400);
+          blob = await new Promise(function (r) { cv.toBlob(r, 'image/png'); });
+        } catch (e) {}
+      }
+      if (!blob || !big.isConnected) return;
+      var u = URL.createObjectURL(blob);
+      big.onload = function () { try { URL.revokeObjectURL(u); } catch (e) {} big.onload = null; };
+      big.src = u;
+    })();
+    ov.appendChild(stage); ov.appendChild(x);
+    document.body.appendChild(ov);
+    document.body.classList.add('kif-fsopen');
+    requestAnimationFrame(function () { ov.classList.add('on'); });
+    var z = 1, tx = 0, ty = 0, pts = new Map(), base = null, startD = 0;
+    function apply() { big.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + z + ')'; }
+    function close() {
+      ov.classList.remove('on');
+      document.body.classList.remove('kif-fsopen');
+      setTimeout(function () { try { ov.remove(); } catch (e) {} }, 200);
+    }
+    x.onclick = function (e) { e.stopPropagation(); close(); };
+    ov.addEventListener('click', function (e) { if (e.target === ov || e.target === stage) close(); });
+    stage.addEventListener('pointerdown', function (e) {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) {
+        var a = Array.from(pts.values());
+        startD = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1;
+        base = { z: z };
+      } else if (pts.size === 1) {
+        base = { x: e.clientX, y: e.clientY, tx: tx, ty: ty };
+      }
+    });
+    stage.addEventListener('pointermove', function (e) {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2 && base && base.z) {
+        var a = Array.from(pts.values());
+        var d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1;
+        z = Math.max(1, Math.min(4, base.z * (d / startD)));
+        apply();
+      } else if (pts.size === 1 && base && base.x != null) {
+        tx = base.tx + (e.clientX - base.x);
+        ty = base.ty + (e.clientY - base.y);
+        apply();
+      }
+    });
+    function up(e) {
+      pts.delete(e.pointerId);
+      if (pts.size < 2) base = pts.size === 1 ? (function () { var p = Array.from(pts.values())[0]; return { x: p.x, y: p.y, tx: tx, ty: ty }; })() : null;
+      if (z < 1.02) { z = 1; tx = 0; ty = 0; apply(); }
+    }
+    stage.addEventListener('pointerup', up);
+    stage.addEventListener('pointercancel', up);
+  }
+
+  /* ---------- قائمة الصورة: تكبير/تصغير/محاذاة/استبدال/حذف/حجم كامل ---------- */
+  function kifImgMenu(im) {
+    if (!im) return;
+    select(im);
+    openSheet(sheetHead('الصورة', 'تكبير وتصغير ومكان واستبدال.') +
+      '<button class="set-row" id="kImBig" type="button"><bdi class="sr-l">تكبير</bdi><span class="sr-r">+١٠٪</span></button>' +
+      '<button class="set-row" id="kImSmall" type="button"><bdi class="sr-l">تصغير</bdi><span class="sr-r">−١٠٪</span></button>' +
+      '<button class="set-row" id="kImAl" type="button"><bdi class="sr-l">المحاذاة</bdi><span class="sr-r">' + SIDE_LBL[sideOf(im)] + '</span></button>' +
+      '<button class="set-row" id="kImRep" type="button"><bdi class="sr-l">استبدال الصورة</bdi><span class="sr-r">›</span></button>' +
+      '<button class="set-row" id="kImFull" type="button"><bdi class="sr-l">افتحها بالحجم الكامل</bdi><span class="sr-r">›</span></button>' +
+      '<button class="set-row" id="kImDel" type="button"><bdi class="sr-l">حذف الصورة</bdi><span class="sr-r">›</span></button>' +
+      '<div class="sheet-actions"><button class="btn ghost" type="button" id="kImNo">إلغاء</button></div>', function (sh) {
+      sh.querySelector('#kImNo').onclick = closeSheet;
+      sh.querySelector('#kImBig').onclick = function () { try { undoPush('مقاس الصورة'); } catch (e) {} setW(im, (+im.getAttribute('data-w') || 45) + 10); save(hostOf(im)); track(); closeSheet(); };
+      sh.querySelector('#kImSmall').onclick = function () { try { undoPush('مقاس الصورة'); } catch (e) {} setW(im, (+im.getAttribute('data-w') || 45) - 10); save(hostOf(im)); track(); closeSheet(); };
+      sh.querySelector('#kImAl').onclick = function () { closeSheet(); setTimeout(function () { kifAlignSheet(im); }, 120); };
+      sh.querySelector('#kImFull').onclick = function () { closeSheet(); setTimeout(function () { kifOpenFull(im); }, 120); };
+      sh.querySelector('#kImDel').onclick = function () { closeSheet(); removeImg(im); };
+      sh.querySelector('#kImRep').onclick = function () {
+        closeSheet();
+        var inp = document.createElement('input');
+        inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true;
+        document.body.append(inp);
+        inp.onchange = async function () {
+          var f = inp.files && inp.files[0]; inp.remove();
+          if (!f) return;
+          try {
+            var key = 'emedia:' + uid();
+            await putBlob(key, f);
+            try { undoPush('استبدال صورة'); } catch (e) {}
+            im.setAttribute('data-key', key);
+            im.removeAttribute('data-crop');
+            im.removeAttribute('data-ar');
+            im.removeAttribute('src');
+            im.__photoReady = false;
+            hydrateInline(hostOf(im) || document);
+            save(hostOf(im));
+            toast('الصورة اتبدلت');
+          } catch (e) { toast('مقدرتش أستبدل الصورة'); }
+        };
+        inp.click();
+      };
+    });
+  }
+
+  /* ---------- مؤشر مكان الاستقرار أثناء سحب الصورة ---------- */
+  var dropLine = null;
+  function dropMark(y) {
+    var host = sel ? hostOf(sel) : null;
+    if (!host) return;
+    if (!dropLine) { dropLine = el('div', 'kif-drop'); document.body.appendChild(dropLine); }
+    var block = sel ? blockOf(sel, host) : null;
+    var kids = Array.prototype.slice.call(host.children).filter(function (k) {
+      return k !== block && k.nodeType === 1 && k.offsetHeight > 0;
+    });
+    var top = null, left = 0, width = 0;
+    for (var i = 0; i < kids.length; i++) {
+      var r = kids[i].getBoundingClientRect();
+      if (y < r.top + r.height / 2) { top = r.top; left = r.left; width = r.width; break; }
+    }
+    if (top === null) {
+      var hr = host.getBoundingClientRect();
+      var last = kids[kids.length - 1];
+      var lr = last ? last.getBoundingClientRect() : hr;
+      top = last ? lr.bottom : hr.top; left = hr.left; width = hr.width;
+    }
+    dropLine.style.left = Math.round(left) + 'px';
+    dropLine.style.width = Math.round(width) + 'px';
+    dropLine.style.top = Math.round(top - 1.5) + 'px';
+    dropLine.classList.add('on');
+  }
+  function dropClear() { if (dropLine) dropLine.classList.remove('on'); }
+
   function sideFor(im, x) {
     var host = hostOf(im);
     if (!host) return 'right';
@@ -8185,13 +8359,18 @@ closeEditor = function () {
     alBtn = el('button', 'kif-b kif-al', 'يمين');
     alBtn.type = 'button';
     alBtn.setAttribute('aria-label', 'مكان الصورة');
-    alBtn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (sel) cycleSide(sel); });
+    alBtn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (sel) kifAlignSheet(sel); });
     bar.appendChild(alBtn);
     var rot = el('button', 'kif-b', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M4 5v5h5"></path><path d="M20 19v-5h-5"></path><path d="M4 10a8 8 0 0 1 13.5-4.5L20 8"></path><path d="M20 14a8 8 0 0 1-13.5 4.5L4 16"></path></svg>');
     rot.type = 'button';
     rot.setAttribute('aria-label', 'لفّ الصورة ٩٠°');
     rot.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (sel) rotate(sel); });
     bar.appendChild(rot);
+    var more = el('button', 'kif-b kif-more-b', '⋯');
+    more.type = 'button';
+    more.setAttribute('aria-label', 'خيارات الصورة');
+    more.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (sel) kifImgMenu(sel); });
+    bar.appendChild(more);
     var del = el('button', 'kif-b kif-del', '✕');
     del.type = 'button';
     del.setAttribute('aria-label', 'حذف الصورة');
@@ -8463,6 +8642,12 @@ closeEditor = function () {
     if (ptrs.size === 1) {
       mode = 'drag';
       drag = { y0: e.clientY, x0: e.clientX, moved: 0, t: Date.now() };
+      lpTimer = setTimeout(function () {
+        lpTimer = null;
+        if (mode !== 'drag' || !drag || drag.moved > 8) return;
+        mode = ''; drag = null; ptrs.clear();
+        try { kifImgMenu(im); } catch (x) {}
+      }, 520);
     } else if (ptrs.size === 2) {
       mode = 'pinch';
       var a = Array.from(ptrs.values());
@@ -8478,10 +8663,12 @@ closeEditor = function () {
     if (mode === 'drag' && ptrs.size === 1 && drag) {
       var dy = e.clientY - drag.y0;
       drag.moved = Math.max(drag.moved, Math.abs(dy), Math.abs(e.clientX - drag.x0));
+      if (lpTimer && drag.moved > 8) { clearTimeout(lpTimer); lpTimer = null; }
       if (drag.moved > 10) {
         e.preventDefault();
         gestStart('تحريك صورة');
         reorderTo(sel, e.clientY);
+        try { dropMark(e.clientY); } catch (x) {}
         var side = sideFor(sel, e.clientX);
         if (sideOf(sel) !== side) setSide(sel, side);
         track();
@@ -8496,8 +8683,10 @@ closeEditor = function () {
     }
   }
   function onUp(e) {
+    if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
     if (!ptrs.has(e.pointerId)) return;
     ptrs.delete(e.pointerId);
+    try { dropClear(); } catch (x) {}
     if (ptrs.size === 0) {
       if (sel && (mode === 'drag' || mode === 'pinch')) { try { alignCap(sel); } catch (x) {} save(hostOf(sel)); gestCommit(); }
       else gestAbort();
@@ -8529,15 +8718,21 @@ closeEditor = function () {
     gestAbort();
     try { h.setPointerCapture(e.pointerId); } catch (x) {}
   }
+  var hRaf = 0, hPend = 0;
   function onHandleMove(e) {
     if (!rs || !sel || e.pointerId !== rs.id) return;
     e.preventDefault();
-    var wpx = Math.max(40, Math.abs(e.clientX - rs.ax));
-    var hpx = Math.max(30, Math.abs(e.clientY - rs.ay));
+    var dx = (rs.k === 'se' || rs.k === 'ne') ? (e.clientX - rs.ax) : (rs.ax - e.clientX);
+    var wpx = Math.max(0, dx);
     gestStart('مقاس الصورة');
-    setW(sel, (wpx / rs.colW) * 100);
-    setAr(sel, hpx / wpx);
-    track();
+    hPend = Math.max(20, Math.min(100, (wpx / rs.colW) * 100));
+    if (hRaf) return;
+    hRaf = requestAnimationFrame(function () {
+      hRaf = 0;
+      if (!sel) return;
+      setW(sel, hPend);
+      track();
+    });
   }
   function onHandleUp(e) {
     if (!rs || e.pointerId !== rs.id) return;

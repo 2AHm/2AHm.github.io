@@ -2245,6 +2245,23 @@ body.k-selecting .lib-card .k-bell,body.k-selecting .lib-card .k-cardbtn{display
 .kif-box[data-al="right"]{float:right;margin:6px 0 10px 14px}
 .kif-box[data-al="left"]{float:left;margin:6px 14px 10px 0}
 .kif-box[data-al="center"]{float:none;margin:8px auto}
+.kif-box[data-al="full"]{float:none;display:block;width:100%!important;margin:10px 0}
+p > img.eb-inline[data-al="full"]{display:block;float:none;width:100%!important;margin:10px 0}
+.kif-drop{position:fixed;z-index:134;height:3px;border-radius:3px;background:var(--accent);opacity:.9;
+  box-shadow:0 0 0 1px var(--paper);pointer-events:none;display:none}
+.kif-drop.on{display:block}
+.kif-full-img{max-width:94vw;max-height:82vh;width:auto;height:auto;display:block;margin:0 auto;
+  transition:transform .12s ease-out;touch-action:none;user-select:none}
+.kif-b.kif-more-b{font-size:15px;line-height:1;letter-spacing:1px}
+.kif-fs{position:fixed;inset:0;z-index:400;isolation:isolate;background:#12100b;display:flex;align-items:center;
+  justify-content:center;opacity:0;transition:opacity .18s var(--ease,ease);overscroll-behavior:contain}
+.kif-fs.on{opacity:1}
+.kif-fs-stage{display:flex;align-items:center;justify-content:center;width:100%;height:100%;touch-action:none}
+.kif-fsx{position:absolute;top:calc(10px + env(safe-area-inset-top));inset-inline-end:12px;width:38px;height:38px;
+  border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:22px;line-height:1;
+  display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(6px)}
+body.kif-fsopen{overflow:hidden}
+body.kif-fsopen #editor{visibility:hidden}
 /* صور قديمة من غير وحدة (لسه ما اتلمستش) */
 p > img.eb-inline[data-al="right"]{float:right;display:inline-block;margin:6px 0 10px 14px}
 p > img.eb-inline[data-al="left"]{float:left;display:inline-block;margin:6px 14px 10px 0}
