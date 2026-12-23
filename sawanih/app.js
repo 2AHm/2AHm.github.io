@@ -4,7 +4,7 @@
 /* ================= أدوات صغيرة ================= */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
-const APP_VER = '3.2';
+const APP_VER = '3.3';
 try{window.APP_VER = APP_VER;}catch(e){}  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = n => String(n).replace(/[0-9]/g, d => AR[+d]);
@@ -257,7 +257,7 @@ function entryCard(en){
   if (en.hasInk) meta.push('بخطك');
   const preview = snippetOf(en);
   card.innerHTML =
-    '<div class="lib-num">' + esc(fmtDate(en.updated)) + '</div>' +
+    '<div class="lib-num">' + esc(fmtDate(en.created || en.updated)) + '</div>' +
     '<div class="lib-t" dir="auto">' + esc(titleOf(en)) + '</div>' +
     (preview ? '<div class="ec-snip" dir="auto">' + esc(preview) + '</div>' : '') +
     (meta.length ? '<div class="lib-meta">' + meta.map(m => '<span>' + esc(m) + '</span>').join('<i></i>') + '</div>' : '');
@@ -1446,7 +1446,7 @@ function renderEntryCanvas(en) {
       // التاريخ
       g.textAlign = 'right'; g.direction = 'rtl';
       g.fillStyle = muted; g.font = '400 22px ' + family;
-      const dt = new Date(en.updated || en.created);
+      const dt = new Date(en.created || en.updated);
       g.fillText(fmtDate(dt) + ' · ' + WDAYS[dt.getDay()], W - PAD, 58);
 
       // النص
@@ -4527,13 +4527,13 @@ async function kShareCard(id) {
 /* ================= خواطر الأسبوع ================= */
 function kWeekSheet(){
   const now=Date.now(),from=now-7*864e5;
-  const list=S.entries.filter(e=>e.updated>=from).sort((a,b)=>b.updated-a.updated);
+  const list=S.entries.filter(e=>(e.created||e.updated)>=from).sort((a,b)=>(b.created||b.updated)-(a.created||a.updated));
   const rows=list.length?list.map(e=>{
-    const d=new Date(e.updated);
-    const when=fmtDate(e.updated)+' · '+WDAYS[d.getDay()];
+    const d=new Date(e.created||e.updated);
+    const when=fmtDate(e.created||e.updated)+' · '+WDAYS[d.getDay()];
     return '<button class="set-row k-wk-row" data-id="'+esc(e.id)+'" type="button"><bdi class="sr-l">'+esc(titleOf(e))+'</bdi><span class="sr-r">'+esc(when)+'</span></button>';
   }).join(''):'<div class="area-note">مفيش خواطر جديدة الأسبوع ده. أول ما تكتب، هتلاقيها هنا.</div>';
-  openSheet(sheetHead('خواطر الأسبوع','اللي كتبته أو عدّلته في آخر ٧ أيام.')+
+  openSheet(sheetHead('خواطر الأسبوع','اللي كتبته في آخر ٧ أيام.')+
     '<div class="k-wk-count">'+kNum(list.length)+' خاطرة</div>'+rows+
     '<div class="sheet-actions"><button class="btn ghost" id="kWkCopy" type="button">انسخ القايمة</button><button class="btn ghost" id="kWkBack" type="button">رجوع</button></div>',sh=>{
     sh.querySelectorAll('.k-wk-row').forEach(r=>{r.onclick=()=>{closeSheet();kOpenNote(r.dataset.id);};});
@@ -7005,7 +7005,7 @@ closeEditor = function () {
 };
 /* ================= ترتيب العناصر: قائمة واضحة وعلامة صح ================= */
 (function(){
-  const LABEL={modified:'آخر تعديل',created:'تاريخ الإنشاء',title:'الاسم'};
+  const LABEL={modified:'ترتيب: آخر تعديل',created:'ترتيب: تاريخ الإنشاء',title:'ترتيب: الاسم'};
   function paint(){
     const st=kSetDefaults();const l=document.getElementById('kSortLbl');
     if(l)l.textContent=LABEL[st.noteSort]||LABEL.modified;
