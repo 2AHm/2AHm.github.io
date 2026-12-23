@@ -4,7 +4,7 @@
 /* ================= أدوات صغيرة ================= */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
-const APP_VER = '3.3';
+const APP_VER = '3.4';
 try{window.APP_VER = APP_VER;}catch(e){}  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = n => String(n).replace(/[0-9]/g, d => AR[+d]);
@@ -206,7 +206,7 @@ function renderEntries() {
   const list = $('#entriesList');
   list.innerHTML = '';
   /* المثبّتة الأول */
-  const _ns = (typeof kSetDefaults==='function' ? kSetDefaults().noteSort : 'modified') || 'modified';
+  const _ns = (typeof kSetDefaults==='function' ? kSetDefaults().noteSort : 'created') || 'created';
   const entries = renderNoteFolders(S.entries.slice().sort((a, b) => {
     const p = (b.pin?1:0)-(a.pin?1:0);
     if (p) return p;
@@ -4737,7 +4737,7 @@ function kSetDefaults(){
   const s=S.settings;
   if(!s.bg||typeof s.bg!=='object')s.bg={dim:74,blur:6,on:false};
   if(typeof s.sort!=='string')s.sort='new';
-  if(typeof s.noteSort!=='string')s.noteSort=(s.sort==='az'?'title':(s.sort==='old'?'created':'modified'));
+  if(typeof s.noteSort!=='string')s.noteSort=(s.sort==='az'?'title':'created');
   if(typeof s.folderSort!=='string')s.folderSort='name';
   if(typeof s.view!=='string')s.view='list';
   if(typeof s.fs!=='string')s.fs='m';
@@ -4999,7 +4999,7 @@ renderEntries=function(){
   {
     const all=S.entries,keep=S.entries;
     let view=all.filter(e=>!e.archived&&!e.trashed);
-    const ns=s.noteSort||'modified';
+    const ns=s.noteSort||'created';
     if(ns==='title')view=view.slice().sort((a,b)=>String(titleOf(a)).localeCompare(String(titleOf(b)),'ar'));
     else if(ns==='created')view=view.slice().sort((a,b)=>(b.created||0)-(a.created||0));
     else view=view.slice().sort((a,b)=>(b.updated||0)-(a.updated||0));
@@ -7008,7 +7008,7 @@ closeEditor = function () {
   const LABEL={modified:'ترتيب: آخر تعديل',created:'ترتيب: تاريخ الإنشاء',title:'ترتيب: الاسم'};
   function paint(){
     const st=kSetDefaults();const l=document.getElementById('kSortLbl');
-    if(l)l.textContent=LABEL[st.noteSort]||LABEL.modified;
+    if(l)l.textContent=LABEL[st.noteSort]||LABEL.created;
   }
   window.kSortPaint=paint;
   window.kSortSheet=function(){
@@ -7023,6 +7023,7 @@ closeEditor = function () {
       row('note','modified','آخر تعديل',st.noteSort)+
       row('note','created','تاريخ الإنشاء',st.noteSort)+
       row('note','title','الاسم',st.noteSort)+
+      '<div class="area-note k-settings-line">الافتراضي: تاريخ الإنشاء. اختيارك بيتحفظ ويرجع زي ما هو.</div>'+
       '<div class="nf-label k-sort-grp">المجلدات</div>'+
       row('folder','name','الاسم',st.folderSort)+
       row('folder','modified','آخر تعديل',st.folderSort)+
