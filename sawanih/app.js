@@ -4,7 +4,7 @@
 /* ================= أدوات صغيرة ================= */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
-const APP_VER = '3.4';
+const APP_VER = '3.5';
 try{window.APP_VER = APP_VER;}catch(e){}  /* رقم النسخة اللي التطبيق بيقولها — لازم يطابق الـ APK */
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = n => String(n).replace(/[0-9]/g, d => AR[+d]);
@@ -4737,7 +4737,9 @@ function kSetDefaults(){
   const s=S.settings;
   if(!s.bg||typeof s.bg!=='object')s.bg={dim:74,blur:6,on:false};
   if(typeof s.sort!=='string')s.sort='new';
-  if(typeof s.noteSort!=='string')s.noteSort=(s.sort==='az'?'title':'created');
+  if(typeof s.noteSortChosen!=='boolean')s.noteSortChosen=false;
+  if(!s.noteSortChosen)s.noteSort='created';           /* افتراضي قديم مش اختيار → تاريخ الإنشاء */
+  else if(typeof s.noteSort!=='string')s.noteSort='created';
   if(typeof s.folderSort!=='string')s.folderSort='name';
   if(typeof s.view!=='string')s.view='list';
   if(typeof s.fs!=='string')s.fs='m';
@@ -7033,7 +7035,8 @@ closeEditor = function () {
         sh.querySelectorAll('.k-sort-opt').forEach(function(b){
           b.onclick=function(){
             const s2=kSetDefaults();
-            if(b.dataset.k==='note')s2.noteSort=b.dataset.v;else s2.folderSort=b.dataset.v;
+            if(b.dataset.k==='note'){s2.noteSort=b.dataset.v;s2.noteSortChosen=true;}
+            else s2.folderSort=b.dataset.v;
             saveNow();
             try{renderEntries();}catch(e){}
             paint();
